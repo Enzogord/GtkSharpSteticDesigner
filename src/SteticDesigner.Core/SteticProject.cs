@@ -80,11 +80,16 @@ namespace SteticDesigner.Core
 
 		public static List<string> FindLibraries(string file, SteticDocument document, List<string> problems)
 		{
-			return ListedLibraries(file, document).Select(path => FindLibrary(path, problems)).Where(path => path != null).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			return FindLibraries(ListedLibraries(file, document), problems);
+		}
+
+		public static List<string> FindLibraries(IEnumerable<string> listed, List<string> problems)
+		{
+			return listed.Select(path => FindLibrary(path, problems)).Where(path => path != null).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 		}
 
 		/// <summary>Full paths of the libraries as they are written in gui.stetic.</summary>
-		internal static IEnumerable<string> ListedLibraries(string file, SteticDocument document) =>
+		public static IEnumerable<string> ListedLibraries(string file, SteticDocument document) =>
 			SteticDocument.Children(document.Xml.DocumentElement, "import").SelectMany(i => SteticDocument.Children(i, "widget-library")).Select(e => e.GetAttribute("name"))
 				.Where(n => n.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
 				.Select(n => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file), n.Replace('/', '\\'))));

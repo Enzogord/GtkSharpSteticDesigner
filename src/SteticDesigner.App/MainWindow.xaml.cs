@@ -19,10 +19,9 @@ namespace SteticDesigner.App
 		private Point dragStart;
 		private bool closing, treeChanging;
 		private readonly DesignerModel model;
-		private readonly DispatcherTimer reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+		private readonly DispatcherTimer pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
 		public static readonly RoutedUICommand OpenControlCommand = new RoutedUICommand("Open the view of the control", "OpenControl", typeof(MainWindow));
 		public static readonly RoutedUICommand BackCommand = new RoutedUICommand("Back", "Back", typeof(MainWindow));
-		private FileSystemWatcher[] watchers = new FileSystemWatcher[0];
 		private bool updating;
 		private readonly string[] revealed = new string[3];
 
@@ -34,26 +33,35 @@ namespace SteticDesigner.App
 			model = new DesignerModel(new RenderClient(renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 			model.PropertyChanged += OnModelChanged;
 			DataContext = model;
-			reloadTimer.Tick += async (s, e) => {
-				reloadTimer.Stop();
-				await model.ReloadAsync();
-			};
+			pollTimer.Tick += async (s, e) => await model.PollAsync();
+			pollTimer.Start();
 			Closed += (s, e) => {
-				foreach(var watcher in watchers)
-					watcher.Dispose();
+				pollTimer.Stop();
 				model.Dispose();
 			};
 		}
 
-		public Task OpenAsync(string path) => model.OpenAsync(path);
+		public async Task OpenAsync(string path)
+		{
+			await model.OpenAsync(path);
+			var remembering = model.RememberCodeAsync();
+		}
 
 		private void OnModelChanged(object sender, PropertyChangedEventArgs e)
 		{
 			updating = true;
 			try {
 				switch(e.PropertyName) {
-					case nameof(DesignerModel.SteticFile):
-						Watch();
+					case nameof(DesignerModel.ChangedOnDisk):
+						ChangedBar.Visibility = model.ChangedOnDisk.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+						ReloadButton.Content = model.IsSolution ? "Reload solution" : "Reload project";
+						break;
+					case nameof(DesignerModel.Impacts):
+						ImpactBar.Visibility = model.Impacts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+						int problems = model.Impacts.Count(i => !i.CanUpdate), updates = model.Impacts.Count - problems;
+						ImpactText.Text = "New build of " + model.UpdatedLibraries + ". Affected views: " + model.Impacts.Count + (problems > 0 ? ", " + problems + " of them need your attention" : "");
+						UpdateCodeButton.Content = "Update the code (" + updates + ")";
+						UpdateCodeButton.IsEnabled = updates > 0;
 						break;
 					case nameof(DesignerModel.IsModified):
 						Title = (model.IsModified ? "● " : "") + (model.OpenedFile == null ? "" : model.OpenedFile + " - ") + "Stetic Designer";
@@ -227,24 +235,6 @@ namespace SteticDesigner.App
 			return rest == null ? new ElementNode[0] : new[] { from }.Concat(rest).ToArray();
 		}
 
-		private void Watch()
-		{
-			foreach(var old in watchers)
-				old.Dispose();
-			void Changed() => Dispatcher.BeginInvoke(new Action(() => {
-				reloadTimer.Stop();
-				reloadTimer.Start();
-			}));
-			watchers = model.SteticFiles.Select(file => {
-				var watcher = new FileSystemWatcher(Path.GetDirectoryName(file), Path.GetFileName(file));
-				watcher.Changed += (s, e) => Changed();
-				watcher.Created += (s, e) => Changed();
-				watcher.Renamed += (s, e) => Changed();
-				watcher.EnableRaisingEvents = true;
-				return watcher;
-			}).ToArray();
-		}
-
 		private async void OnViewSelected(object sender, SelectionChangedEventArgs e)
 		{
 			if(!updating && ViewList.SelectedItem is ViewItem view && view != model.CurrentItem)
@@ -282,13 +272,13 @@ namespace SteticDesigner.App
 		{
 			var dialog = new OpenFileDialog { Title = "Solution or project with Stetic markup", Filter = "Solutions, projects and views|*.sln;gui.stetic;*.csproj;*.cs|Solutions|*.sln|Stetic markup|gui.stetic|C# projects and views|*.csproj;*.cs" };
 			if(dialog.ShowDialog(this) == true && (model.IsOpened(dialog.FileName) || await CanLeaveAsync()))
-				await model.OpenAsync(dialog.FileName);
+				await OpenAsync(dialog.FileName);
 		}
 
 		private async void OnDrop(object sender, DragEventArgs e)
 		{
 			if(e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0 && (model.IsOpened(files[0]) || await CanLeaveAsync()))
-				await model.OpenAsync(files[0]);
+				await OpenAsync(files[0]);
 		}
 
 		private void CanOpenControl(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanOpenControl == true;
@@ -302,6 +292,36 @@ namespace SteticDesigner.App
 				return;
 			e.Handled = true;
 			await model.OpenControlAsync();
+		}
+
+		/// <summary>A star width squeezes both columns if the grid is filled while it is being laid out.</summary>
+		private void OnDetailSize(object sender, SizeChangedEventArgs e)
+		{
+			if(e.WidthChanged)
+				ValueColumn.Width = Math.Max(80, DetailGrid.ActualWidth - DetailGrid.Columns[0].ActualWidth - SystemParameters.VerticalScrollBarWidth - 4);
+		}
+
+		private async void OnReloadChanged(object sender, RoutedEventArgs e)
+		{
+			CommitInput();
+			await model.ReloadChangedFilesAsync();
+			var remembering = model.RememberCodeAsync();
+		}
+
+		private void OnIgnoreChanged(object sender, RoutedEventArgs e) => model.IgnoreChangedFiles();
+		private async void OnUpdateCode(object sender, RoutedEventArgs e) => await model.UpdateImpactsAsync();
+		private void OnDismissImpacts(object sender, RoutedEventArgs e) => model.DismissImpacts();
+
+		private async void OnImpactDoubleClick(object sender, MouseButtonEventArgs e)
+		{
+			if(DataUnder<ImpactItem>(e.OriginalSource) is ImpactItem item)
+				await model.ShowAsync(item);
+		}
+
+		private async void OnImpactKey(object sender, KeyEventArgs e)
+		{
+			if(e.Key == Key.Enter && ImpactList.SelectedItem is ImpactItem item)
+				await model.ShowAsync(item);
 		}
 
 		private void OnFind(object sender, ExecutedRoutedEventArgs e)

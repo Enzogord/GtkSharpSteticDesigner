@@ -43,6 +43,7 @@ namespace SteticDesigner.Core
 		public string SteticFile { get; }
 		public bool UsesGtk { get; }
 		public IReadOnlyList<string> References { get; }
+		internal IReadOnlyList<string> OutputFolders => outputFolders;
 		/// <summary>The name of the git submodule the project is in, empty if it is in the repository of the solution.</summary>
 		public string Submodule { get; internal set; } = "";
 
@@ -106,6 +107,12 @@ namespace SteticDesigner.Core
 		}
 
 		public string File { get; }
+		/// <summary>The solution and all its projects.</summary>
+		public IReadOnlyList<string> Files => new[] { File }.Concat(byFile.Keys).ToList();
+		/// <summary>Everything the designer takes from the project files. Other changes in them do not matter.</summary>
+		public string Fingerprint => string.Join("\n", byFile.Values.OrderBy(p => p.File, StringComparer.OrdinalIgnoreCase)
+			.Select(p => string.Join("|", new[] { p.Name, p.File, p.AssemblyName, p.UsesGtk.ToString(), p.SteticFile }.Concat(p.References).Concat(p.OutputFolders))));
+
 		/// <summary>Projects with Stetic markup. A project comes after all projects it depends on.</summary>
 		public IReadOnlyList<SolutionProject> Projects { get; }
 
@@ -128,7 +135,9 @@ namespace SteticDesigner.Core
 		/// The control libraries of a project. The list in gui.stetic may hold outdated paths, so a library that is built
 		/// in the solution is taken from its project, and referenced projects missing from the list are added, as MonoDevelop did.
 		/// </summary>
-		public List<string> FindLibraries(string steticFile, SteticDocument document, List<string> problems)
+		public List<string> FindLibraries(string steticFile, SteticDocument document, List<string> problems) => FindLibraries(steticFile, SteticProject.ListedLibraries(steticFile, document), problems);
+
+		public List<string> FindLibraries(string steticFile, IEnumerable<string> listedLibraries, List<string> problems)
 		{
 			var result = new List<string>();
 			void Add(string path)
@@ -136,7 +145,7 @@ namespace SteticDesigner.Core
 				if(path != null && !result.Contains(path, StringComparer.OrdinalIgnoreCase))
 					result.Add(path);
 			}
-			foreach(var listed in SteticProject.ListedLibraries(steticFile, document)) {
+			foreach(var listed in listedLibraries) {
 				if(byAssembly.TryGetValue(Path.GetFileNameWithoutExtension(listed), out var library)) {
 					string output = library.FindOutput();
 					if(output == null)

@@ -23,6 +23,7 @@ namespace SteticDesigner.Tests
 	{
 		private TempProject temp;
 		private DesignerModel model;
+		private string[] classes = { "Panel", "Second" };
 
 		private string Solution => Path.Combine(temp.Root, "All.sln");
 		private string AppStetic => Path.Combine(temp.Root, @"App\gtk-gui\gui.stetic");
@@ -48,6 +49,7 @@ namespace SteticDesigner.Tests
 		public void SetUp()
 		{
 			SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+			classes = new[] { "Panel", "Second" };
 			temp = new TempProject();
 			Directory.CreateDirectory(Path.Combine(temp.Root, ".git"));
 			Write(Path.Combine(temp.Root, @"Sub\.git"), "gitdir: ../.git/modules/Sub");
@@ -76,15 +78,15 @@ namespace SteticDesigner.Tests
 
 		private static DesignerModel NewModel() => new DesignerModel(new RenderClient(Paths.Renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 
-		private void Build(string configuration)
+		private void Build(string configuration, string members = "public string Caption { get; set; } ")
 		{
 			string gtk = SteticProject.FindGtk(), output = LibOutput(configuration);
 			Directory.CreateDirectory(Path.GetDirectoryName(output));
 			var parameters = new CompilerParameters(new[] { "gtk-sharp", "gdk-sharp", "glib-sharp", "atk-sharp" }.Select(n => Path.Combine(gtk, n + ".dll")).ToArray(), output) { CompilerOptions = "/platform:x86 /target:library" };
 			parameters.EmbeddedResources.Add(LibStetic);
-			string panel = "{ Gtk.Widget child; public NAME() { Add(new Gtk.Label(\"Built text\")); ShowAll(); } "
+			string panel = "{ " + members + "Gtk.Widget child; public NAME() { Add(new Gtk.Label(\"Built text\")); ShowAll(); } "
 				+ "protected override void OnAdded(Gtk.Widget w) { child = w; w.Parent = this; } protected override void OnSizeRequested(ref Gtk.Requisition r) { r = child.SizeRequest(); } protected override void OnSizeAllocated(Gdk.Rectangle a) { base.OnSizeAllocated(a); child.SizeAllocate(a); } }";
-			string code = "namespace Lib { " + string.Join(" ", new[] { "Panel", "Second" }.Select(n => "public class " + n + " : Gtk.Bin " + panel.Replace("NAME", n))) + " }";
+			string code = "namespace Lib { " + string.Join(" ", classes.Select(n => "public class " + n + " : Gtk.Bin " + panel.Replace("NAME", n))) + " }";
 			using(var compiler = new CSharpCodeProvider()) {
 				var result = compiler.CompileAssemblyFromSource(parameters, code);
 				Assert.That(result.Errors.Cast<CompilerError>().Where(e => !e.IsWarning), Is.Empty);
@@ -242,6 +244,219 @@ namespace SteticDesigner.Tests
 			});
 			Assert.That(await model.SaveAsync(), model.Error);
 			Assert.That(File.ReadAllText(shared), Is.EqualTo("// Written by another version"));
+		}
+
+		/// <summary>A change is handled when two checks in a row see the same files.</summary>
+		private async Task PollAsync()
+		{
+			await model.PollAsync();
+			await model.PollAsync();
+		}
+
+		private async Task OpenWithCaptionAsync()
+		{
+			File.WriteAllText(AppStetic, File.ReadAllText(AppStetic).Replace("id=\"panel1\">\n", "id=\"panel1\">\n        <property name=\"Caption\">Hello</property>\n"));
+			await model.OpenAsync(Solution);
+			await model.ShowAsync("App.First");
+			await model.RememberCodeAsync();
+			await PollAsync();
+			Assert.That(new[] { model.Error, model.ChangedOnDisk }, Is.All.Empty);
+		}
+
+		[Test]
+		public async Task ChangedMarkupIsOfferedAndNotReloadedByItself()
+		{
+			await OpenWithCaptionAsync();
+			await model.ShowAsync("App.Other");
+			await model.EditAsync(e => {
+				e.SetProperty("label1", "LabelProp", "Mine");
+				return null;
+			});
+			File.WriteAllText(LibStetic, File.ReadAllText(LibStetic).Replace("Built text", "Theirs"));
+			await model.PollAsync();
+			Assert.That(model.ChangedOnDisk, Is.Empty, "the file may still be being written");
+			await model.PollAsync();
+			Assert.That(model.ChangedOnDisk, Does.StartWith("Changed on disk by another program: gui.stetic of Lib."));
+			model.IgnoreChangedFiles();
+			await PollAsync();
+			Assert.That(model.ChangedOnDisk, Is.Empty, "the same change is offered once");
+
+			File.WriteAllText(LibStetic, File.ReadAllText(LibStetic).Replace("Theirs", "Theirs again"));
+			await PollAsync();
+			Assert.That(model.ChangedOnDisk, Is.Not.Empty);
+			await model.ReloadChangedFilesAsync();
+			Assert.That(model.ChangedOnDisk, Is.Empty);
+			Assert.That(model.IsModified, "the unsaved edit is kept");
+			Assert.That(model.CurrentView, Is.EqualTo("App.Other"));
+			await model.ShowAsync("Lib.Panel");
+			Assert.That(model.Root.All().First(n => n.Id == "label1").Markup.OuterXml, Does.Contain("Theirs again"));
+		}
+
+		[Test]
+		public async Task OwnSaveAndRewrittenFileAreNotOffered()
+		{
+			await OpenWithCaptionAsync();
+			await model.EditAsync(e => {
+				e.SetProperty("panel1", "Caption", "Mine");
+				return null;
+			});
+			Assert.That(await model.SaveAsync(), model.Error);
+			File.SetLastWriteTimeUtc(LibStetic, DateTime.UtcNow.AddMinutes(1));
+			File.SetLastWriteTimeUtc(Solution, DateTime.UtcNow.AddMinutes(1));
+			await PollAsync();
+			Assert.That(model.ChangedOnDisk, Is.Empty);
+			Assert.That(model.Impacts, Is.Empty);
+		}
+
+		[Test]
+		public async Task ProjectAddedToTheSolutionAppearsAfterReload()
+		{
+			await OpenWithCaptionAsync();
+			await model.ShowAsync("App.Other");
+			await model.EditAsync(e => {
+				e.SetProperty("label1", "LabelProp", "Mine");
+				return null;
+			});
+			Write(Path.Combine(temp.Root, @"Plain\gtk-gui\gui.stetic"), Stetic("", View("Plain.New", Label("label1", "New"))));
+			Write(Path.Combine(temp.Root, @"Plain\Plain.csproj"), Project("Plain", "<Compile Include=\"gtk-gui\\generated.cs\" />"));
+			await PollAsync();
+			Assert.That(model.ChangedOnDisk, Does.Contain("All.sln or its projects"));
+			await model.ReloadChangedFilesAsync();
+			Assert.That(new[] { model.Error, model.ChangedOnDisk }, Is.All.Empty);
+			Assert.That(model.Views, Does.Contain("Plain.New"));
+			Assert.That(model.CurrentView, Is.EqualTo("App.Other"));
+			Assert.That(model.UnsavedProjects, Is.EqualTo("Unsaved: App (1)"));
+			await PollAsync();
+			Assert.That(model.ChangedOnDisk, Is.Empty);
+		}
+
+		[Test]
+		public async Task ProjectWithUnsavedChangesIsNotDropped()
+		{
+			await OpenWithCaptionAsync();
+			await model.ShowAsync("Lib.Panel");
+			await model.EditAsync(e => {
+				e.SetProperty("label1", "LabelProp", "Mine");
+				return null;
+			});
+			File.WriteAllLines(Solution, File.ReadAllLines(Solution).Where(l => !l.Contains("Lib.csproj")));
+			await PollAsync();
+			await model.ReloadChangedFilesAsync();
+			Assert.That(model.Error, Does.StartWith("The solution was not reloaded: it no longer has Lib"));
+			Assert.That(model.UnsavedProjects, Does.Contain("Lib"));
+		}
+
+		[Test]
+		public async Task RebuiltLibraryIsPickedUpAndAffectedCodeIsUpdated()
+		{
+			await OpenWithCaptionAsync();
+			Assert.That(model.CanUndo, Is.False);
+			Build("Debug", "public string Subtitle { get; set; } ");
+			await PollAsync();
+			Assert.That(model.Error, Is.Empty);
+			Assert.That(model.UpdatedLibraries, Is.EqualTo("LibAssembly"));
+			Assert.That(model.Impacts.Select(i => i.Id + ": " + i.Text), Is.EqualTo(new[] { "App.First: no longer sets panel1.Caption" }));
+			await model.SelectAsync("panel1");
+			await model.EditAsync(e => {
+				e.SetProperty("panel1", "Subtitle", "New");
+				return null;
+			});
+			Assert.That(model.Error, Is.Empty, "the new property is known");
+			Assert.That(model.Impacts.Single().CanUpdate, Is.False, "a view with unsaved edits is written when it is saved");
+			Assert.That(await model.SaveAsync(), model.Error);
+			Assert.That(model.Impacts, Is.Empty);
+			string file = Path.Combine(Path.GetDirectoryName(AppStetic), "App.First.cs");
+			Assert.That(File.ReadAllText(file), Does.Contain("Subtitle").And.Not.Contain("Caption"));
+
+			Build("Debug", "public string Subtitle { get; set; } public string Caption { get; set; } ");
+			await PollAsync();
+			Assert.That(model.Impacts.Select(i => i.Id + ": " + i.Text), Is.EqualTo(new[] { "App.First: differences in the code: 1" }));
+			Assert.That(File.ReadAllText(file), Does.Not.Contain("Caption"), "nothing is written without a request");
+			Assert.That(await model.UpdateImpactsAsync(), model.Error);
+			Assert.That(File.ReadAllText(file), Does.Contain("Caption"));
+			Assert.That(model.Impacts, Is.Empty);
+		}
+
+		[Test]
+		public async Task BuildWithoutEffectOnTheCodeIsSilent()
+		{
+			await OpenWithCaptionAsync();
+			Build("Debug", "public string Caption { get; set; } public int Unused { get; set; } ");
+			await PollAsync();
+			Assert.That(model.Impacts, Is.Empty);
+			Assert.That(model.ChangedOnDisk, Is.Empty);
+		}
+
+		[Test]
+		public async Task LibraryDeletedDuringBuildIsWaitedFor()
+		{
+			await OpenWithCaptionAsync();
+			File.Delete(LibOutput("Debug"));
+			await PollAsync();
+			Assert.That(model.Impacts, Is.Empty);
+			Assert.That(model.Error, Is.Empty);
+			Build("Debug", "");
+			await PollAsync();
+			Assert.That(model.Impacts.Single().Text, Is.EqualTo("no longer sets panel1.Caption"));
+			model.DismissImpacts();
+			await PollAsync();
+			Assert.That(model.Impacts, Is.Empty);
+		}
+
+		[Test]
+		public async Task RemovedControlIsReported()
+		{
+			await OpenWithCaptionAsync();
+			File.WriteAllText(LibStetic, File.ReadAllText(LibStetic).Replace("Lib.Panel", "Lib.Renamed"));
+			string name = "Panel";
+			classes = new[] { "Renamed", "Second" };
+			Build("Debug");
+			await PollAsync();
+			Assert.That(model.Impacts.Single().Text, Does.Contain("Lib." + name).And.Contain("was not found"));
+			Assert.That(model.Impacts.Single().CanUpdate, Is.False);
+		}
+
+		[Test]
+		public async Task ChangeInSingleProjectIsOffered()
+		{
+			await model.OpenAsync(LibStetic);
+			await PollAsync();
+			File.WriteAllText(LibStetic, File.ReadAllText(LibStetic).Replace("Built text", "Theirs"));
+			await PollAsync();
+			Assert.That(model.ChangedOnDisk, Does.StartWith("Changed on disk by another program: gui.stetic of Lib."));
+			await model.ReloadChangedFilesAsync();
+			Assert.That(new[] { model.Error, model.ChangedOnDisk }, Is.All.Empty);
+		}
+
+		[Test]
+		public void WindowOffersReloadAndCodeUpdate()
+		{
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				File.WriteAllText(AppStetic, File.ReadAllText(AppStetic).Replace("id=\"panel1\">\n", "id=\"panel1\">\n        <property name=\"Caption\">Hello</property>\n"));
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("App.First"));
+				WindowPicture.Wait(opened.RememberCodeAsync());
+				WindowPicture.Wait(Task.Delay(4500));
+				Assert.That(new[] { window.ChangedBar.Visibility, window.ImpactBar.Visibility }, Is.All.EqualTo(Visibility.Collapsed));
+				File.WriteAllText(LibStetic, File.ReadAllText(LibStetic).Replace("Second", "Second changed"));
+				Build("Debug", "");
+				// Two checks of the timer are needed
+				var watch = Stopwatch.StartNew();
+				while(watch.ElapsedMilliseconds < 12000 && (window.ChangedBar.Visibility != Visibility.Visible || window.ImpactBar.Visibility != Visibility.Visible))
+					WindowPicture.Wait(Task.Delay(200));
+				WindowPicture.Wait(Task.Delay(500));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "solution-changes.png"));
+				Assert.That(new[] { window.ChangedBar.Visibility, window.ImpactBar.Visibility }, Is.All.EqualTo(Visibility.Visible));
+				Assert.That(window.DetailGrid.Columns.Select(c => c.ActualWidth), Is.All.GreaterThan(100));
+				Assert.That(window.ReloadButton.Content, Is.EqualTo("Reload solution"));
+				Assert.That(window.UpdateCodeButton.Content, Is.EqualTo("Update the code (1)"));
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
 		}
 
 		[Test]

@@ -114,6 +114,28 @@
     <Border DockPanel.Dock="Bottom" Background="#E8EFF9" Padding="8,5" x:Name="UnsavedBar" Visibility="Collapsed">
       <TextBlock Text="{Binding UnsavedProjects}" TextWrapping="Wrap" />
     </Border>
+    <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ChangedBar" Visibility="Collapsed">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Not now" Click="OnIgnoreChanged" ToolTip="Keep working with the opened version until the next change" />
+        <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Reload solution" Click="OnReloadChanged" />
+        <TextBlock Text="{Binding ChangedOnDisk}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ImpactBar" Visibility="Collapsed">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top">
+          <Button DockPanel.Dock="Right" Content="Dismiss" Click="OnDismissImpacts" ToolTip="Leave the code files as they are" />
+          <Button x:Name="UpdateCodeButton" DockPanel.Dock="Right" Click="OnUpdateCode" ToolTip="Write the new code of the listed views. Views with unsaved changes are written when you save them" />
+          <TextBlock x:Name="ImpactText" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+        <ListBox x:Name="ImpactList" ItemsSource="{Binding Impacts}" MaxHeight="130" Margin="0,5,0,0" MouseDoubleClick="OnImpactDoubleClick" KeyDown="OnImpactKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ToolTip="A double click opens the view">
+          <ListBox.ItemTemplate>
+            <DataTemplate><TextBlock TextWrapping="Wrap"><Run Text="{Binding Id, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Text, Mode=OneWay}" /></TextBlock></DataTemplate>
+          </ListBox.ItemTemplate>
+          <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="ToolTip" Value="{Binding Details}" /></Style></ListBox.ItemContainerStyle>
+        </ListBox>
+      </DockPanel>
+    </Border>
     <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ConflictBar" Visibility="Collapsed">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="Take from disk" Click="OnTakeTheirs" />
@@ -262,7 +284,7 @@
           <TabItem Header="Properties">
            <DockPanel>
             <CheckBox DockPanel.Dock="Top" Content="Show all properties and events" IsChecked="{Binding ShowAllProperties}" Margin="4,6" />
-            <DataGrid x:Name="DetailGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" SelectionUnit="Cell" VirtualizingPanel.IsVirtualizingWhenGrouping="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E3E6EA" BorderThickness="0">
+            <DataGrid x:Name="DetailGrid" SizeChanged="OnDetailSize" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" SelectionUnit="Cell" VirtualizingPanel.IsVirtualizingWhenGrouping="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E3E6EA" BorderThickness="0">
               <DataGrid.Columns>
                 <DataGridTemplateColumn Header="Name" Width="140" IsReadOnly="True">
                   <DataGridTemplateColumn.CellTemplate>
@@ -272,7 +294,7 @@
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Value" Width="*" IsReadOnly="True" CellTemplate="{StaticResource ValueEditor}" />
+                <DataGridTemplateColumn x:Name="ValueColumn" Header="Value" Width="150" IsReadOnly="True" CellTemplate="{StaticResource ValueEditor}" />
               </DataGrid.Columns>
               <DataGrid.GroupStyle>
                 <GroupStyle>

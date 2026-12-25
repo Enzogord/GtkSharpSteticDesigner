@@ -238,9 +238,11 @@ namespace SteticDesigner.Render
 			string name = markup.GetAttribute("class");
 			Gtk.Widget widget;
 			var nested = Document.FindView(name)?.Element;
-			if(nested == null && changedViews.TryGetValue(name, out var changed)) {
+			if(changedViews.TryGetValue(name, out var changed)) {
+				bool isOwn = nested != null;
 				nested = Parse(changed);
-				problems.Add(name + " is drawn from its current markup because it has changed since the library was built. What its own code adds is not visible until the library is built.");
+				if(!isOwn)
+					problems.Add(name + " is drawn from its current markup because it has changed since the library was built. What its own code adds is not visible until the library is built.");
 			}
 			if(nested != null) {
 				widget = depth >= MaxDepth ? Placeholder(name, "nesting is too deep") : CreateRoot(nested, depth + 1);
