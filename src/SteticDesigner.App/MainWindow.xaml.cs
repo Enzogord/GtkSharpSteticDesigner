@@ -87,6 +87,11 @@ namespace SteticDesigner.App
 						view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DetailRow.Group)));
 						DetailGrid.ItemsSource = view;
 						break;
+					case nameof(DesignerModel.Palette):
+						var palette = new ListCollectionView(model.Palette.ToList());
+						palette.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PaletteItem.Group)));
+						PaletteList.ItemsSource = palette;
+						break;
 					case nameof(DesignerModel.Error):
 						ErrorBar.Visibility = string.IsNullOrEmpty(model.Error) ? Visibility.Collapsed : Visibility.Visible;
 						break;

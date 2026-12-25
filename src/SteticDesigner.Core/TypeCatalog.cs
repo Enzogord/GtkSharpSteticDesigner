@@ -23,6 +23,8 @@ namespace SteticDesigner.Core
 		public bool HasDefaultConstructor;
 		/// <summary>Класс свойств упаковки, например Gtk.Box+BoxChild.</summary>
 		public string PackingType;
+		/// <summary>Группа в палитре из атрибута Category самого класса.</summary>
+		public string Category;
 		public readonly Dictionary<string, CatalogProperty> Properties = new Dictionary<string, CatalogProperty>();
 		/// <summary>Имя события и тип обработчика в записи C#.</summary>
 		public readonly Dictionary<string, string> Events = new Dictionary<string, string>();
@@ -69,7 +71,7 @@ namespace SteticDesigner.Core
 		public void WriteSnapshot(TextWriter writer)
 		{
 			foreach(var type in types.Values.Where(t => t != null).OrderBy(t => t.Name, StringComparer.Ordinal)) {
-				writer.Write("T|{0}|{1}|{2}|{3}|{4}\n", type.Name, type.Base, type.IsEnum ? 1 : 0, type.HasDefaultConstructor ? 1 : 0, type.PackingType);
+				writer.Write("T|{0}|{1}|{2}|{3}|{4}{5}\n", type.Name, type.Base, type.IsEnum ? 1 : 0, type.HasDefaultConstructor ? 1 : 0, type.PackingType, type.Category == null ? "" : "|" + type.Category);
 				foreach(var p in type.Properties.Values.OrderBy(p => p.Name, StringComparer.Ordinal))
 					writer.Write("P|{0}|{1}|{2}\n", p.Name, p.Type, p.CanWrite ? 1 : 0);
 				foreach(var e in type.Events.OrderBy(e => e.Key, StringComparer.Ordinal))
@@ -94,7 +96,7 @@ namespace SteticDesigner.Core
 				string Text(int i) => f[i].Length == 0 ? null : f[i];
 				switch(f[0]) {
 					case "T":
-						current = new CatalogType { Name = f[1], Base = Text(2), IsEnum = f[3] == "1", HasDefaultConstructor = f[4] == "1", PackingType = Text(5) };
+						current = new CatalogType { Name = f[1], Base = Text(2), IsEnum = f[3] == "1", HasDefaultConstructor = f[4] == "1", PackingType = Text(5), Category = f.Length > 6 ? Text(6) : null };
 						all[current.Name] = current;
 						break;
 					case "P":

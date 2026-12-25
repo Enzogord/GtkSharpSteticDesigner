@@ -232,6 +232,32 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public void PaletteIsGroupedByCategory()
+		{
+			string GroupOf(string type) => model.Palette.Single(p => p.Type == type).Group.Name;
+			Assert.That(new[] { GroupOf("Gtk.VBox"), GroupOf("Gtk.Entry"), GroupOf(Other) }, Is.EqualTo(new[] { "Контейнеры", "Виджеты", "Виды проекта" }));
+			var names = model.Palette.Select(p => p.Group.Name).ToList();
+			Assert.That(names.Where((n, i) => i == 0 || names[i - 1] != n), Is.Unique, "группа идёт одним куском");
+			Assert.That(names.First() + names.Last(), Is.EqualTo("КонтейнерыВиды проекта"));
+		}
+
+		[Test]
+		public void SearchOpensGroupsAndRestoresThem()
+		{
+			var groups = model.Palette.Select(p => p.Group).Distinct().ToList();
+			Assert.That(groups.Single(g => !g.IsExpanded).Name, Is.EqualTo("Виды проекта"));
+			model.ExpandPalette(false);
+			groups[0].IsExpanded = true;
+			model.PaletteSearch = "e";
+			Assert.That(groups.All(g => g.IsExpanded));
+			model.PaletteSearch = "en";
+			model.PaletteSearch = "";
+			Assert.That(groups.Where(g => g.IsExpanded), Is.EqualTo(groups.Take(1)));
+			model.ExpandPalette(true);
+			Assert.That(groups.All(g => g.IsExpanded));
+		}
+
+		[Test]
 		public async Task DeleteSelectsParent()
 		{
 			await Add();

@@ -42,6 +42,7 @@ namespace SteticDesigner.Core
 				Name = name,
 				Base = type.BaseType?.FullName,
 				IsEnum = type.IsEnum,
+				Category = Category(type),
 				PackingType = type.GetNestedTypes().Where(t => t.Name.EndsWith("Child") && InheritsPacking(t)).Select(t => t.FullName).FirstOrDefault()
 			};
 			if(type.IsEnum) {
@@ -65,6 +66,17 @@ namespace SteticDesigner.Core
 				}
 			}
 			return result;
+		}
+
+		private static string Category(Type type)
+		{
+			try {
+				return type.GetCustomAttributesData().Where(a => a.AttributeType.FullName == "System.ComponentModel.CategoryAttribute" && a.ConstructorArguments.Count == 1)
+					.Select(a => a.ConstructorArguments[0].Value as string).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c))?.Trim();
+			} catch(FileNotFoundException) {
+				// Атрибуты из сборки, которой нет рядом
+				return null;
+			}
 		}
 
 		private static bool InheritsPacking(Type type)

@@ -10,6 +10,18 @@ namespace SteticDesigner.Tests
 		private readonly TypeCatalog snapshot = Fixture.Get("Sample").NewCatalog();
 
 		[Test]
+		public void CategorySurvivesSnapshot()
+		{
+			const string text = "T|A.B||0|1||Sample controls\nT|A.C||0|1|\n";
+			var catalog = new SnapshotTypeCatalog(new StringReader(text));
+			Assert.That(catalog.Find("A.B").Category, Is.EqualTo("Sample controls"));
+			Assert.That(catalog.Find("A.C").Category, Is.Null);
+			var writer = new StringWriter();
+			catalog.WriteSnapshot(writer);
+			Assert.That(writer.ToString(), Is.EqualTo(text));
+		}
+
+		[Test]
 		public void InheritedMembersAreFound()
 		{
 			Assert.That(snapshot.Is("Sample.Widgets.xButton", "Gtk.Button"));

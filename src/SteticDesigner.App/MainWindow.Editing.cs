@@ -266,6 +266,9 @@ namespace SteticDesigner.App
 			? model.EditAsync(editor => editor.Add(type, target, place))
 			: data.GetData(ElementFormat) is string id && id != target ? model.EditAsync(editor => editor.Move(id, target, place)) : Task.CompletedTask;
 
+		private void OnExpandPalette(object sender, RoutedEventArgs e) => model.ExpandPalette(true);
+		private void OnCollapsePalette(object sender, RoutedEventArgs e) => model.ExpandPalette(false);
+
 		private void OnTreeRightClick(object sender, MouseButtonEventArgs e)
 		{
 			for(var element = e.OriginalSource as DependencyObject; element is Visual; element = VisualTreeHelper.GetParent(element)) {

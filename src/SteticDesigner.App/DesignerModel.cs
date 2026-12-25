@@ -99,8 +99,34 @@ namespace SteticDesigner.App
 		}
 	}
 
+	/// <summary>Категория контролов в списке.</summary>
+	public sealed class PaletteGroup : INotifyPropertyChanged
+	{
+		private bool isExpanded;
+
+		public PaletteGroup(string name, bool isExpanded)
+		{
+			Name = name;
+			this.isExpanded = isExpanded;
+		}
+
+		public event PropertyChangedEventHandler PropertyChanged;
+
+		public string Name { get; }
+
+		public bool IsExpanded
+		{
+			get => isExpanded;
+			set {
+				isExpanded = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+			}
+		}
+	}
+
 	public sealed class PaletteItem
 	{
+		public PaletteGroup Group { get; set; }
 		public string Type { get; set; }
 		public string Name => Type.Substring(Type.LastIndexOf('.') + 1);
 		public string Namespace => Type.Contains(".") ? Type.Substring(0, Type.LastIndexOf('.')) : "";
@@ -120,6 +146,15 @@ namespace SteticDesigner.App
 			"Gtk.TreeView", "Gtk.TextView", "Gtk.ScrolledWindow", "Gtk.Notebook", "Gtk.Frame", "Gtk.Expander", "Gtk.HPaned", "Gtk.VPaned", "Gtk.HSeparator", "Gtk.VSeparator", "Gtk.Image", "Gtk.ProgressBar", "Gtk.EventBox", "Gtk.Alignment"
 		};
 
+		private const string Containers = "Контейнеры", Widgets = "Виджеты", Others = "Прочие", OwnViews = "Виды проекта";
+		/// <summary>Контейнеры в палитре самого Stetic. У остальных классов GTK# там категория widget.</summary>
+		private static readonly HashSet<string> containers = new HashSet<string> {
+			"Gtk.Alignment", "Gtk.EventBox", "Gtk.Expander", "Gtk.Fixed", "Gtk.Frame", "Gtk.HBox", "Gtk.HButtonBox", "Gtk.HPaned", "Gtk.Notebook", "Gtk.ScrolledWindow",
+			"Gtk.Table", "Gtk.VBox", "Gtk.VButtonBox", "Gtk.VPaned"
+		};
+
+		private readonly Dictionary<string, PaletteGroup> paletteGroups = new Dictionary<string, PaletteGroup>();
+		private Dictionary<PaletteGroup, bool> expandedBeforeSearch;
 		private readonly RenderClient renderer;
 		private readonly Func<string, TypeCatalog> openCatalog;
 		private readonly Dictionary<string, ViewEditor> editors = new Dictionary<string, ViewEditor>();
@@ -178,6 +213,15 @@ namespace SteticDesigner.App
 			get => paletteSearch;
 			set {
 				paletteSearch = value ?? "";
+				// Найденное должно быть видно сразу, а после поиска группы возвращаются в прежнее состояние
+				if(paletteSearch.Length > 0 && expandedBeforeSearch == null) {
+					expandedBeforeSearch = paletteGroups.Values.ToDictionary(g => g, g => g.IsExpanded);
+					ExpandPalette(true);
+				} else if(paletteSearch.Length == 0 && expandedBeforeSearch != null) {
+					foreach(var pair in expandedBeforeSearch)
+						pair.Key.IsExpanded = pair.Value;
+					expandedBeforeSearch = null;
+				}
 				Changed();
 				Changed(nameof(Palette));
 			}
@@ -193,8 +237,34 @@ namespace SteticDesigner.App
 				var used = ready.Conventions.Classes.Where(c => !own.Contains(c.Key) && c.Key != "Gtk.Bin" && c.Key != "Gtk.Viewport" && ready.Catalog.Is(c.Key, "Gtk.Widget") && !ready.Catalog.Is(c.Key, "Gtk.Window"))
 					.OrderByDescending(c => c.Value).Select(c => c.Key);
 				return used.Concat(basic.Where(b => ready.Catalog.Find(b) != null)).Concat(own.OrderBy(i => i, StringComparer.OrdinalIgnoreCase)).Distinct()
-					.Where(t => Matches(t, paletteSearch)).Select(t => new PaletteItem { Type = t }).ToList();
+					.Where(t => Matches(t, paletteSearch)).Select(t => new PaletteItem { Type = t, Group = Group(Category(t, own.Contains(t))) })
+					.OrderBy(i => Order(i.Group.Name)).ThenBy(i => i.Group.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 			}
+		}
+
+		/// <summary>Категория из атрибута класса, как в палитре MonoDevelop. У контролов GTK# она задана самим Stetic.</summary>
+		private string Category(string type, bool isView)
+		{
+			string own = ready.Catalog.Find(type)?.Category;
+			return containers.Contains(type) || own == "container" ? Containers
+				: type.StartsWith("Gtk.") || own == "widget" ? Widgets
+				: own ?? (isView ? OwnViews : Others);
+		}
+
+		private static int Order(string category) => category == Containers ? 0 : category == Widgets ? 1 : category == Others ? 3 : category == OwnViews ? 4 : 2;
+
+		private PaletteGroup Group(string name)
+		{
+			// Видов сотни, поэтому их группа сначала свёрнута
+			if(!paletteGroups.TryGetValue(name, out var group))
+				paletteGroups[name] = group = new PaletteGroup(name, name != OwnViews);
+			return group;
+		}
+
+		public void ExpandPalette(bool expanded)
+		{
+			foreach(var group in paletteGroups.Values)
+				group.IsExpanded = expanded;
 		}
 
 		public bool ShowHidden => showHidden;

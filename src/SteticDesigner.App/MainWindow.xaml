@@ -106,7 +106,31 @@
           <DockPanel Margin="4">
             <TextBlock DockPanel.Dock="Top" Text="Перетащите контрол на картинку или в дерево. Двойной щелчок добавляет его к выбранному элементу." TextWrapping="Wrap" Margin="0,0,0,6" />
             <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Поиск контрола" />
-            <ListBox x:Name="PaletteList" ItemsSource="{Binding Palette}" MouseDoubleClick="OnPaletteDoubleClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnPaletteDrag" KeyDown="OnPaletteKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+              <Button Content="Развернуть все" Click="OnExpandPalette" />
+              <Button Content="Свернуть все" Click="OnCollapsePalette" />
+            </StackPanel>
+            <ListBox x:Name="PaletteList" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="OnPaletteDoubleClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnPaletteDrag" KeyDown="OnPaletteKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.GroupStyle>
+                <GroupStyle>
+                  <GroupStyle.ContainerStyle>
+                    <Style TargetType="GroupItem">
+                      <Setter Property="Template">
+                        <Setter.Value>
+                          <ControlTemplate TargetType="GroupItem">
+                            <Expander IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" Margin="0,2">
+                              <Expander.Header>
+                                <TextBlock FontWeight="SemiBold"><Run Text="{Binding Name.Name, Mode=OneWay}" /> <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=({0})}" Foreground="#5F6B76" /></TextBlock>
+                              </Expander.Header>
+                              <ItemsPresenter Margin="12,0,0,0" />
+                            </Expander>
+                          </ControlTemplate>
+                        </Setter.Value>
+                      </Setter>
+                    </Style>
+                  </GroupStyle.ContainerStyle>
+                </GroupStyle>
+              </ListBox.GroupStyle>
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <StackPanel Margin="0,1">
