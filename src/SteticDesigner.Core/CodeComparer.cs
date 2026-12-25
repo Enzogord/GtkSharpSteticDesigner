@@ -36,10 +36,65 @@ namespace SteticDesigner.Core
 			return result;
 		}
 
+		/// <summary>The same statements as in Differences, in the order of the code. The old and the new value of one property stand together.</summary>
+		public static IReadOnlyList<string> Ordered(string left, string right)
+		{
+			var rest = Differences(left, right).GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
+			string Key(string line) => WithoutNumbers(new[] { line })[0];
+			var changes = new List<Change>();
+			int block = 0;
+			foreach(var line in LineDiff.Compare(string.Join("\n", Normalize(left)), string.Join("\n", Normalize(right)), Key)) {
+				if(line.Change == LineChange.Same) {
+					block++;
+					continue;
+				}
+				string sign = line.Change == LineChange.Added ? "+" : "-";
+				// A statement that has only moved is not a difference
+				if(!rest.TryGetValue(sign + Key(line.Text), out int count) || count == 0)
+					continue;
+				rest[sign + Key(line.Text)] = count - 1;
+				changes.Add(new Change { Line = sign + WithNames(line.Text), Target = target.Match(line.Text).Groups[1].Value, Block = block });
+			}
+
+			// A property may be set in another place now. The names of local variables mean nothing outside of their place
+			var removed = changes.Where(c => !c.IsAdded && c.Target.Length > 0 && c.Target[0] != '$').GroupBy(c => c.Target).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
+			foreach(var added in changes.Where(c => c.IsAdded))
+				if(removed.TryGetValue(added.Target, out var old))
+					added.Block = old.Block;
+
+			var result = new List<string>();
+			foreach(var group in changes.GroupBy(c => c.Block).OrderBy(g => g.Key)) {
+				var items = group.Where(c => !c.IsAdded).ToList();
+				var paired = new HashSet<Change>();
+				Change previous = null;
+				foreach(var added in group.Where(c => c.IsAdded)) {
+					var after = items.FirstOrDefault(c => !c.IsAdded && c.Target == added.Target && paired.Add(c)) ?? items.LastOrDefault(c => c.Element == added.Element) ?? previous;
+					items.Insert(after == null ? items.Count : items.IndexOf(after) + 1, added);
+					previous = added;
+				}
+				result.AddRange(items.Select(c => c.Line));
+			}
+			return result;
+		}
+
+		/// <summary>What a statement sets, calls or declares.</summary>
+		private static readonly Regex target = new Regex(@"^(?:this\.)?(?:[\w.]+ )*([\w.$]+)(?=\+?=|\(|$)");
+
+		private sealed class Change
+		{
+			public string Line, Target;
+			public int Block;
+			public bool IsAdded => Line[0] == '+';
+			public string Element => Target.Contains(".") ? Target.Substring(0, Target.LastIndexOf('.')) : Target;
+		}
+
+		/// <summary>Gives the local variables names like in the generated code.</summary>
+		private static string WithNames(string statement) => Regex.Replace(statement, @"\$(\d+)", "w$1");
+
 		/// <summary>The statements that stand in another place or use another variable: "-" as in the first version, "+" as in the second, " " are their neighbours.</summary>
 		public static IReadOnlyList<string> Moved(string left, string right)
 		{
-			string Text(string code) => string.Join("\n", Normalize(code).Select(s => Regex.Replace(s, @"\$(\d+)", "w$1")));
+			string Text(string code) => string.Join("\n", Normalize(code).Select(WithNames));
 			var lines = LineDiff.Compare(Text(left), Text(right));
 			bool IsChanged(int i) => i >= 0 && i < lines.Count && lines[i].Change != LineChange.Same;
 			// Without the lines around it a moved line looks the same in both places

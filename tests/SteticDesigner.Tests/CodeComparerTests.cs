@@ -14,6 +14,16 @@ namespace SteticDesigner.Tests
 		[TestCase("a.Group = new S(); b.Group = a.Group; c.Group = b.Group;", "a.Group = new S(); b.Group = a.Group; c.Group = a.Group;")]
 		public void Equivalent(string left, string right) => Assert.That(CodeComparer.Differences(left, right), Is.Empty);
 
+		[TestCase("a.X = 1; b.X = 1; c.X = 1;", "a.X = 2; b.X = 1; c.X = 2;", "-a.X=1|+a.X=2|-c.X=1|+c.X=2")]
+		[TestCase("a.X = 1; a.Y = 1; b.X = 1;", "a.X = 2; a.Y = 2; b.X = 2;", "-a.X=1|+a.X=2|-a.Y=1|+a.Y=2|-b.X=1|+b.X=2")]
+		[TestCase("a.X = 1; b.X = 1;", "a.X = 2; a.Z = 3; b.X = 2;", "-a.X=1|+a.X=2|+a.Z=3|-b.X=1|+b.X=2")]
+		[TestCase("a.X = 1; k = 0; m = 0;", "k = 0; m = 0; a.X = 2;", "-a.X=1|+a.X=2")]
+		[TestCase("a = 1; b = 2; c = 3;", "b = 2; a = 1; c = 4;", "-c=3|+c=4")]
+		[TestCase("w1.P = 1; w2.P = 1;", "w1.P = 1; w2.P = 2;", "-w2.P=1|+w2.P=2")]
+		[TestCase("private Gtk.Label a; x = 1;", "private Gtk.Entry a; x = 1;", "-private Gtk.Label a|+private Gtk.Entry a")]
+		[TestCase("this.a.Text = \"p=q\";", "this.a.Text = \"r=s\";", "-this.a.Text=\"p=q\"|+this.a.Text=\"r=s\"")]
+		public void ChangesFollowTheCode(string left, string right, string expected) => Assert.That(string.Join("|", CodeComparer.Ordered(left, right)), Is.EqualTo(expected));
+
 		[TestCase("a = 1; b = 2;", "b = 2; a = 1;", "-a=1| b=2|+a=1")]
 		[TestCase("w1.X = 1; w2.X = 2;", "w1.X = 1; w1.X = 2;", " w1.X=1|-w2.X=2|+w1.X=2")]
 		[TestCase("a = 1;", "a = 1;", "")]

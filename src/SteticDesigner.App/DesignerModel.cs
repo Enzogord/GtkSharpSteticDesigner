@@ -266,7 +266,7 @@ namespace SteticDesigner.App
 			Differences = CodeComparer.Differences(code, Entry.Code);
 			Losses = CodeLosses.Find(Differences);
 			bool isMoved = Differences.Any(d => d[0] == '~');
-			Lines = isMoved ? CodeComparer.Moved(code, Entry.Code) : Differences;
+			Lines = isMoved ? CodeComparer.Moved(code, Entry.Code) : CodeComparer.Ordered(code, Entry.Code);
 			Description = isMoved ? "The statements are the same, only their order or the variables they use are different:"
 				: "Red lines disappear from the code, green lines are added:";
 		}
