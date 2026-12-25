@@ -1752,6 +1752,9 @@ namespace SteticDesigner.App
 
 		private static bool IsFileProblem(Exception ex) => ex is IOException || ex is UnauthorizedAccessException || ex is XmlException || ex is InvalidDataException || ex is BadImageFormatException;
 
+		/// <summary>Shows an unexpected error of the window.</summary>
+		public void Report(string message) => Fail(message);
+
 		private void Fail(string message)
 		{
 			Error = message;

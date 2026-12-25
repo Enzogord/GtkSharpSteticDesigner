@@ -102,7 +102,11 @@ namespace SteticDesigner.App
 				return false;
 			int current = Box.GetLineIndexFromCharacterIndex(Box.SelectionStart);
 			int target = forward ? starts.Where(i => i > current).DefaultIfEmpty(starts[0]).First() : starts.Where(i => i < current).DefaultIfEmpty(starts.Last()).Last();
-			Select(Box.GetCharacterIndexFromLineIndex(target), 0);
+			// The box may not have laid out a distant line yet, so the position is counted in the text
+			int start = 0;
+			for(string text = Box.Text; target > 0; target--)
+				start = text.IndexOf('\n', start) + 1;
+			Select(start, 0);
 			return true;
 		}
 

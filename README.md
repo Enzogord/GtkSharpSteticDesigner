@@ -49,6 +49,8 @@ Editing:
 
 The code is always generated from the markup, and manual edits in it are replaced. If `gui.stetic` has changed on disk, changes of other views are merged with yours, and for the same view you choose which version to keep.
 
+After an unexpected error the designer stays open so that you can save, and writes the details to `%TEMP%\SteticDesigner-errors.log`.
+
 The method of an event handler still has to be added to your partial class by hand.
 
 Starting from an IDE:

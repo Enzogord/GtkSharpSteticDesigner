@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SteticDesigner.Core;
 
 namespace SteticDesigner.App
@@ -12,6 +14,7 @@ namespace SteticDesigner.App
 	{
 		private static readonly Brush added = Frozen("#D7F5DD"), removed = Frozen("#FBDCDC"), addedSign = Frozen("#1B6E33"), removedSign = Frozen("#A32020");
 		private TextBox box;
+		private bool isWaiting;
 		private IReadOnlyList<LineChange> lines = new LineChange[0];
 
 		private static Brush Frozen(string color)
@@ -36,8 +39,19 @@ namespace SteticDesigner.App
 			Drawn = 0;
 			if(box == null || lines.Count == 0 || !box.IsLoaded)
 				return;
-			int first = box.GetFirstVisibleLineIndex(), last = box.GetLastVisibleLineIndex();
-			for(int i = first; i >= 0 && i <= last && i < lines.Count; i++) {
+			int first = box.GetFirstVisibleLineIndex(), last = Math.Min(box.GetLastVisibleLineIndex(), lines.Count - 1);
+			// While the window is being resized, this can run before the text box has laid out its lines for the new size
+			if(!box.IsMeasureValid || !box.IsArrangeValid || last >= box.LineCount) {
+				if(!isWaiting) {
+					isWaiting = true;
+					Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => {
+						isWaiting = false;
+						InvalidateVisual();
+					}));
+				}
+				return;
+			}
+			for(int i = first; i >= 0 && i <= last; i++) {
 				if(lines[i] == LineChange.Same)
 					continue;
 				var place = box.GetRectFromCharacterIndex(box.GetCharacterIndexFromLineIndex(i));
