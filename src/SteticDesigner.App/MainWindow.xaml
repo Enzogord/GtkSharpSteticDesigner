@@ -343,9 +343,8 @@
           </TreeView.ItemTemplate>
         </TreeView>
         <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" />
-        <TabControl Grid.Row="2">
-          <TabItem Header="Properties">
-           <DockPanel>
+        <Border Grid.Row="2" BorderBrush="#ACACAC" BorderThickness="1" Background="White">
+          <DockPanel>
             <CheckBox DockPanel.Dock="Top" Content="Show all properties and events" IsChecked="{Binding ShowAllProperties}" Margin="4,6" />
             <DataGrid x:Name="DetailGrid" SizeChanged="OnDetailSize" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" SelectionUnit="Cell" VirtualizingPanel.IsVirtualizingWhenGrouping="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E3E6EA" BorderThickness="0">
               <DataGrid.Columns>
@@ -367,20 +366,8 @@
                 </GroupStyle>
               </DataGrid.GroupStyle>
             </DataGrid>
-           </DockPanel>
-          </TabItem>
-          <TabItem Header="{Binding CodeDifferences.Count}" HeaderStringFormat="Code differences ({0})" ToolTip="{Binding CodeStatus}">
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="6" Text="&quot;-&quot; is only in the code file, &quot;+&quot; is only in the markup." />
-              <ListBox ItemsSource="{Binding CodeDifferences}" FontFamily="Consolas" BorderThickness="0" />
-            </DockPanel>
-          </TabItem>
-          <TabItem Header="{Binding Problems.Count}" HeaderStringFormat="Notes ({0})">
-            <ListBox ItemsSource="{Binding Problems}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-              <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
-            </ListBox>
-          </TabItem>
-        </TabControl>
+          </DockPanel>
+        </Border>
       </Grid>
     </Grid>
   </DockPanel>
