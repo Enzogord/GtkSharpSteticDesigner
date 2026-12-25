@@ -79,11 +79,13 @@ namespace SteticDesigner.App
 
 		private void OnSelected(object sender, SelectionChangedEventArgs e)
 		{
-			var differences = (List.SelectedItem as Row)?.Update.Differences ?? new string[0];
+			var update = (List.SelectedItem as Row)?.Update;
+			var lines = update?.Lines ?? new string[0];
+			Description.Text = update?.Description ?? "";
 			// The sign is drawn next to the line, the same way as on the Code tab
-			Details.Text = string.Join("\n", differences.Select(d => d.Substring(1)));
+			Details.Text = string.Join("\n", lines.Select(d => d.Substring(1)));
 			Details.ScrollToHome();
-			Marks.Show(Details, differences.Select(d => d[0] == '+' ? LineChange.Added : d[0] == '-' ? LineChange.Removed : LineChange.Same).ToList());
+			Marks.Show(Details, lines.Select(l => l[0] == '+' ? LineChange.Added : l[0] == '-' ? LineChange.Removed : LineChange.Same).ToList());
 		}
 
 		private void OnDetailsScrolled(object sender, ScrollChangedEventArgs e) => Marks.InvalidateVisual();

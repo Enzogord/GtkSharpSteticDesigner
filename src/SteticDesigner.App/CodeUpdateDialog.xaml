@@ -33,7 +33,7 @@
       </ListBox>
       <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" Background="#E3E6EA" />
       <DockPanel Grid.Row="2">
-        <TextBlock DockPanel.Dock="Top" Text="Differences of the selected view: &quot;-&quot; disappears from the code, &quot;+&quot; is added" Margin="0,6,0,4" />
+        <TextBlock x:Name="Description" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,6,0,4" />
         <Border BorderBrush="#ACACAC" BorderThickness="1" Background="White">
           <Grid ClipToBounds="True">
             <local:ChangeMarks x:Name="Marks" IsHitTestVisible="False" />

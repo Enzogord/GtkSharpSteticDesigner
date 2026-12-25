@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace SteticDesigner.Core
 {
@@ -33,6 +34,16 @@ namespace SteticDesigner.Core
 			if(result.Count == 0 && !numberedLeft.SequenceEqual(numberedRight))
 				result.Add("~statement order or another variable: " + a.Where((s, i) => numberedLeft[i] != numberedRight[i]).First());
 			return result;
+		}
+
+		/// <summary>The statements that stand in another place or use another variable: "-" as in the first version, "+" as in the second, " " are their neighbours.</summary>
+		public static IReadOnlyList<string> Moved(string left, string right)
+		{
+			string Text(string code) => string.Join("\n", Normalize(code).Select(s => Regex.Replace(s, @"\$(\d+)", "w$1")));
+			var lines = LineDiff.Compare(Text(left), Text(right));
+			bool IsChanged(int i) => i >= 0 && i < lines.Count && lines[i].Change != LineChange.Same;
+			// Without the lines around it a moved line looks the same in both places
+			return lines.Where((l, i) => IsChanged(i - 1) || IsChanged(i) || IsChanged(i + 1)).Select(l => (l.Change == LineChange.Added ? "+" : l.Change == LineChange.Removed ? "-" : " ") + l.Text).ToList();
 		}
 
 		public static IReadOnlyList<string> Normalize(string code)

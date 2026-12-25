@@ -14,6 +14,11 @@ namespace SteticDesigner.Tests
 		[TestCase("a.Group = new S(); b.Group = a.Group; c.Group = b.Group;", "a.Group = new S(); b.Group = a.Group; c.Group = a.Group;")]
 		public void Equivalent(string left, string right) => Assert.That(CodeComparer.Differences(left, right), Is.Empty);
 
+		[TestCase("a = 1; b = 2;", "b = 2; a = 1;", "-a=1| b=2|+a=1")]
+		[TestCase("w1.X = 1; w2.X = 2;", "w1.X = 1; w1.X = 2;", " w1.X=1|-w2.X=2|+w1.X=2")]
+		[TestCase("a = 1;", "a = 1;", "")]
+		public void MovedStatementsAreShown(string left, string right, string expected) => Assert.That(string.Join("|", CodeComparer.Moved(left, right)), Is.EqualTo(expected));
+
 		[TestCase("a = 1;", "a = 2;")]
 		[TestCase("a = \"x y\";", "a = \"xy\";")]
 		[TestCase("a = \"// x\";", "a = \"\";")]

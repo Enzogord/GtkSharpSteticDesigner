@@ -257,6 +257,19 @@ namespace SteticDesigner.App
 		public IReadOnlyList<string> Differences { get; internal set; } = new string[0];
 		/// <summary>Event handlers and elements that disappear from the code.</summary>
 		public IReadOnlyList<string> Losses { get; internal set; } = new string[0];
+		/// <summary>What the changed lines mean, for the user. The lines themselves start with "-", "+" or " ".</summary>
+		public string Description { get; private set; } = "The code file does not exist and will be created.";
+		public IReadOnlyList<string> Lines { get; private set; } = new string[0];
+
+		internal void Compare(string code)
+		{
+			Differences = CodeComparer.Differences(code, Entry.Code);
+			Losses = CodeLosses.Find(Differences);
+			bool isMoved = Differences.Any(d => d[0] == '~');
+			Lines = isMoved ? CodeComparer.Moved(code, Entry.Code) : Differences;
+			Description = isMoved ? "The statements are the same, only their order or the variables they use are different:"
+				: "Red lines disappear from the code, green lines are added:";
+		}
 	}
 
 	/// <summary>A view affected by a new version of a library.</summary>
@@ -1501,8 +1514,7 @@ namespace SteticDesigner.App
 							update.Differences = new[] { "+the code file" };
 							continue;
 						}
-						update.Differences = CodeComparer.Differences(File.ReadAllText(file), update.Entry.Code);
-						update.Losses = CodeLosses.Find(update.Differences);
+						update.Compare(File.ReadAllText(file));
 					}
 				});
 			} catch(Exception ex) when(IsFileProblem(ex)) {
@@ -1561,10 +1573,11 @@ namespace SteticDesigner.App
 						SnapshotEntry old = SnapshotEntry.Create(before, types), fresh = SnapshotEntry.Create(now, types);
 						if(old.Problem.Length > 0 || fresh.Problem.Length > 0)
 							continue;
-						var differences = CodeComparer.Differences(code, fresh.Code);
-						var losses = CodeLosses.Find(differences).Intersect(CodeLosses.Find(code, old.Code)).ToList();
-						if(losses.Count > 0)
-							result.Add(new CodeUpdate { Project = opened, Id = id, Entry = fresh, Differences = differences, Losses = losses });
+						var update = new CodeUpdate { Project = opened, Id = id, Entry = fresh };
+						update.Compare(code);
+						update.Losses = update.Losses.Intersect(CodeLosses.Find(code, old.Code)).ToList();
+						if(update.Losses.Count > 0)
+							result.Add(update);
 					}
 				} catch(Exception ex) when(IsFileProblem(ex)) {
 					// Saving reports it
@@ -1656,8 +1669,9 @@ namespace SteticDesigner.App
 			var entry = SnapshotEntry.Create(view, tools.Catalog);
 			if(entry.Problem.Length > 0)
 				return null;
-			var differences = CodeComparer.Differences(code, entry.Code);
-			return differences.Count == 0 ? null : new CodeUpdate { Project = opened, Id = view.Id, Entry = entry, Differences = differences, Losses = CodeLosses.Find(differences) };
+			var update = new CodeUpdate { Project = opened, Id = view.Id, Entry = entry };
+			update.Compare(code);
+			return update.Differences.Count == 0 ? null : update;
 		}
 
 		/// <summary>Applies an edit to the open view. The edit may be run twice if the user has to be asked. Returns false if the edit is not possible; Error holds the reason.</summary>
