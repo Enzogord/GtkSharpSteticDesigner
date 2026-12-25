@@ -9,6 +9,7 @@ Everything in this repository is written in English: interface, messages, commen
 ```
 dotnet build
 stetic check <project> [view]
+stetic check <solution.sln>
 stetic generate <project> <view>
 ```
 
@@ -16,9 +17,17 @@ The program is `src/SteticDesigner.Cli/bin/Debug/net48/stetic.exe`. `check` only
 
 ## Window
 
-`src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [file or project folder]`
+`src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [solution] [file or project folder]`
 
 If a view file is passed, that view opens at once. A click on the picture or on a tree row selects an element and switches to its tab. Changes of `gui.stetic` are picked up automatically; press F5 after building the project.
+
+A solution opens all its projects that have `gui.stetic`:
+- Views are listed by project, and the search covers all of them. The header of a project shows its unsaved views and the git submodule it is in
+- F12, or a double click on a control in the picture or in the tree, opens the view of that control, also from another project. Alt+Left returns
+- Libraries are found through the project references, and the last build of each one is used, so outdated paths in `gui.stetic` do not matter. The file itself is not changed
+- A library view that differs from the built library is drawn from its current markup, so an edit is visible at once wherever the control is used. What the control adds in its own code is not visible until the library is built; the Notes tab lists such controls
+- Ctrl+S saves all changed projects, dependencies first. Nothing is written if one of them has a conflict or an error. Submodules have to be committed separately
+- A new property or a new control class is known only after the library is built
 
 Editing:
 - Drag a control from the Controls tab onto the picture or the tree, or double-click it to add it to the selected element
@@ -37,8 +46,8 @@ The code is always generated from the markup, and manual edits in it are replace
 The method of an event handler still has to be added to your partial class by hand.
 
 Starting from an IDE:
-- Visual Studio: Tools, External Tools, arguments `"$(ItemPath)"`
-- Rider: Settings, Tools, External Tools, arguments `"$FilePath$"`
+- Visual Studio: Tools, External Tools, arguments `"$(SolutionDir)$(SolutionFileName)" "$(ItemPath)"`
+- Rider: Settings, Tools, External Tools, arguments `"$SolutionPath$" "$FilePath$"`
 
 The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, with the installed GTK# 2.12.45. It does not create classes of the project itself; nested views are drawn from their markup.
 

@@ -35,6 +35,7 @@ namespace SteticDesigner.Render
 		private Dictionary<Gtk.Widget, Gtk.Widget> tabPages;
 		private Gtk.UIManager uiManager;
 		private bool iconsAdded, showEmpty;
+		private IReadOnlyDictionary<string, string> changedViews;
 
 		public ViewRenderer(ControlLibrary library)
 		{
@@ -56,6 +57,7 @@ namespace SteticDesigner.Render
 			tabPages = new Dictionary<Gtk.Widget, Gtk.Widget>();
 			uiManager = null;
 			showEmpty = request.ShowEmpty;
+			changedViews = request.ChangedViews;
 			AddProjectIcons();
 
 			var view = request.Markup.Length > 0 ? Parse(request.Markup) : Document.FindView(request.View)?.Element;
@@ -235,9 +237,13 @@ namespace SteticDesigner.Render
 		{
 			string name = markup.GetAttribute("class");
 			Gtk.Widget widget;
-			var view = Document.FindView(name);
-			if(view != null) {
-				widget = depth >= MaxDepth ? Placeholder(name, "nesting is too deep") : CreateRoot(view.Element, depth + 1);
+			var nested = Document.FindView(name)?.Element;
+			if(nested == null && changedViews.TryGetValue(name, out var changed)) {
+				nested = Parse(changed);
+				problems.Add(name + " is drawn from its current markup because it has changed since the library was built. What its own code adds is not visible until the library is built.");
+			}
+			if(nested != null) {
+				widget = depth >= MaxDepth ? Placeholder(name, "nesting is too deep") : CreateRoot(nested, depth + 1);
 				Register(markup, widget, depth);
 				Hidden(markup, widget);
 				return widget;

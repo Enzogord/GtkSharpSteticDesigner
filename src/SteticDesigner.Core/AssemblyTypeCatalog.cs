@@ -56,6 +56,13 @@ namespace SteticDesigner.Core
 				toolbox[item.GetAttribute("type")] = new ToolboxEntry { Assembly = assembly, Category = item.GetAttribute("palette-category"), Icon = item.GetAttribute("icon") };
 		}
 
+		public override SteticDocument BuiltMarkup(string name)
+		{
+			var assembly = assemblies.FirstOrDefault(a => a.GetName().Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+			string resource = assembly?.GetManifestResourceNames().FirstOrDefault(n => n == "gui.stetic" || n.EndsWith(".gui.stetic"));
+			return resource == null ? null : SteticDocument.Parse(Resource(assembly, resource));
+		}
+
 		private static byte[] Resource(Assembly assembly, string name)
 		{
 			using(var stream = assembly.GetManifestResourceStream(name)) {

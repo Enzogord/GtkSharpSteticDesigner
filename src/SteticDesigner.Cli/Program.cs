@@ -13,6 +13,7 @@ namespace SteticDesigner.Cli
 		public const int Failure = 2;
 
 		private const string Usage = "stetic check <project> [view]             compare the code with the markup without writing anything\n"
+			+ "stetic check <solution.sln>                 check all projects of a solution, dependencies first\n"
 			+ "stetic generate <project> <view>          generate the code of a view, replacing the existing file\n"
 			+ "stetic snapshot <project> <file>          save information about the controls\n"
 			+ "Project: a folder, gui.stetic or any file inside the project. The shared file is addressed as the view generated.cs.\n"
@@ -31,6 +32,8 @@ namespace SteticDesigner.Cli
 				return Failure;
 			}
 			try {
+				if(SteticSolution.IsSolution(args[1]) && args[0] == "check" && args.Length == 2)
+					return CheckSolution(SteticSolution.Load(args[1]), output, error);
 				using(var project = open(args[1])) {
 					foreach(var problem in project.Problems)
 						error.WriteLine(problem);
@@ -47,12 +50,27 @@ namespace SteticDesigner.Cli
 							return Success;
 					}
 				}
-			} catch(Exception ex) when(ex is IOException || ex is GenerationException || ex is UnauthorizedAccessException || ex is System.Xml.XmlException) {
+			} catch(Exception ex) when(ex is IOException || ex is GenerationException || ex is UnauthorizedAccessException || ex is System.Xml.XmlException || ex is InvalidDataException) {
 				error.WriteLine(ex.Message);
 				return Failure;
 			}
 			error.WriteLine(Usage);
 			return Failure;
+		}
+
+		/// <summary>Checks all projects of a solution, dependencies first.</summary>
+		private static int CheckSolution(SteticSolution solution, TextWriter output, TextWriter error)
+		{
+			int result = Success;
+			foreach(var item in solution.Projects) {
+				output.WriteLine("== " + item.Name);
+				using(var project = SteticProject.Open(item.SteticFile, solution)) {
+					foreach(var problem in project.Problems)
+						error.WriteLine(problem);
+					result = Math.Max(result, Check(project, null, output, error));
+				}
+			}
+			return result;
 		}
 
 		private static ViewCheck Find(SteticProject project, string id)

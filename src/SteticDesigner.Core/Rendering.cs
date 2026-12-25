@@ -21,6 +21,10 @@ namespace SteticDesigner.Core
 		public string Describe = "";
 		/// <summary>A Gtk.IconSize: pictures of all stock icons are needed in this size. The view is not drawn in this case.</summary>
 		public string IconSize = "";
+		/// <summary>The control libraries if they are not the ones listed in the file.</summary>
+		public IReadOnlyList<string> Libraries = new string[0];
+		/// <summary>Current markup of the library views that differ from the built library, by class name.</summary>
+		public IReadOnlyDictionary<string, string> ChangedViews = new Dictionary<string, string>();
 
 		public void Write(BinaryWriter writer)
 		{
@@ -32,13 +36,33 @@ namespace SteticDesigner.Core
 			writer.Write(ShowEmpty);
 			writer.Write(Describe);
 			writer.Write(IconSize);
+			writer.Write(Libraries.Count);
+			foreach(var library in Libraries)
+				writer.Write(library);
+			writer.Write(ChangedViews.Count);
+			foreach(var pair in ChangedViews) {
+				writer.Write(pair.Key);
+				writer.Write(pair.Value);
+			}
 			writer.Flush();
 		}
 
-		public static RenderRequest Read(BinaryReader reader) => new RenderRequest {
-			SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean(), ShowEmpty = reader.ReadBoolean(),
-			Describe = reader.ReadString(), IconSize = reader.ReadString()
-		};
+		public static RenderRequest Read(BinaryReader reader)
+		{
+			var result = new RenderRequest {
+				SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean(), ShowEmpty = reader.ReadBoolean(),
+				Describe = reader.ReadString(), IconSize = reader.ReadString()
+			};
+			var libraries = new string[reader.ReadInt32()];
+			for(int i = 0; i < libraries.Length; i++)
+				libraries[i] = reader.ReadString();
+			var changed = new Dictionary<string, string>();
+			for(int i = reader.ReadInt32(); i > 0; i--)
+				changed.Add(reader.ReadString(), reader.ReadString());
+			result.Libraries = libraries;
+			result.ChangedViews = changed;
+			return result;
+		}
 	}
 
 	/// <summary>The position of an element in the picture, in pixels.</summary>

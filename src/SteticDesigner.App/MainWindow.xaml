@@ -7,6 +7,8 @@
     <BooleanToVisibilityConverter x:Key="Visible" />
     <Style TargetType="Button"><Setter Property="Padding" Value="10,4" /><Setter Property="Margin" Value="0,0,6,0" /></Style>
     <ContextMenu x:Key="ElementMenu" Opened="OnMenuOpened">
+      <MenuItem Command="{x:Static local:MainWindow.OpenControlCommand}" Header="Open the view of the control" InputGestureText="F12" />
+      <Separator />
       <MenuItem Command="Cut" Header="Cut" />
       <MenuItem Command="Copy" Header="Copy" />
       <MenuItem Command="Paste" Header="Paste" />
@@ -53,10 +55,26 @@
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
+    <Style x:Key="ExpanderGroup" TargetType="GroupItem">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="GroupItem">
+            <Expander IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" Margin="0,2">
+              <Expander.Header>
+                <TextBlock FontWeight="SemiBold"><Run Text="{Binding Name.Name, Mode=OneWay}" /> <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=({0})}" Foreground="#5F6B76" /> <Run Text="{Binding Name.Note, Mode=OneWay}" Foreground="#8A5200" FontWeight="Normal" /></TextBlock>
+              </Expander.Header>
+              <ItemsPresenter Margin="12,0,0,0" />
+            </Expander>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="GridSplitter"><Setter Property="Background" Value="#E3E6EA" /></Style>
   </Window.Resources>
   <Window.InputBindings>
     <KeyBinding Key="F5" Command="Refresh" />
+    <KeyBinding Key="F12" Command="{x:Static local:MainWindow.OpenControlCommand}" />
+    <KeyBinding Key="Left" Modifiers="Alt" Command="{x:Static local:MainWindow.BackCommand}" />
     <KeyBinding Key="O" Modifiers="Control" Command="Open" />
     <KeyBinding Key="F" Modifiers="Control" Command="Find" />
     <KeyBinding Key="Up" Modifiers="Alt" Command="ComponentCommands.MoveUp" />
@@ -64,6 +82,8 @@
   </Window.InputBindings>
   <Window.CommandBindings>
     <CommandBinding Command="Refresh" Executed="OnRefresh" />
+    <CommandBinding Command="{x:Static local:MainWindow.OpenControlCommand}" CanExecute="CanOpenControl" Executed="OnOpenControl" />
+    <CommandBinding Command="{x:Static local:MainWindow.BackCommand}" CanExecute="CanGoBack" Executed="OnBack" />
     <CommandBinding Command="Open" Executed="OnOpen" />
     <CommandBinding Command="Find" Executed="OnFind" />
     <CommandBinding Command="Save" CanExecute="CanSave" Executed="OnSave" />
@@ -78,8 +98,9 @@
   </Window.CommandBindings>
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="8">
-      <Button Command="Open" Content="Open project..." ToolTip="Ctrl+O. You can also drop a file or a project folder on the window" />
-      <Button Command="Save" Content="Save" ToolTip="Ctrl+S. Write the markup and the code of the changed views" />
+      <Button Command="Open" Content="Open..." ToolTip="Ctrl+O. A solution or a project. You can also drop a file or a project folder on the window" />
+      <Button x:Name="BackButton" Command="{x:Static local:MainWindow.BackCommand}" Content="← Back" ToolTip="Alt+Left. Return to the view the control was opened from" Visibility="Collapsed" />
+      <Button Command="Save" Content="Save" ToolTip="Ctrl+S. Write the markup and the code of the changed views of all projects" />
       <Button Command="Undo" Content="Undo" ToolTip="Ctrl+Z" />
       <Button Command="Redo" Content="Redo" ToolTip="Ctrl+Y" />
       <Button Command="Refresh" Content="Refresh" ToolTip="F5. Re-read the markup, and the libraries after building the project" />
@@ -89,6 +110,9 @@
     </DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">
       <TextBlock Text="{Binding Error}" Foreground="#8C1D18" TextWrapping="Wrap" />
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="#E8EFF9" Padding="8,5" x:Name="UnsavedBar" Visibility="Collapsed">
+      <TextBlock Text="{Binding UnsavedProjects}" TextWrapping="Wrap" />
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ConflictBar" Visibility="Collapsed">
       <DockPanel>
@@ -107,7 +131,15 @@
           <DockPanel Margin="4">
             <TextBlock DockPanel.Dock="Top" Text="Find a view" Margin="0,0,0,3" />
             <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
-            <ListBox x:Name="ViewList" ItemsSource="{Binding Views}" SelectionChanged="OnViewSelected" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+            <ListBox x:Name="ViewList" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+              <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock ToolTip="{Binding Id}"><Run Text="{Binding Id, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
+                  <DataTemplate.Triggers><DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger></DataTemplate.Triggers>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
           </DockPanel>
         </TabItem>
         <TabItem Header="Controls">
@@ -126,26 +158,7 @@
               <Button Content="Collapse all" Click="OnCollapsePalette" />
             </StackPanel>
             <ListBox x:Name="PaletteList" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="OnPaletteDoubleClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnPaletteDrag" KeyDown="OnPaletteKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-              <ListBox.GroupStyle>
-                <GroupStyle>
-                  <GroupStyle.ContainerStyle>
-                    <Style TargetType="GroupItem">
-                      <Setter Property="Template">
-                        <Setter.Value>
-                          <ControlTemplate TargetType="GroupItem">
-                            <Expander IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" Margin="0,2">
-                              <Expander.Header>
-                                <TextBlock FontWeight="SemiBold"><Run Text="{Binding Name.Name, Mode=OneWay}" /> <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=({0})}" Foreground="#5F6B76" /></TextBlock>
-                              </Expander.Header>
-                              <ItemsPresenter Margin="12,0,0,0" />
-                            </Expander>
-                          </ControlTemplate>
-                        </Setter.Value>
-                      </Setter>
-                    </Style>
-                  </GroupStyle.ContainerStyle>
-                </GroupStyle>
-              </ListBox.GroupStyle>
+              <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <DockPanel Margin="0,1" ToolTip="{Binding Type}">
@@ -211,7 +224,7 @@
             <Border Visibility="{Binding Visibility, ElementName=ResizeFrame}" IsHitTestVisible="False" Background="#0A4FC0" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="12,5" CornerRadius="4">
               <TextBlock x:Name="ResizeText" Foreground="White" FontSize="16" />
             </Border>
-            <TextBlock x:Name="Hint" Text="Open a project and select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
+            <TextBlock x:Name="Hint" Text="Open a solution or a project and select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
             <Border Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Background="#E6FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Padding="10,5" CornerRadius="4">
               <TextBlock Text="Drawing..." />
             </Border>
@@ -227,7 +240,7 @@
       <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" />
       <Grid Grid.Column="4" Margin="4,0,8,8">
         <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="5" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-        <TreeView x:Name="Tree" SelectedItemChanged="OnTreeSelected" ContextMenu="{StaticResource ElementMenu}" PreviewMouseRightButtonDown="OnTreeRightClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnTreeDrag" AllowDrop="True" DragOver="OnTreeDragOver" Drop="OnTreeDrop">
+        <TreeView x:Name="Tree" PreviewMouseDoubleClick="OnTreeDoubleClick" SelectedItemChanged="OnTreeSelected" ContextMenu="{StaticResource ElementMenu}" PreviewMouseRightButtonDown="OnTreeRightClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnTreeDrag" AllowDrop="True" DragOver="OnTreeDragOver" Drop="OnTreeDrop">
           <TreeView.ItemContainerStyle>
             <Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" /></Style>
           </TreeView.ItemContainerStyle>

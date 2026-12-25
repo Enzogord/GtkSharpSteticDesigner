@@ -20,7 +20,9 @@ namespace SteticDesigner.App
 		private bool closing, treeChanging;
 		private readonly DesignerModel model;
 		private readonly DispatcherTimer reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-		private FileSystemWatcher watcher;
+		public static readonly RoutedUICommand OpenControlCommand = new RoutedUICommand("Open the view of the control", "OpenControl", typeof(MainWindow));
+		public static readonly RoutedUICommand BackCommand = new RoutedUICommand("Back", "Back", typeof(MainWindow));
+		private FileSystemWatcher[] watchers = new FileSystemWatcher[0];
 		private bool updating;
 		private readonly string[] revealed = new string[3];
 
@@ -29,7 +31,7 @@ namespace SteticDesigner.App
 		public MainWindow(string renderer)
 		{
 			InitializeComponent();
-			model = new DesignerModel(new RenderClient(renderer), file => SteticProject.Open(file).Catalog);
+			model = new DesignerModel(new RenderClient(renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 			model.PropertyChanged += OnModelChanged;
 			DataContext = model;
 			reloadTimer.Tick += async (s, e) => {
@@ -37,7 +39,8 @@ namespace SteticDesigner.App
 				await model.ReloadAsync();
 			};
 			Closed += (s, e) => {
-				watcher?.Dispose();
+				foreach(var watcher in watchers)
+					watcher.Dispose();
 				model.Dispose();
 			};
 		}
@@ -53,19 +56,35 @@ namespace SteticDesigner.App
 						Watch();
 						break;
 					case nameof(DesignerModel.IsModified):
-						Title = (model.IsModified ? "● " : "") + (model.SteticFile == null ? "" : model.SteticFile + " - ") + "Stetic Designer";
+						Title = (model.IsModified ? "● " : "") + (model.OpenedFile == null ? "" : model.OpenedFile + " - ") + "Stetic Designer";
 						CommandManager.InvalidateRequerySuggested();
 						ShowText();
+						break;
+					case nameof(DesignerModel.UnsavedProjects):
+						UnsavedBar.Visibility = model.UnsavedProjects.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+						break;
+					case nameof(DesignerModel.CanGoBack):
+						BackButton.Visibility = model.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
 						break;
 					case nameof(DesignerModel.Conflicts):
 						ConflictBar.Visibility = model.Conflicts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 						ConflictText.Text = "Changed both here and on disk: " + string.Join(", ", model.Conflicts);
 						break;
 					case nameof(DesignerModel.Views):
+						var views = new ListCollectionView(model.ViewItems.ToList());
+						if(model.IsSolution)
+							views.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ViewItem.Group)));
+						ViewList.ItemsSource = views;
+						goto case nameof(DesignerModel.CurrentView);
 					case nameof(DesignerModel.CurrentView):
-						ViewList.SelectedItem = model.CurrentView;
-						if(model.CurrentView != null)
-							ViewList.ScrollIntoView(model.CurrentView);
+						if(ViewList.SelectedItem != model.CurrentItem || model.CurrentItem == null) {
+							ViewList.SelectedItem = model.CurrentItem;
+							// A group that has just been expanded has no rows yet
+							Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => {
+								if(ViewList.SelectedItem != null)
+									ViewList.ScrollIntoView(ViewList.SelectedItem);
+							}));
+						}
 						Hint.Visibility = model.CurrentView == null ? Visibility.Visible : Visibility.Collapsed;
 						break;
 					case nameof(DesignerModel.Root):
@@ -210,21 +229,25 @@ namespace SteticDesigner.App
 
 		private void Watch()
 		{
-			watcher?.Dispose();
-			watcher = new FileSystemWatcher(Path.GetDirectoryName(model.SteticFile), Path.GetFileName(model.SteticFile));
+			foreach(var old in watchers)
+				old.Dispose();
 			void Changed() => Dispatcher.BeginInvoke(new Action(() => {
 				reloadTimer.Stop();
 				reloadTimer.Start();
 			}));
-			watcher.Changed += (s, e) => Changed();
-			watcher.Created += (s, e) => Changed();
-			watcher.Renamed += (s, e) => Changed();
-			watcher.EnableRaisingEvents = true;
+			watchers = model.SteticFiles.Select(file => {
+				var watcher = new FileSystemWatcher(Path.GetDirectoryName(file), Path.GetFileName(file));
+				watcher.Changed += (s, e) => Changed();
+				watcher.Created += (s, e) => Changed();
+				watcher.Renamed += (s, e) => Changed();
+				watcher.EnableRaisingEvents = true;
+				return watcher;
+			}).ToArray();
 		}
 
 		private async void OnViewSelected(object sender, SelectionChangedEventArgs e)
 		{
-			if(!updating && ViewList.SelectedItem is string view && view != model.CurrentView)
+			if(!updating && ViewList.SelectedItem is ViewItem view && view != model.CurrentItem)
 				await model.ShowAsync(view);
 		}
 
@@ -241,8 +264,13 @@ namespace SteticDesigner.App
 			// A click finishes the input in a property field and lets the keys work
 			Tree.Focus();
 			var id = model.Picture?.ElementAt(point.X, point.Y);
-			if(id != null)
-				await model.SelectAsync(id);
+			if(id == null)
+				return;
+			var selected = model.SelectAsync(id);
+			// The first click has already selected the element
+			if(e.ClickCount == 2)
+				await model.OpenControlAsync();
+			await selected;
 		}
 
 		private async void OnEmptyClick(object sender, RoutedEventArgs e) => await model.SetShowEmptyAsync(EmptyBox.IsChecked == true);
@@ -252,17 +280,28 @@ namespace SteticDesigner.App
 
 		private async void OnOpen(object sender, ExecutedRoutedEventArgs e)
 		{
-			if(!await CanLeaveAsync())
-				return;
-			var dialog = new OpenFileDialog { Title = "Project with Stetic markup", Filter = "Stetic markup|gui.stetic|C# projects and views|*.csproj;*.cs" };
-			if(dialog.ShowDialog(this) == true)
+			var dialog = new OpenFileDialog { Title = "Solution or project with Stetic markup", Filter = "Solutions, projects and views|*.sln;gui.stetic;*.csproj;*.cs|Solutions|*.sln|Stetic markup|gui.stetic|C# projects and views|*.csproj;*.cs" };
+			if(dialog.ShowDialog(this) == true && (model.IsOpened(dialog.FileName) || await CanLeaveAsync()))
 				await model.OpenAsync(dialog.FileName);
 		}
 
 		private async void OnDrop(object sender, DragEventArgs e)
 		{
-			if(e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0 && await CanLeaveAsync())
+			if(e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0 && (model.IsOpened(files[0]) || await CanLeaveAsync()))
 				await model.OpenAsync(files[0]);
+		}
+
+		private void CanOpenControl(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanOpenControl == true;
+		private void CanGoBack(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanGoBack == true;
+		private async void OnOpenControl(object sender, ExecutedRoutedEventArgs e) => await model.OpenControlAsync();
+		private async void OnBack(object sender, ExecutedRoutedEventArgs e) => await model.GoBackAsync();
+
+		private async void OnTreeDoubleClick(object sender, MouseButtonEventArgs e)
+		{
+			if(e.ChangedButton != MouseButton.Left || !model.CanOpenControl || DataUnder<ElementNode>(e.OriginalSource) != model.Selected)
+				return;
+			e.Handled = true;
+			await model.OpenControlAsync();
 		}
 
 		private void OnFind(object sender, ExecutedRoutedEventArgs e)

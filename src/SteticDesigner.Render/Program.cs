@@ -31,9 +31,9 @@ namespace SteticDesigner.Render
 			// Controls may write to the console, and that must not get into the response
 			Console.SetOut(TextWriter.Null);
 			Gtk.Application.Init();
-			ViewRenderer renderer = null;
-			string file = null;
-			DateTime stamp = default;
+			// Projects of a solution are shown in turns
+			var renderers = new Dictionary<string, ViewRenderer>(StringComparer.OrdinalIgnoreCase);
+			var stamps = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 			while(true) {
 				RenderRequest request;
 				try {
@@ -44,13 +44,12 @@ namespace SteticDesigner.Render
 				RenderResult result;
 				try {
 					var current = File.GetLastWriteTimeUtc(request.SteticFile);
-					if(renderer == null || file != request.SteticFile || stamp != current) {
+					if(!renderers.TryGetValue(request.SteticFile, out var renderer) || stamps[request.SteticFile] != current) {
 						var document = SteticDocument.Load(request.SteticFile);
-						if(renderer == null || file != request.SteticFile)
-							renderer = new ViewRenderer(new ControlLibrary(request.SteticFile, document));
+						if(renderer == null)
+							renderers[request.SteticFile] = renderer = new ViewRenderer(new ControlLibrary(request.SteticFile, document, request.Libraries));
 						renderer.Document = document;
-						file = request.SteticFile;
-						stamp = current;
+						stamps[request.SteticFile] = current;
 					}
 					result = request.IconSize.Length > 0 ? renderer.StockIcons(request.IconSize) : request.Describe.Length > 0 ? renderer.Describe(request.Describe) : renderer.Render(request);
 				} catch(Exception ex) {
@@ -67,21 +66,23 @@ namespace SteticDesigner.Render
 		private readonly List<Assembly> assemblies = new List<Assembly> { typeof(Gtk.Widget).Assembly };
 		private readonly HashSet<Assembly> own = new HashSet<Assembly>();
 		private readonly List<string> directories = new List<string>();
+		private static readonly HashSet<string> shadowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		private readonly Dictionary<string, Type> types = new Dictionary<string, Type>();
 
 		private readonly string steticFile;
 		private Dictionary<string, string> images = new Dictionary<string, string>();
 		private DateTime projectStamp;
 
-		public ControlLibrary(string steticFile, SteticDocument document)
+		public ControlLibrary(string steticFile, SteticDocument document, IReadOnlyList<string> libraries)
 		{
 			SteticFolder = Path.GetDirectoryName(steticFile);
 			this.steticFile = steticFile;
 			var problems = new List<string>();
-			var files = SteticProject.FindLibraries(steticFile, document, problems);
+			var files = libraries.Count > 0 ? libraries : SteticProject.FindLibraries(steticFile, document, problems);
 			directories.AddRange(files.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase));
+			shadowed.UnionWith(directories);
 			#pragma warning disable 618 // .NET Framework has no replacement for adding folders at run time
-			AppDomain.CurrentDomain.SetShadowCopyPath(string.Join(";", directories));
+			AppDomain.CurrentDomain.SetShadowCopyPath(string.Join(";", shadowed));
 			#pragma warning restore 618
 			AppDomain.CurrentDomain.AssemblyResolve += (s, e) => Resolve(new AssemblyName(e.Name).Name);
 			var internalNames = new HashSet<string>(document.Xml.SelectNodes("//widget-library[@internal='true']").OfType<System.Xml.XmlElement>()

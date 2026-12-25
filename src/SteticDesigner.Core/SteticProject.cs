@@ -41,12 +41,15 @@ namespace SteticDesigner.Core
 		public IReadOnlyList<string> Libraries { get; }
 		public IReadOnlyList<string> Problems { get; }
 
-		public static SteticProject Open(string path)
+		public static SteticProject Open(string path) => Open(path, (SteticSolution)null);
+
+		/// <summary>In a solution the libraries are taken from its projects.</summary>
+		public static SteticProject Open(string path, SteticSolution solution)
 		{
 			string file = FindSteticFile(path);
 			var document = SteticDocument.Load(file);
 			var problems = new List<string>();
-			var libraries = FindLibraries(file, document, problems);
+			var libraries = solution?.FindLibraries(file, document, problems) ?? FindLibraries(file, document, problems);
 			string gtk = FindGtk();
 			var gtkFiles = new[] { "gtk-sharp", "gdk-sharp", "glib-sharp", "atk-sharp", "pango-sharp" }.Select(n => Path.Combine(gtk, n + ".dll"));
 			return new SteticProject(file, document, new AssemblyTypeCatalog(gtkFiles, libraries, new string[0]), libraries, problems);
@@ -77,21 +80,22 @@ namespace SteticDesigner.Core
 
 		public static List<string> FindLibraries(string file, SteticDocument document, List<string> problems)
 		{
-			var result = new List<string>();
-			foreach(var element in SteticDocument.Children(document.Xml.DocumentElement, "import").SelectMany(i => SteticDocument.Children(i, "widget-library"))) {
-				string name = element.GetAttribute("name");
-				if(!name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-					continue;
-				string path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file), name.Replace('/', '\\')));
-				if(!File.Exists(path)) {
-					string other = FindOtherConfiguration(path);
-					problems.Add(other == null ? "Library not found: " + path : "Instead of " + path + " used " + other);
-					path = other;
-				}
-				if(path != null && !result.Contains(path, StringComparer.OrdinalIgnoreCase))
-					result.Add(path);
-			}
-			return result;
+			return ListedLibraries(file, document).Select(path => FindLibrary(path, problems)).Where(path => path != null).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+		}
+
+		/// <summary>Full paths of the libraries as they are written in gui.stetic.</summary>
+		internal static IEnumerable<string> ListedLibraries(string file, SteticDocument document) =>
+			SteticDocument.Children(document.Xml.DocumentElement, "import").SelectMany(i => SteticDocument.Children(i, "widget-library")).Select(e => e.GetAttribute("name"))
+				.Where(n => n.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+				.Select(n => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file), n.Replace('/', '\\'))));
+
+		internal static string FindLibrary(string path, List<string> problems)
+		{
+			if(File.Exists(path))
+				return path;
+			string other = FindOtherConfiguration(path);
+			problems.Add(other == null ? "Library not found: " + path : "Instead of " + path + " used " + other);
+			return other;
 		}
 
 		/// <summary>bin\Debug may be missing if the project is built in another configuration.</summary>

@@ -115,6 +115,16 @@ namespace SteticDesigner.App
 		public event PropertyChangedEventHandler PropertyChanged;
 
 		public string Name { get; }
+		/// <summary>Additional information shown after the name.</summary>
+		public string Note { get; private set; } = "";
+
+		internal void SetNote(string note)
+		{
+			if(note == Note)
+				return;
+			Note = note;
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Note)));
+		}
 
 		public bool IsExpanded
 		{
@@ -139,15 +149,102 @@ namespace SteticDesigner.App
 		public string Namespace => Type.Contains(".") ? Type.Substring(0, Type.LastIndexOf('.')) : "";
 	}
 
+	/// <summary>A row of the view list.</summary>
+	public sealed class ViewItem : INotifyPropertyChanged
+	{
+		private bool isModified;
+
+		internal ViewItem(OpenedProject project, string id)
+		{
+			Project = project;
+			Id = id;
+		}
+
+		public event PropertyChangedEventHandler PropertyChanged;
+
+		internal OpenedProject Project { get; }
+		public string Id { get; }
+		public PaletteGroup Group => Project.Group;
+
+		public bool IsModified
+		{
+			get => isModified;
+			internal set {
+				if(value == isModified)
+					return;
+				isModified = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsModified)));
+			}
+		}
+
+		public override string ToString() => Id;
+	}
+
+	internal sealed class Tools
+	{
+		public TypeCatalog Catalog;
+		public Conventions Conventions;
+		public IReadOnlyList<string> Libraries;
+		public readonly Dictionary<string, SteticDocument> Built = new Dictionary<string, SteticDocument>();
+	}
+
+	/// <summary>An opened gui.stetic with its unsaved edits. A solution has several of them.</summary>
+	internal sealed class OpenedProject
+	{
+		private SteticDocument document;
+		private List<ViewItem> items;
+
+		public OpenedProject(string steticFile, SolutionProject info, SteticDocument document)
+		{
+			SteticFile = steticFile;
+			Info = info;
+			Name = info?.Name ?? Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(steticFile)));
+			this.document = document;
+			Group = new PaletteGroup(Name, false);
+		}
+
+		public readonly string SteticFile, Name;
+		public readonly SolutionProject Info;
+		public readonly PaletteGroup Group;
+		public readonly Dictionary<string, ViewEditor> Editors = new Dictionary<string, ViewEditor>();
+		public readonly Dictionary<string, IReadOnlyDictionary<string, string>> Defaults = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+		/// <summary>Views and the shared file whose markup is saved but the code is not.</summary>
+		public readonly HashSet<string> PendingCode = new HashSet<string>();
+		/// <summary>Null until the project is needed for the first time.</summary>
+		public Task<Tools> Tools;
+		public Tools Ready;
+		public IReadOnlyList<string> Conflicts = new string[0], Modified = new string[0];
+
+		public SteticDocument Document
+		{
+			get => document;
+			set {
+				document = value;
+				items = null;
+			}
+		}
+
+		public IReadOnlyList<ViewItem> Items => items ?? (items = document.Views.Select(v => new ViewItem(this, v.Id) { IsModified = Modified.Contains(v.Id) }).OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase).ToList());
+
+		public void UpdateModified()
+		{
+			Modified = document.Views.Where(v => v.IsModified).Select(v => v.Id).Concat(PendingCode).Distinct().ToArray();
+			foreach(var item in Items)
+				item.IsModified = Modified.Contains(item.Id);
+			var notes = new List<string>();
+			if(Modified.Count > 0)
+				notes.Add(Modified.Count + " unsaved");
+			if(IsInSubmodule)
+				notes.Add("submodule " + Info.Submodule);
+			Group.SetNote(string.Join(", ", notes));
+		}
+
+		public bool IsInSubmodule => !string.IsNullOrEmpty(Info?.Submodule);
+	}
+
 	/// <summary>The state of the window without the window itself: what is open, selected, drawn and changed.</summary>
 	public sealed class DesignerModel : INotifyPropertyChanged, IDisposable
 	{
-		private sealed class Tools
-		{
-			public TypeCatalog Catalog;
-			public Conventions Conventions;
-		}
-
 		private static readonly string[] basic = {
 			"Gtk.VBox", "Gtk.HBox", "Gtk.Table", "Gtk.Label", "Gtk.Button", "Gtk.Entry", "Gtk.CheckButton", "Gtk.RadioButton", "Gtk.ToggleButton", "Gtk.SpinButton", "Gtk.ComboBox",
 			"Gtk.TreeView", "Gtk.TextView", "Gtk.ScrolledWindow", "Gtk.Notebook", "Gtk.Frame", "Gtk.Expander", "Gtk.HPaned", "Gtk.VPaned", "Gtk.HSeparator", "Gtk.VSeparator", "Gtk.Image", "Gtk.ProgressBar", "Gtk.EventBox", "Gtk.Alignment"
@@ -182,20 +279,26 @@ namespace SteticDesigner.App
 		private readonly Dictionary<string, PaletteGroup> paletteGroups = new Dictionary<string, PaletteGroup>();
 		private Dictionary<PaletteGroup, bool> expandedBeforeSearch;
 		private readonly RenderClient renderer;
-		private readonly Func<string, TypeCatalog> openCatalog;
-		private readonly Dictionary<string, ViewEditor> editors = new Dictionary<string, ViewEditor>();
-		private readonly Dictionary<string, IReadOnlyDictionary<string, string>> defaults = new Dictionary<string, IReadOnlyDictionary<string, string>>();
-		private readonly HashSet<string> pendingCode = new HashSet<string>();
-		private SteticDocument document;
-		private Task<Tools> tools;
-		private Tools ready;
+		private readonly Func<string, SteticSolution, TypeCatalog> openCatalog;
+		private readonly Stack<Tuple<OpenedProject, string, string>> history = new Stack<Tuple<OpenedProject, string, string>>();
+		private Dictionary<OpenedProject, bool> projectsBeforeSearch;
+		private SteticSolution solution;
+		/// <summary>In a solution, dependencies come before the projects that use them.</summary>
+		private IReadOnlyList<OpenedProject> projects = new OpenedProject[0];
+		/// <summary>The project of the open view.</summary>
+		private OpenedProject project;
 		private string search = "", paletteSearch = "";
 		private bool groupByNamespace;
 		private bool showHidden, showAll, showEmpty = true;
 		private int version;
 		private string codeView;
 
-		public DesignerModel(RenderClient renderer, Func<string, TypeCatalog> openCatalog)
+		private SteticDocument document => project?.Document;
+		private Tools ready => project?.Ready;
+
+		public DesignerModel(RenderClient renderer, Func<string, TypeCatalog> openCatalog) : this(renderer, (file, solution) => openCatalog(file)) { }
+
+		public DesignerModel(RenderClient renderer, Func<string, SteticSolution, TypeCatalog> openCatalog)
 		{
 			this.renderer = renderer;
 			this.openCatalog = openCatalog;
@@ -203,7 +306,12 @@ namespace SteticDesigner.App
 
 		public event PropertyChangedEventHandler PropertyChanged;
 
-		public string SteticFile { get; private set; }
+		/// <summary>gui.stetic of the project whose view is open.</summary>
+		public string SteticFile => project?.SteticFile;
+		public IReadOnlyList<string> SteticFiles => projects.Select(p => p.SteticFile).ToList();
+		public bool IsSolution => solution != null;
+		/// <summary>The solution, or gui.stetic if a single project is open.</summary>
+		public string OpenedFile => solution?.File ?? SteticFile;
 		public string CurrentView { get; private set; }
 		public ElementNode Root { get; private set; }
 		public ElementNode Selected { get; private set; }
@@ -214,16 +322,23 @@ namespace SteticDesigner.App
 		public bool IsBusy { get; private set; }
 		public IReadOnlyList<DetailRow> Details { get; private set; } = new DetailRow[0];
 		/// <summary>Views changed both here and on disk.</summary>
-		public IReadOnlyList<string> Conflicts { get; private set; } = new string[0];
+		public IReadOnlyList<string> Conflicts => projects.SelectMany(p => p.Conflicts).ToArray();
 
-		public IReadOnlyList<string> ModifiedViews => document == null ? new string[0] : document.Views.Where(v => v.IsModified).Select(v => v.Id).Concat(pendingCode).Distinct().ToArray();
+		public IReadOnlyList<string> ModifiedViews => projects.SelectMany(p => p.Modified).ToArray();
+		/// <summary>What saving will write, by project. Submodules are committed separately, so they are named.</summary>
+		public string UnsavedProjects => !IsSolution || !IsModified ? "" : "Unsaved: " + string.Join(", ", projects.Where(p => p.Modified.Count > 0)
+			.Select(p => p.Name + " (" + p.Modified.Count + (p.IsInSubmodule ? ", submodule " + p.Info.Submodule : "") + ")"));
 		public bool IsModified => ModifiedViews.Count > 0;
 		public bool CanUndo => CurrentEditor?.CanUndo == true;
 		public bool CanRedo => CurrentEditor?.CanRedo == true;
 		public bool CanEditSelected => Selected != null && Selected != Root && !Selected.IsEmpty;
 		public bool CanDeleteSelected => Selected != null && Selected != Root;
 
-		public IReadOnlyList<string> Views => document == null ? new string[0] : (IReadOnlyList<string>)document.Views.Select(v => v.Id).Where(v => Matches(v, search)).OrderBy(i => i, StringComparer.OrdinalIgnoreCase).ToList();
+		public IReadOnlyList<string> Views => ViewItems.Select(i => i.Id).ToList();
+		/// <summary>Found views by project: the biggest project first, the others by name.</summary>
+		public IReadOnlyList<ViewItem> ViewItems => projects.OrderBy(p => p != Biggest).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).SelectMany(p => p.Items).Where(i => Matches(i.Id, search)).ToList();
+		public ViewItem CurrentItem => CurrentView == null ? null : project.Items.FirstOrDefault(i => i.Id == CurrentView);
+		private OpenedProject Biggest => projects.OrderByDescending(p => p.Document.Views.Count).FirstOrDefault();
 		public IReadOnlyList<string> Problems => Picture?.Problems ?? new List<string>();
 
 		public string Search
@@ -231,6 +346,16 @@ namespace SteticDesigner.App
 			get => search;
 			set {
 				search = value ?? "";
+				// Found views must be visible at once, and after the search the projects return to their previous state
+				if(search.Length > 0 && projectsBeforeSearch == null) {
+					projectsBeforeSearch = projects.ToDictionary(p => p, p => p.Group.IsExpanded);
+					foreach(var opened in projects)
+						opened.Group.IsExpanded = true;
+				} else if(search.Length == 0 && projectsBeforeSearch != null) {
+					foreach(var pair in projectsBeforeSearch)
+						pair.Key.Group.IsExpanded = pair.Value || pair.Key == project;
+					projectsBeforeSearch = null;
+				}
 				Changed();
 				Changed(nameof(Views));
 			}
@@ -336,45 +461,133 @@ namespace SteticDesigner.App
 		}
 
 		private static bool Matches(string id, string search) => search.Split(' ').All(part => id.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
-		private ViewEditor CurrentEditor => CurrentView != null && editors.TryGetValue(CurrentView, out var editor) ? editor : null;
+		private ViewEditor CurrentEditor => CurrentView != null && project.Editors.TryGetValue(CurrentView, out var editor) ? editor : null;
 
 		#region Opening and viewing
 
-		/// <summary>Accepts gui.stetic, a project folder or a view file passed by the IDE.</summary>
+		/// <summary>The file belongs to an opened project, so opening it only switches to its view.</summary>
+		public bool IsOpened(string path) => Find(path) != null;
+
+		private OpenedProject Find(string path)
+		{
+			if(SteticSolution.IsSolution(path))
+				return string.Equals(solution?.File, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) ? project : null;
+			try {
+				string file = SteticProject.FindSteticFile(path);
+				return projects.FirstOrDefault(p => p.SteticFile.Equals(file, StringComparison.OrdinalIgnoreCase));
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				return null;
+			}
+		}
+
+		/// <summary>Accepts a solution, gui.stetic, a project folder or a view file passed by the IDE.</summary>
 		public async Task OpenAsync(string path)
 		{
 			try {
-				string file = SteticProject.FindSteticFile(path);
-				if(file != SteticFile) {
-					document = await Task.Run(() => SteticDocument.Load(file));
-					SteticFile = file;
-					CurrentView = null;
-					editors.Clear();
-					pendingCode.Clear();
-					Conflicts = new string[0];
-					ResetLibraries();
+				var found = Find(path);
+				if(found == null) {
+					SteticSolution opened = null;
+					var fresh = await Task.Run(() => {
+						if(!SteticSolution.IsSolution(path)) {
+							string file = SteticProject.FindSteticFile(path);
+							return new[] { new OpenedProject(file, null, SteticDocument.Load(file)) };
+						}
+						opened = SteticSolution.Load(path);
+						return opened.Projects.AsParallel().AsOrdered().Select(p => new OpenedProject(p.SteticFile, p, SteticDocument.Load(p.SteticFile))).ToArray();
+					});
+					renderer.Restart();
+					version++;
+					IsBusy = false;
+					solution = opened;
+					projects = fresh;
+					project = Biggest;
+					project.Group.IsExpanded = true;
+					history.Clear();
+					projectsBeforeSearch = null;
+					search = "";
+					CloseView();
+					ResetLibraries(project);
+					Changed(nameof(Search));
+				} else if(!SteticSolution.IsSolution(path) && found != project && SteticProject.FindViewForFile(found.Document, path) == null) {
+					// The project itself was asked for: its views are shown in the list
+					found.Group.IsExpanded = true;
 				}
 				Error = "";
-			} catch(Exception ex) when(IsFileProblem(ex)) {
-				Fail(ex.Message);
+			} catch(Exception ex) when(IsFileProblem(ex) || ex is AggregateException && IsFileProblem(ex.GetBaseException())) {
+				Fail(ex.GetBaseException().Message);
 				return;
 			}
 			Changed(nameof(SteticFile));
 			Changed(nameof(Views));
-			NotifyState();
-			string view = SteticProject.FindViewForFile(document, path);
+			Changed(nameof(Palette));
+			Notify();
+			var target = Find(path) ?? project;
+			string view = SteticSolution.IsSolution(path) ? null : SteticProject.FindViewForFile(target.Document, path);
 			if(view != null)
-				await ShowAsync(view);
+				await ShowAsync(target, view);
 		}
 
-		public Task ShowAsync(string view)
+		private void CloseView()
 		{
+			CurrentView = null;
+			Root = Selected = null;
+			Picture = null;
+			CodeStatus = "";
+			CodeDifferences = new string[0];
+		}
+
+		public Task ShowAsync(string view) => ShowAsync(FindProject(view), view);
+		public Task ShowAsync(ViewItem item) => ShowAsync(item.Project, item.Id);
+
+		/// <summary>The project that has a view. The current one goes first.</summary>
+		private OpenedProject FindProject(string view) => new[] { project }.Concat(projects).FirstOrDefault(p => p?.Document.FindView(view) != null);
+
+		private Task ShowAsync(OpenedProject target, string view)
+		{
+			bool switched = target != project;
+			project = target;
+			if(target.Tools == null)
+				ResetLibraries(target);
+			target.Group.IsExpanded = true;
 			CurrentView = view;
 			Root = ElementNode.From(document.FindView(view).Element, showEmpty);
 			Selected = Root;
 			Picture = null;
+			if(switched)
+				Changed(nameof(Palette));
 			Notify();
 			return RefreshAsync();
+		}
+
+		/// <summary>The class of the selected element is a view of an opened project.</summary>
+		public bool CanOpenControl => Selected != null && Selected != Root && !Selected.IsEmpty && FindProject(Selected.Type) != null;
+
+		/// <summary>Opens the view of the selected control, also from another project.</summary>
+		public async Task<bool> OpenControlAsync()
+		{
+			if(!CanOpenControl)
+				return false;
+			string type = Selected.Type;
+			history.Push(Tuple.Create(project, CurrentView, Selected.Id));
+			await ShowAsync(FindProject(type), type);
+			return true;
+		}
+
+		public bool CanGoBack => history.Count > 0;
+
+		/// <summary>Returns from the view of a control to the place it was opened from.</summary>
+		public async Task GoBackAsync()
+		{
+			while(history.Count > 0) {
+				var place = history.Pop();
+				if(place.Item1.Document.FindView(place.Item2) == null)
+					continue;
+				await ShowAsync(place.Item1, place.Item2);
+				if(project == place.Item1 && CurrentView == place.Item2)
+					await SelectAsync(place.Item3);
+				return;
+			}
+			NotifyState();
 		}
 
 		public async Task SelectAsync(string id)
@@ -385,6 +598,7 @@ namespace SteticDesigner.App
 			Selected = node;
 			Changed(nameof(Selected));
 			Changed(nameof(CanEditSelected));
+			Changed(nameof(CanOpenControl));
 			UpdateDetails();
 			Changed(nameof(SelectionBounds));
 			var known = node.IsEmpty ? Task.CompletedTask : LoadDefaultsAsync(node.Type);
@@ -411,87 +625,87 @@ namespace SteticDesigner.App
 			return DrawAsync(++version);
 		}
 
-		/// <summary>The file on disk has changed: re-read it and keep the open view, the selection and the edits made here.</summary>
-		public Task ReloadAsync() => ReloadAsync(false);
-
-		private async Task ReloadAsync(bool force)
+		/// <summary>Files on disk have changed: re-read them and keep the open view, the selection and the edits made here.</summary>
+		public async Task ReloadAsync()
 		{
-			if(SteticFile == null)
-				return;
+			foreach(var opened in projects.ToList())
+				await ReloadAsync(opened);
+		}
+
+		/// <summary>Returns false if the file cannot be read or has conflicting changes.</summary>
+		private async Task<bool> ReloadAsync(OpenedProject opened)
+		{
 			SteticDocument fresh;
+			string unreadable = opened.SteticFile + " could not be read: ";
 			try {
-				var current = document;
-				string file = SteticFile;
+				var current = opened.Document;
 				fresh = await Task.Run(() => {
-					var bytes = File.ReadAllBytes(file);
+					var bytes = File.ReadAllBytes(opened.SteticFile);
 					return bytes.SequenceEqual(current.SavedBytes()) ? current : SteticDocument.Parse(bytes);
 				});
-				if(current != document)
-					return;
+				if(current != opened.Document)
+					return true;
 			} catch(Exception ex) when(IsFileProblem(ex)) {
 				// Keep showing the previous state: the file may have been half written
-				Fail("gui.stetic could not be read: " + ex.Message);
-				return;
+				Fail(unreadable + ex.Message);
+				return false;
 			}
-			if(fresh == document) {
-				if(Error.StartsWith("gui.stetic could not be read"))
-					Fail("");
-				if(force && CurrentView != null)
-					await RefreshAsync();
-				return;
-			}
-			var conflicts = document.TransferChangesTo(fresh);
+			if(Error.StartsWith(unreadable))
+				Fail("");
+			if(fresh == opened.Document)
+				return opened.Conflicts.Count == 0;
+			var conflicts = opened.Document.TransferChangesTo(fresh);
 			if(conflicts.Count > 0) {
-				Conflicts = conflicts;
+				opened.Conflicts = conflicts;
 				Changed(nameof(Conflicts));
-				return;
+				return false;
 			}
-			await UseAsync(fresh);
+			await UseAsync(opened, fresh);
+			return true;
 		}
 
 		/// <summary>The view was changed both here and on disk: keep this version or take the other one.</summary>
 		public async Task ResolveConflictsAsync(bool keepMine)
 		{
-			SteticDocument fresh;
-			try {
-				fresh = await Task.Run(() => SteticDocument.Load(SteticFile));
-			} catch(Exception ex) when(IsFileProblem(ex)) {
-				Fail("gui.stetic could not be read: " + ex.Message);
-				return;
+			foreach(var opened in projects.Where(p => p.Conflicts.Count > 0).ToList()) {
+				SteticDocument fresh;
+				try {
+					fresh = await Task.Run(() => SteticDocument.Load(opened.SteticFile));
+				} catch(Exception ex) when(IsFileProblem(ex)) {
+					Fail(opened.SteticFile + " could not be read: " + ex.Message);
+					return;
+				}
+				foreach(var id in opened.Document.TransferChangesTo(fresh)) {
+					if(keepMine && fresh.FindView(id) is SteticView view)
+						view.Replace(opened.Document.FindView(id).Element.OuterXml);
+					else
+						opened.Editors.Remove(id);
+				}
+				await UseAsync(opened, fresh);
 			}
-			foreach(var id in document.TransferChangesTo(fresh)) {
-				if(keepMine && fresh.FindView(id) is SteticView view)
-					view.Replace(document.FindView(id).Element.OuterXml);
-				else
-					editors.Remove(id);
-			}
-			await UseAsync(fresh);
 		}
 
-		private async Task UseAsync(SteticDocument fresh)
+		private async Task UseAsync(OpenedProject opened, SteticDocument fresh)
 		{
-			Conflicts = new string[0];
+			opened.Conflicts = new string[0];
 			// The history of views changed from outside no longer fits their markup
-			foreach(var id in editors.Keys.ToList()) {
+			foreach(var id in opened.Editors.Keys.ToList()) {
 				var view = fresh.FindView(id);
-				if(view == null || document.FindView(id)?.Element.OuterXml != view.Element.OuterXml)
-					editors.Remove(id);
-				else if(ready != null)
-					editors[id] = new ViewEditor(editors[id], fresh, view, ready.Catalog, ready.Conventions);
+				if(view == null || opened.Document.FindView(id)?.Element.OuterXml != view.Element.OuterXml)
+					opened.Editors.Remove(id);
+				else if(opened.Ready != null)
+					opened.Editors[id] = new ViewEditor(opened.Editors[id], fresh, view, opened.Ready.Catalog, opened.Ready.Conventions);
 			}
-			document = fresh;
+			opened.Document = fresh;
 			Error = "";
 			Changed(nameof(Views));
-			if(CurrentView != null && document.FindView(CurrentView) == null) {
+			if(opened == project && CurrentView != null && document.FindView(CurrentView) == null) {
 				version++;
 				IsBusy = false;
-				CurrentView = null;
-				Root = Selected = null;
-				Picture = null;
-				CodeStatus = "";
-				CodeDifferences = new string[0];
+				CloseView();
 			}
-			RebuildTree(Selected?.Id);
+			if(opened == project)
+				RebuildTree(Selected?.Id);
 			Notify();
 			if(CurrentView != null)
 				await RefreshAsync();
@@ -509,13 +723,37 @@ namespace SteticDesigner.App
 		}
 
 		/// <summary>Picks up the new libraries after the project has been rebuilt.</summary>
-		public Task ReloadLibrariesAsync()
+		public async Task ReloadLibrariesAsync()
 		{
-			if(SteticFile == null)
-				return Task.CompletedTask;
+			if(project == null)
+				return;
 			renderer.Restart();
-			ResetLibraries();
-			return ReloadAsync(true);
+			foreach(var opened in projects) {
+				opened.Tools = null;
+				opened.Ready = null;
+				opened.Defaults.Clear();
+			}
+			ResetLibraries(project);
+			int before = version;
+			await ReloadAsync();
+			if(before == version && CurrentView != null)
+				await RefreshAsync();
+		}
+
+		/// <summary>Views of the libraries that look different from the built library the picture is made with.</summary>
+		private IReadOnlyDictionary<string, string> ChangedViews()
+		{
+			var result = new Dictionary<string, string>();
+			if(ready == null)
+				return result;
+			foreach(var other in projects.Where(p => p != project)) {
+				if(!ready.Built.TryGetValue(other.Info.AssemblyName, out var built))
+					ready.Built[other.Info.AssemblyName] = built = ready.Catalog.BuiltMarkup(other.Info.AssemblyName);
+				foreach(var view in other.Document.Views)
+					if(view.IsModified || built != null && built.FindView(view.Id)?.Element.OuterXml != view.Element.OuterXml)
+						result[view.Id] = view.Element.OuterXml;
+			}
+			return result;
 		}
 
 		private async Task RefreshAsync()
@@ -529,8 +767,22 @@ namespace SteticDesigner.App
 			IsBusy = true;
 			Changed(nameof(IsBusy));
 			var view = document.FindView(CurrentView);
+			var opened = project;
+			if(solution != null) {
+				// The libraries of a solution are known only after they are loaded
+				var loading = opened.Tools;
+				try {
+					var loaded = await loading;
+					if(loading == opened.Tools)
+						UseTools(opened, loaded);
+				} catch(Exception ex) when(IsFileProblem(ex)) {
+					// The picture is still useful, and WhenReady reports the error
+				}
+				if(current != version)
+					return;
+			}
 			var result = await renderer.RenderAsync(new RenderRequest {
-				SteticFile = SteticFile, View = CurrentView, Markup = view.IsModified ? view.Element.OuterXml : "", Reveal = Selected?.Id ?? "", ShowHidden = showHidden, ShowEmpty = showEmpty
+				Libraries = opened.Ready?.Libraries ?? new string[0], ChangedViews = ChangedViews(), SteticFile = SteticFile, View = CurrentView, Markup = view.IsModified ? view.Element.OuterXml : "", Reveal = Selected?.Id ?? "", ShowHidden = showHidden, ShowEmpty = showEmpty
 			});
 			if(current != version)
 				return;
@@ -549,16 +801,17 @@ namespace SteticDesigner.App
 				SetCodeText(CurrentView, "", null);
 			Changed(nameof(CodeStatus));
 			var view = document.FindView(CurrentView);
+			var opened = project;
 			string status;
 			IReadOnlyList<string> differences = new string[0];
 			try {
-				var types = await tools;
-				if(current != version && CurrentView != view.Id)
+				var types = await opened.Tools;
+				if(current != version && (project != opened || CurrentView != view.Id))
 					return;
 				// The markup is read right here and not in the background, because it may be edited
 				string code = ViewCodeGenerator.Generate(view.Element, types.Catalog).Code;
 				bool modified = view.IsModified;
-				string file = CodeFile(view.Id), saved = null;
+				string file = CodeFile(opened, view.Id), saved = null;
 				var check = await Task.Run(() => {
 					saved = File.Exists(file) ? File.ReadAllText(file) : null;
 					return SteticProject.Compare(view.Id, file, code);
@@ -571,10 +824,10 @@ namespace SteticDesigner.App
 					: check.State == CodeState.Same ? "The code matches the markup" : "Differences between the code and the markup: " + check.Differences.Count;
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
 				status = "The code cannot be checked: " + ex.Message;
-				if(ex is GenerationException && CurrentView == view.Id)
+				if(ex is GenerationException && project == opened && CurrentView == view.Id)
 					SetCodeText(view.Id, "// The code cannot be generated: " + ex.Message, null);
 			}
-			if(current != version && CurrentView != view.Id)
+			if(current != version && (project != opened || CurrentView != view.Id))
 				return;
 			CodeStatus = status;
 			CodeDifferences = differences;
@@ -618,18 +871,18 @@ namespace SteticDesigner.App
 			return match.Success ? Tuple.Create(match.Index, match.Length) : null;
 		}
 
-		private string CodeFile(string view) => Path.Combine(Path.GetDirectoryName(SteticFile), view + ".cs");
+		private static string CodeFile(OpenedProject opened, string view) => Path.Combine(Path.GetDirectoryName(opened.SteticFile), view + ".cs");
 
-		private void ResetLibraries()
+		private Task<Tools> ResetLibraries(OpenedProject opened)
 		{
-			ready = null;
-			defaults.Clear();
-			string file = SteticFile;
-			var loading = tools = Task.Run(() => {
-				var types = openCatalog(file);
+			opened.Ready = null;
+			opened.Defaults.Clear();
+			var owner = solution;
+			var loading = opened.Tools = Task.Run(() => {
+				var types = openCatalog(opened.SteticFile, owner);
 				// A separate copy of the markup: the main one may be edited meanwhile
-				var copy = SteticDocument.Load(file);
-				var result = new Tools { Catalog = types, Conventions = new Conventions(copy, types) };
+				var copy = SteticDocument.Load(opened.SteticFile);
+				var result = new Tools { Catalog = types, Conventions = new Conventions(copy, types), Libraries = owner?.FindLibraries(opened.SteticFile, copy, new List<string>()) };
 				foreach(var view in copy.Views.Take(100)) {
 					try {
 						ViewCodeGenerator.Generate(view.Element, types);
@@ -639,34 +892,56 @@ namespace SteticDesigner.App
 				}
 				return result;
 			});
-			WhenReady(loading);
+			WhenReady(opened, loading);
+			return loading;
 		}
 
-		private async void WhenReady(Task<Tools> loading)
+		private async void WhenReady(OpenedProject opened, Task<Tools> loading)
 		{
 			try {
 				var loaded = await loading;
-				if(loading != tools)
+				if(loading != opened.Tools)
 					return;
-				ready = loaded;
-				foreach(var id in editors.Keys.ToList())
-					editors[id] = new ViewEditor(editors[id], document, document.FindView(id), loaded.Catalog, loaded.Conventions);
+				UseTools(opened, loaded);
+				if(opened != project)
+					return;
 				Changed(nameof(Palette));
 				UpdateDetails();
 			} catch(Exception ex) when(IsFileProblem(ex)) {
-				Fail("The libraries could not be read: " + ex.Message);
+				if(loading == opened.Tools)
+					Fail("The libraries could not be read: " + ex.Message);
 			}
+		}
+
+		private static void UseTools(OpenedProject opened, Tools loaded)
+		{
+			if(opened.Ready == loaded)
+				return;
+			opened.Ready = loaded;
+			foreach(var id in opened.Editors.Keys.ToList())
+				opened.Editors[id] = new ViewEditor(opened.Editors[id], opened.Document, opened.Document.FindView(id), loaded.Catalog, loaded.Conventions);
 		}
 
 		private async Task LoadDefaultsAsync(string type)
 		{
-			if(defaults.ContainsKey(type))
+			var opened = project;
+			if(opened.Defaults.ContainsKey(type))
 				return;
-			var result = await renderer.RenderAsync(new RenderRequest { SteticFile = SteticFile, View = "", Describe = type });
+			if(solution != null) {
+				var loading = opened.Tools;
+				try {
+					var loaded = await loading;
+					if(loading == opened.Tools)
+						UseTools(opened, loaded);
+				} catch(Exception ex) when(IsFileProblem(ex)) {
+					return;
+				}
+			}
+			var result = await renderer.RenderAsync(new RenderRequest { SteticFile = opened.SteticFile, View = "", Describe = type, Libraries = opened.Ready?.Libraries ?? new string[0] });
 			if(result.Error.Length > 0)
 				return;
-			defaults[type] = result.Defaults;
-			if(Selected?.Type == type)
+			opened.Defaults[type] = result.Defaults;
+			if(opened == project && Selected?.Type == type)
 				UpdateDetails();
 		}
 
@@ -680,18 +955,19 @@ namespace SteticDesigner.App
 			if(CurrentView == null)
 				return false;
 			string view = CurrentView, selected = Selected.Id;
+			var opened = project;
 			Tools current;
 			try {
-				current = await tools;
+				current = await opened.Tools;
 			} catch(Exception ex) when(IsFileProblem(ex)) {
 				Fail("Editing is not possible, the libraries could not be read: " + ex.Message);
 				return false;
 			}
-			if(view != CurrentView)
+			if(opened != project || view != CurrentView)
 				return false;
-			ready = current;
-			if(!editors.TryGetValue(view, out var editor))
-				editors[view] = editor = new ViewEditor(document, document.FindView(view), current.Catalog, current.Conventions);
+			UseTools(opened, current);
+			if(!opened.Editors.TryGetValue(view, out var editor))
+				opened.Editors[view] = editor = new ViewEditor(document, document.FindView(view), current.Catalog, current.Conventions);
 			string before = document.FindView(view).Element.OuterXml;
 			try {
 				selected = edit(editor) ?? selected;
@@ -771,7 +1047,7 @@ namespace SteticDesigner.App
 		/// <summary>Pictures of the stock icons and of the project icons by name.</summary>
 		public async Task<IReadOnlyDictionary<string, byte[]>> StockIconsAsync(string size)
 		{
-			var result = await renderer.RenderAsync(new RenderRequest { SteticFile = SteticFile, View = "", IconSize = size });
+			var result = await renderer.RenderAsync(new RenderRequest { SteticFile = SteticFile, View = "", IconSize = size, Libraries = ready?.Libraries ?? new string[0] });
 			if(result.Error.Length > 0)
 				throw new EditException(result.Error);
 			return result.Icons;
@@ -859,7 +1135,7 @@ namespace SteticDesigner.App
 				entries.Add(new PropertyEntry { Name = "Empty slot", Value = Selected.Caption, IsReadOnly = true, IsSet = true });
 				entries.Add(new PropertyEntry { Name = "Container", Value = EmptySlot.ContainerOf(Selected.Id), IsReadOnly = true, IsSet = true });
 			} else if(Selected != null && ready != null) {
-				defaults.TryGetValue(Selected.Type, out var known);
+				project.Defaults.TryGetValue(Selected.Type, out var known);
 				entries.AddRange(PropertyList.Describe(Selected.Markup, Selected == Root, ready.Catalog, ready.Conventions, known).Where(e => showAll || e.IsUsual));
 			} else if(Selected != null) {
 				entries.Add(new PropertyEntry { Name = "Name", Value = Selected.Id, IsReadOnly = true, IsSet = true });
@@ -884,23 +1160,35 @@ namespace SteticDesigner.App
 		{
 			if(!IsModified)
 				return true;
-			// The file may have changed before the notification arrives
-			await ReloadAsync(false);
-			if(Conflicts.Count > 0 || Error.StartsWith("gui.stetic could not be read"))
-				return false;
+			// The files may have changed before the notification arrives
+			var changed = projects.Where(p => p.Modified.Count > 0).ToList();
+			foreach(var opened in changed)
+				if(!await ReloadAsync(opened))
+					return false;
 			try {
-				var types = (await tools).Catalog;
-				string folder = Path.GetDirectoryName(SteticFile);
-				var changed = ModifiedViews.Where(id => document.FindView(id) != null).Select(id => document.FindView(id)).ToList();
-				// All code is generated before the first write: an error in one view will not leave the project half saved
-				var checks = changed.Select(view => SteticProject.Compare(view.Id, CodeFile(view.Id), ViewCodeGenerator.Generate(view.Element, types).Code)).ToList();
-				checks.Add(SteticProject.Compare(SteticProject.SharedFile, Path.Combine(folder, SteticProject.SharedFile), SharedCodeGenerator.Generate(document)));
-				document.Save(SteticFile);
-				pendingCode.Clear();
-				pendingCode.UnionWith(checks.Select(c => c.Id).Where(id => id != SteticProject.SharedFile));
-				foreach(var check in checks) {
-					SteticProject.Write(folder, check);
-					pendingCode.Remove(check.Id);
+				// All code is generated before the first write: an error in one view will not leave the projects half saved
+				var ready = new List<Tuple<OpenedProject, List<ViewCheck>>>();
+				foreach(var opened in changed) {
+					var types = (await (opened.Tools ?? ResetLibraries(opened))).Catalog;
+					opened.UpdateModified();
+					var checks = opened.Modified.Where(id => opened.Document.FindView(id) != null)
+						.Select(id => SteticProject.Compare(id, CodeFile(opened, id), ViewCodeGenerator.Generate(opened.Document.FindView(id).Element, types).Code)).ToList();
+					string shared = SharedCodeGenerator.Generate(opened.Document);
+					var sharedCheck = SteticProject.Compare(SteticProject.SharedFile, CodeFile(opened, Path.GetFileNameWithoutExtension(SteticProject.SharedFile)), shared);
+					// The shared file may have differed before, and that has nothing to do with these edits
+					if(sharedCheck.State == CodeState.Missing || opened.PendingCode.Count > 0 || SharedCodeGenerator.Generate(SteticDocument.Parse(opened.Document.SavedBytes())) != shared)
+						checks.Add(sharedCheck);
+					ready.Add(Tuple.Create(opened, checks));
+				}
+				foreach(var item in ready) {
+					var opened = item.Item1;
+					opened.Document.Save(opened.SteticFile);
+					opened.PendingCode.Clear();
+					opened.PendingCode.UnionWith(item.Item2.Select(c => c.Id));
+					foreach(var check in item.Item2) {
+						SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), check);
+						opened.PendingCode.Remove(check.Id);
+					}
 				}
 				Error = "";
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
@@ -943,7 +1231,9 @@ namespace SteticDesigner.App
 
 		private void NotifyState()
 		{
-			foreach(var name in new[] { nameof(Error), nameof(Conflicts), nameof(ModifiedViews), nameof(IsModified), nameof(CanUndo), nameof(CanRedo) })
+			foreach(var opened in projects)
+				opened.UpdateModified();
+			foreach(var name in new[] { nameof(Error), nameof(Conflicts), nameof(ModifiedViews), nameof(IsModified), nameof(UnsavedProjects), nameof(CanUndo), nameof(CanRedo), nameof(CanGoBack), nameof(CanOpenControl) })
 				Changed(name);
 		}
 

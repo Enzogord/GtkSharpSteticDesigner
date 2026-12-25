@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Windows;
 
 namespace SteticDesigner.App
@@ -10,8 +9,9 @@ namespace SteticDesigner.App
 			base.OnStartup(e);
 			var window = new MainWindow();
 			window.Show();
-			if(e.Args.Length > 0)
-				await window.OpenAsync(e.Args.First());
+			// A solution can be followed by a file whose view must be shown
+			foreach(var path in e.Args)
+				await window.OpenAsync(path);
 		}
 	}
 }

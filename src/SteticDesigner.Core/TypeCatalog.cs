@@ -40,6 +40,9 @@ namespace SteticDesigner.Core
 		/// <summary>The icon of a class for the palette, null if the library does not provide one.</summary>
 		public virtual byte[] Icon(string name) => null;
 
+		/// <summary>The markup a library was built with, null if the library does not contain it.</summary>
+		public virtual SteticDocument BuiltMarkup(string assembly) => null;
+
 		public CatalogType Find(string name)
 		{
 			if(name == null)
