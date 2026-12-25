@@ -6,14 +6,14 @@ using System.Text;
 namespace SteticDesigner.Core
 {
 	/// <summary>
-	/// Сравнивает код по смыслу. Не различаются отступы, комментарии, запись и перенос строк,
-	/// приставка global:: и номера локальных переменных wN.
+	/// Compares code by meaning. Indentation, comments, spelling and wrapping of strings,
+	/// the global:: prefix and the numbers of the wN local variables are ignored.
 	/// </summary>
 	public static class CodeComparer
 	{
 		public static bool AreEquivalent(string left, string right) => Normalize(left).SequenceEqual(Normalize(right));
 
-		/// <summary>Операторы, которые есть только в одном из вариантов: «-» в первом, «+» во втором.</summary>
+		/// <summary>Statements present in only one of the versions: "-" in the first, "+" in the second.</summary>
 		public static IReadOnlyList<string> Differences(string left, string right)
 		{
 			var numberedLeft = Normalize(left);
@@ -31,7 +31,7 @@ namespace SteticDesigner.Core
 			foreach(var line in b.Distinct())
 				result.AddRange(Enumerable.Repeat("+" + line, rest[line]));
 			if(result.Count == 0 && !numberedLeft.SequenceEqual(numberedRight))
-				result.Add("~порядок операторов или другая переменная: " + a.Where((s, i) => numberedLeft[i] != numberedRight[i]).First());
+				result.Add("~statement order or another variable: " + a.Where((s, i) => numberedLeft[i] != numberedRight[i]).First());
 			return result;
 		}
 
@@ -127,8 +127,8 @@ namespace SteticDesigner.Core
 		}
 
 		/// <summary>
-		/// Группу переключателя можно взять у любого её участника, Stetic выбирает его произвольно.
-		/// Здесь она всегда записывается через первого.
+		/// A radio group can be taken from any of its members, and Stetic picks one arbitrarily.
+		/// Here it is always written through the first one.
 		/// </summary>
 		private static List<string> RadioGroups(List<string> statements)
 		{
@@ -150,7 +150,7 @@ namespace SteticDesigner.Core
 			}).ToList();
 		}
 
-		/// <summary>Без номеров переменных: лишний элемент не должен попадать в список отличий вместе со всеми строками после себя.</summary>
+		/// <summary>Without variable numbers: an extra element must not drag every line after it into the list of differences.</summary>
 		private static IReadOnlyList<string> WithoutNumbers(IEnumerable<string> statements) =>
 			statements.Select(s => {
 				var result = new StringBuilder();

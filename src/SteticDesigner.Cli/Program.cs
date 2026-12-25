@@ -12,11 +12,11 @@ namespace SteticDesigner.Cli
 		public const int HasDifferences = 1;
 		public const int Failure = 2;
 
-		private const string Usage = "stetic check <проект> [вид]              сверить код с разметкой, ничего не записывая\n"
-			+ "stetic generate <проект> <вид>            создать код вида, прежний файл заменяется\n"
-			+ "stetic snapshot <проект> <файл>           сохранить сведения о контролах\n"
-			+ "Проект: каталог, gui.stetic или любой файл внутри проекта. Для общего файла вид называется generated.cs.\n"
-			+ "Коды возврата: 0 — успешно, 1 — есть расхождения, 2 — ошибка.";
+		private const string Usage = "stetic check <project> [view]             compare the code with the markup without writing anything\n"
+			+ "stetic generate <project> <view>          generate the code of a view, replacing the existing file\n"
+			+ "stetic snapshot <project> <file>          save information about the controls\n"
+			+ "Project: a folder, gui.stetic or any file inside the project. The shared file is addressed as the view generated.cs.\n"
+			+ "Exit codes: 0 - success, 1 - differences found, 2 - error.";
 
 		public static int Main(string[] args)
 		{
@@ -59,7 +59,7 @@ namespace SteticDesigner.Cli
 		{
 			if(id == SteticProject.SharedFile)
 				return project.CheckShared();
-			var view = project.Document.FindView(id) ?? throw new GenerationException("В gui.stetic нет вида " + id);
+			var view = project.Document.FindView(id) ?? throw new GenerationException("gui.stetic has no view " + id);
 			return project.Check(view);
 		}
 
@@ -82,7 +82,7 @@ namespace SteticDesigner.Cli
 					error.WriteLine(ex.Message);
 				}
 			}
-			output.WriteLine($"Проверено: {total}, совпадает: {total - different - failed}, расходится: {different}, ошибок: {failed}");
+			output.WriteLine($"Checked: {total}, same: {total - different - failed}, different: {different}, errors: {failed}");
 			return failed > 0 ? Failure : different > 0 ? HasDifferences : Success;
 		}
 
@@ -92,17 +92,17 @@ namespace SteticDesigner.Cli
 			foreach(var warning in check.Warnings)
 				error.WriteLine(warning);
 			if(check.State == CodeState.Same) {
-				output.WriteLine(id + ": код уже соответствует разметке");
+				output.WriteLine(id + ": the code already matches the markup");
 				return Success;
 			}
 			project.Write(check);
-			output.WriteLine(id + ": код записан");
+			output.WriteLine(id + ": the code has been written");
 			return Success;
 		}
 
 		private static void Print(ViewCheck check, TextWriter output, int limit)
 		{
-			output.WriteLine(check.Id + (check.State == CodeState.Missing ? ": файла с кодом нет" : ": отличий " + check.Differences.Count));
+			output.WriteLine(check.Id + (check.State == CodeState.Missing ? ": the code file is missing" : ": differences: " + check.Differences.Count));
 			foreach(var line in check.Differences.Take(limit))
 				output.WriteLine("  " + line);
 		}

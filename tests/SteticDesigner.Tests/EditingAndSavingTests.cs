@@ -16,7 +16,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Tests
 {
-	/// <summary>Правка и сохранение через состояние окна, на копии маленького проекта.</summary>
+	/// <summary>Editing and saving through the window state, on a copy of a small project.</summary>
 	public class EditingAndSavingTests
 	{
 		private const string View = "Sample.Views.FilterView";
@@ -31,7 +31,7 @@ namespace SteticDesigner.Tests
 			project = new TempProject();
 			foreach(var file in fixture.Files.Where(f => f.Key != "types.txt"))
 				File.WriteAllBytes(project.File(file.Key), file.Value);
-			// Каталог большого проекта знает и стандартные контролы
+			// The catalog of the large project also knows the standard controls
 			model = new DesignerModel(new RenderClient(Paths.Renderer), f => new JoinedCatalog(fixture.NewCatalog(), Fixture.Get("Sample").NewCatalog()));
 			await model.OpenAsync(project.File(View + ".cs"));
 		}
@@ -70,11 +70,11 @@ namespace SteticDesigner.Tests
 			Assert.That(model.Selected.Id, Is.EqualTo("entry1"));
 			Assert.That(model.Picture.Elements.Select(e => e.Id), Does.Contain("entry1"));
 			Assert.That(model.IsModified && model.CanUndo);
-			Assert.That(model.CodeStatus, Is.EqualTo("Правки не сохранены"));
+			Assert.That(model.CodeStatus, Is.EqualTo("Unsaved changes"));
 			Assert.That(ChangedFiles(), Is.Empty);
 			await model.UndoAsync();
 			Assert.That(model.IsModified, Is.False);
-			Assert.That(model.CodeStatus, Is.EqualTo("Код соответствует разметке"));
+			Assert.That(model.CodeStatus, Is.EqualTo("The code matches the markup"));
 			await model.RedoAsync();
 			Assert.That(model.IsModified);
 		}
@@ -87,12 +87,12 @@ namespace SteticDesigner.Tests
 			Assert.That(ChangedFiles(), Is.EqualTo(new[] { View + ".cs", "gui.stetic" }));
 			Assert.That(Read(View + ".cs"), Does.Contain("this.entry1 = new global::Gtk.Entry();"));
 			Assert.That(model.IsModified, Is.False);
-			Assert.That(model.CodeStatus, Is.EqualTo("Код соответствует разметке"));
+			Assert.That(model.CodeStatus, Is.EqualTo("The code matches the markup"));
 
 			await model.UndoAsync();
-			Assert.That(model.IsModified, "отмена после сохранения снова даёт несохранённую правку");
+			Assert.That(model.IsModified, "undoing after a save gives an unsaved change again");
 			await Save();
-			Assert.That(ChangedFiles(), Is.Empty, "отмена и сохранение возвращают исходные файлы");
+			Assert.That(ChangedFiles(), Is.Empty, "undo and save bring the original files back");
 		}
 
 		[Test]
@@ -104,7 +104,7 @@ namespace SteticDesigner.Tests
 			await Add();
 			Assert.That(await Save(), Is.True, model.Error);
 			Assert.That(Read(View + ".cs"), Does.Not.Contain("Manual").And.Contain("entry1"));
-			Assert.That(model.CodeStatus, Is.EqualTo("Код соответствует разметке"));
+			Assert.That(model.CodeStatus, Is.EqualTo("The code matches the markup"));
 		}
 
 		[Test]
@@ -114,7 +114,7 @@ namespace SteticDesigner.Tests
 			ChangeOnDisk("id=\"" + Other + "\" design-size=\"", "id=\"" + Other + "\" design-size=\"1");
 			Assert.That(await Save(), Is.True, model.Error);
 			Assert.That(Read("gui.stetic"), Does.Contain("entry1").And.Contain("id=\"" + Other + "\" design-size=\"1"));
-			Assert.That(model.CanUndo, "история правок не теряется");
+			Assert.That(model.CanUndo, "the edit history is not lost");
 		}
 
 		[TestCase(true)]
@@ -140,7 +140,7 @@ namespace SteticDesigner.Tests
 			await Add();
 			using(File.Open(project.File(View + ".cs"), FileMode.Open, FileAccess.Read, FileShare.Read)) {
 				Assert.That(await Save(), Is.False);
-				Assert.That(model.Error, Does.StartWith("Не сохранено"));
+				Assert.That(model.Error, Does.StartWith("Not saved"));
 				Assert.That(model.IsModified);
 			}
 			Assert.That(await Save(), Is.True, model.Error);
@@ -154,20 +154,20 @@ namespace SteticDesigner.Tests
 			await Add();
 			DetailRow Row(string name) => model.Details.Single(r => r.Name == name && r.Entry.Group != PropertyGroup.Event);
 			var sensitive = Row("Sensitive");
-			Assert.That(sensitive.Flag && !sensitive.IsSet, "собственное значение берётся у живого контрола");
+			Assert.That(sensitive.Flag && !sensitive.IsSet, "the own value is taken from the live control");
 			await model.CommitAsync(sensitive, "False");
 			Assert.That(model.Selected.Markup.Value("Sensitive"), Is.EqualTo("False"));
-			Assert.That(Row("Sensitive"), Is.SameAs(sensitive), "строка обновляется на месте");
+			Assert.That(Row("Sensitive"), Is.SameAs(sensitive), "the row is updated in place");
 			await model.CommitAsync(sensitive, "True");
 			Assert.That(model.Selected.Markup.Property("Sensitive"), Is.Null);
 
 			model.ShowAllProperties = true;
-			Assert.That(await model.CommitAsync(Row("MaxLength"), "много"), Is.False);
+			Assert.That(await model.CommitAsync(Row("MaxLength"), "many"), Is.False);
 			Assert.That(model.Error, Does.Contain("MaxLength"));
 			Assert.That(await model.CommitAsync(Row("MaxLength"), "20"), Is.True);
 			Assert.That(model.Error, Is.Empty);
 
-			await model.CommitAsync(Row("Имя"), "entryName");
+			await model.CommitAsync(Row("Name"), "entryName");
 			Assert.That(model.Selected.Id, Is.EqualTo("entryName"));
 			var changed = model.Details.Single(r => r.Name == "Changed");
 			Assert.That(changed.Options, Is.EqualTo(new[] { "OnEntryNameChanged" }));
@@ -200,7 +200,7 @@ namespace SteticDesigner.Tests
 			Assert.That(model.DropTarget(bounds.X + 3, bounds.Y + 3), Is.EqualTo(Tuple.Create(slot, Place.Inside)));
 			await model.SelectAsync(slot);
 			Assert.That(model.Selected.IsEmpty && model.CanDeleteSelected && !model.CanEditSelected && model.IsSelectedInBox);
-			Assert.That(model.Details.Select(r => r.Value), Is.EqualTo(new[] { "пусто", row }));
+			Assert.That(model.Details.Select(r => r.Value), Is.EqualTo(new[] { "empty", row }));
 
 			await model.EditAsync(e => e.Add("Gtk.Entry", slot));
 			Assert.That(model.Root.All().Single(n => n.Id == row).Children.Select(n => n.Id), Is.EqualTo(new[] { row + "/0", "entry1", row + "/2" }));
@@ -235,17 +235,17 @@ namespace SteticDesigner.Tests
 		public void PaletteIsGroupedByCategory()
 		{
 			string GroupOf(string type) => model.Palette.Single(p => p.Type == type).Group.Name;
-			Assert.That(new[] { GroupOf("Gtk.VBox"), GroupOf("Gtk.Entry"), GroupOf(Other) }, Is.EqualTo(new[] { "Контейнеры", "Виджеты", "Виды проекта" }));
+			Assert.That(new[] { GroupOf("Gtk.VBox"), GroupOf("Gtk.Entry"), GroupOf(Other) }, Is.EqualTo(new[] { "Containers", "Widgets", "Project views" }));
 			var names = model.Palette.Select(p => p.Group.Name).ToList();
-			Assert.That(names.Where((n, i) => i == 0 || names[i - 1] != n), Is.Unique, "группа идёт одним куском");
-			Assert.That(names.First() + names.Last(), Is.EqualTo("КонтейнерыВиды проекта"));
+			Assert.That(names.Where((n, i) => i == 0 || names[i - 1] != n), Is.Unique, "each group is contiguous");
+			Assert.That(names.First() + names.Last(), Is.EqualTo("ContainersProject views"));
 		}
 
 		[Test]
 		public void SearchOpensGroupsAndRestoresThem()
 		{
 			var groups = model.Palette.Select(p => p.Group).Distinct().ToList();
-			Assert.That(groups.Single(g => !g.IsExpanded).Name, Is.EqualTo("Виды проекта"));
+			Assert.That(groups.Single(g => !g.IsExpanded).Name, Is.EqualTo("Project views"));
 			model.ExpandPalette(false);
 			groups[0].IsExpanded = true;
 			model.PaletteSearch = "e";
@@ -260,19 +260,19 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void PaletteIsGroupedByNamespace()
 		{
-			// Группы появляются вместе со списком
+			// Groups appear together with the list
 			Assert.That(model.Palette, Is.Not.Empty);
 			model.ExpandPalette(false);
 			model.GroupByNamespace = true;
 			Assert.That(model.Palette.All(p => p.Group.Name == p.Namespace && !p.ShowNamespace));
 			Assert.That(model.Palette.First().Group.Name, Is.EqualTo("Gtk"));
-			Assert.That(model.Palette.First().Group.IsExpanded, "сворачивание категорий не трогает группы namespace");
+			Assert.That(model.Palette.First().Group.IsExpanded, "collapsing categories does not affect the namespace groups");
 			var views = model.Palette.Single(p => p.Type == Other).Group;
 			Assert.That(views.IsExpanded, Is.False);
 			model.PaletteSearch = "e";
 			Assert.That(views.IsExpanded);
 			model.GroupByNamespace = false;
-			Assert.That(model.Palette.All(p => p.Group.IsExpanded), "при смене группировки найденное остаётся на виду");
+			Assert.That(model.Palette.All(p => p.Group.IsExpanded), "search results stay visible when the grouping changes");
 			model.PaletteSearch = "";
 			Assert.That(model.Palette.Any(p => p.Group.IsExpanded), Is.False);
 		}
@@ -291,7 +291,7 @@ namespace SteticDesigner.Tests
 			await Add();
 			await model.DeleteAsync();
 			Assert.That(model.Selected.Id, Is.EqualTo(Box));
-			Assert.That(model.IsModified, Is.False, "добавление и удаление не оставляют следа");
+			Assert.That(model.IsModified, Is.False, "adding and deleting leave no trace");
 		}
 	}
 }

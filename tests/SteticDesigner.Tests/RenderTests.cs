@@ -25,12 +25,12 @@ namespace SteticDesigner.Tests
 
 		public static string Renderer => Path.Combine(Repository, @"src\SteticDesigner.Render\bin\Debug\net48\stetic-render.exe");
 
-		/// <summary>Собранный проект Sample. Другое место можно указать в переменной SAMPLE_PROJECT.</summary>
+		/// <summary>The built Sample project. Another location can be given in the SAMPLE_PROJECT variable.</summary>
 		public static string Sample => Environment.GetEnvironmentVariable("SAMPLE_PROJECT")
 			?? @"C:\Sample";
 	}
 
-	/// <summary>Отрисовка на стандартных контролах, без библиотек Sample.</summary>
+	/// <summary>Rendering with the standard controls, without the Sample libraries.</summary>
 	public class RenderTests
 	{
 		private TempProject project;
@@ -67,12 +67,12 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void PictureHasDesignSizeAndContent()
 		{
-			var result = Render(C(W("Gtk.Label", "l", P("LabelProp", "Текст"))));
+			var result = Render(C(W("Gtk.Label", "l", P("LabelProp", "Text"))));
 			Assert.That(new[] { result.Width, result.Height }, Is.EqualTo(new[] { 300, 200 }));
 			using(var bitmap = new Bitmap(new MemoryStream(result.Png))) {
 				Assert.That(new[] { bitmap.Width, bitmap.Height }, Is.EqualTo(new[] { 300, 200 }));
 				var colors = Enumerable.Range(0, 300 * 200).Select(i => bitmap.GetPixel(i % 300, i / 300).ToArgb()).Distinct().Count();
-				Assert.That(colors, Is.GreaterThan(1), "картинка пустая");
+				Assert.That(colors, Is.GreaterThan(1), "the picture is empty");
 			}
 		}
 
@@ -145,7 +145,7 @@ namespace SteticDesigner.Tests
 
 		[Test]
 		public void BadValueDoesNotBreakView() =>
-			Assert.That(Render(C(W("Gtk.Entry", "x", P("MaxLength", "много")))).Problems.Single(), Does.Contain("MaxLength"));
+			Assert.That(Render(C(W("Gtk.Entry", "x", P("MaxLength", "many")))).Problems.Single(), Does.Contain("MaxLength"));
 
 		[Test]
 		public void UnsavedMarkupIsDrawn()
@@ -165,7 +165,7 @@ namespace SteticDesigner.Tests
 			Render(C(W("Gtk.Button", "x")));
 		}
 
-		/// <summary>Проект должен собираться при открытом дизайнере.</summary>
+		/// <summary>The project must build while the designer is open.</summary>
 		[Test]
 		public void LoadedLibraryCanBeReplaced()
 		{
@@ -177,7 +177,7 @@ namespace SteticDesigner.Tests
 					+ C(W("NUnit.Framework.TestAttribute", "x")) + "</widget></stetic-interface>");
 				var result = renderer.Render(new RenderRequest { SteticFile = other.File("gui.stetic"), View = "V" });
 				Assert.That(result.Error, Is.Empty);
-				Assert.That(result.Problems.Single(), Does.Contain("заглушка").And.Not.Contain("не найден"), "библиотека должна быть загружена");
+				Assert.That(result.Problems.Single(), Does.Contain("Stub").And.Not.Contain("not found"), "the library must be loaded");
 				File.Delete(library);
 				Assert.That(File.Exists(library), Is.False);
 			}

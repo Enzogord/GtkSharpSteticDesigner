@@ -23,7 +23,7 @@ namespace SteticDesigner.Tests
 			var document = Fixture.Get("Sample").NewDocument();
 			string before = Fixture.Get("Sample").Text("gui.stetic");
 			var view = document.FindView("Sample.OrderDialog");
-			view.Element["property"].InnerText = "ИЗМЕНЕНО";
+			view.Element["property"].InnerText = "CHANGED";
 			string after = Encoding.UTF8.GetString(document.ToBytes());
 
 			var a = before.Split('\n');
@@ -64,15 +64,15 @@ namespace SteticDesigner.Tests
 			using(var project = new TempProject()) {
 				string path = project.File("gui.stetic");
 				var document = SteticDocument.Parse(Small);
-				document.FindView("A").Element["property"].InnerText = "длинное новое значение";
+				document.FindView("A").Element["property"].InnerText = "a long new value";
 				document.Save(path);
 				Assert.That(document.IsModified, Is.False);
-				document.FindView("C").Element["property"].InnerText = "ещё";
+				document.FindView("C").Element["property"].InnerText = "more";
 				document.Save(path);
 				string text = File.ReadAllText(path);
-				Assert.That(text, Does.Contain("длинное новое значение").And.Contain("ещё").And.Contain("id=\"B\" note=\"a>b\" />"));
+				Assert.That(text, Does.Contain("a long new value").And.Contain("more").And.Contain("id=\"B\" note=\"a>b\" />"));
 				Assert.That(SteticDocument.Load(path).Views.Count, Is.EqualTo(3));
-				Assert.That(Directory.GetFiles(project.GtkGui).Length, Is.EqualTo(1), "не должно остаться временных файлов");
+				Assert.That(Directory.GetFiles(project.GtkGui).Length, Is.EqualTo(1), "no temporary files must be left");
 			}
 		}
 

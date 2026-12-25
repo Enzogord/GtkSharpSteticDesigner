@@ -19,7 +19,7 @@ namespace SteticDesigner.Core
 		public IReadOnlyList<string> Warnings = new string[0];
 	}
 
-	/// <summary>Проект на диске: gui.stetic, библиотеки контролов и каталог gtk-gui.</summary>
+	/// <summary>A project on disk: gui.stetic, control libraries and the gtk-gui folder.</summary>
 	public sealed class SteticProject : IDisposable
 	{
 		public const string SharedFile = "generated.cs";
@@ -52,7 +52,7 @@ namespace SteticDesigner.Core
 			return new SteticProject(file, document, new AssemblyTypeCatalog(gtkFiles, libraries, new string[0]), libraries, problems);
 		}
 
-		/// <summary>Открывает проект с готовым каталогом типов, без библиотек.</summary>
+		/// <summary>Opens a project with a ready type catalog, without libraries.</summary>
 		public static SteticProject Open(string path, TypeCatalog catalog)
 		{
 			string file = FindSteticFile(path);
@@ -61,7 +61,7 @@ namespace SteticDesigner.Core
 
 		public void Dispose() => (Catalog as IDisposable)?.Dispose();
 
-		/// <summary>Принимает gui.stetic, каталог проекта или любой файл внутри проекта.</summary>
+		/// <summary>Accepts gui.stetic, a project folder or any file inside the project.</summary>
 		public static string FindSteticFile(string path)
 		{
 			path = Path.GetFullPath(path);
@@ -72,7 +72,7 @@ namespace SteticDesigner.Core
 					if(File.Exists(candidate))
 						return candidate;
 			}
-			throw new FileNotFoundException("Не найден gui.stetic для " + path);
+			throw new FileNotFoundException("gui.stetic was not found for " + path);
 		}
 
 		public static List<string> FindLibraries(string file, SteticDocument document, List<string> problems)
@@ -85,7 +85,7 @@ namespace SteticDesigner.Core
 				string path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file), name.Replace('/', '\\')));
 				if(!File.Exists(path)) {
 					string other = FindOtherConfiguration(path);
-					problems.Add(other == null ? "Не найдена библиотека " + path : "Вместо " + path + " взята " + other);
+					problems.Add(other == null ? "Library not found: " + path : "Instead of " + path + " used " + other);
 					path = other;
 				}
 				if(path != null && !result.Contains(path, StringComparer.OrdinalIgnoreCase))
@@ -94,7 +94,7 @@ namespace SteticDesigner.Core
 			return result;
 		}
 
-		/// <summary>bin\Debug может не быть, если проект собирают в другой конфигурации.</summary>
+		/// <summary>bin\Debug may be missing if the project is built in another configuration.</summary>
 		private static string FindOtherConfiguration(string path)
 		{
 			string bin = Path.GetDirectoryName(Path.GetDirectoryName(path));
@@ -112,12 +112,12 @@ namespace SteticDesigner.Core
 					?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"GtkSharp\2.12");
 				string result = Path.Combine(root, @"lib\gtk-sharp-2.0");
 				if(!System.IO.Directory.Exists(result))
-					throw new DirectoryNotFoundException("Не найден GTK# 2.12: " + result);
+					throw new DirectoryNotFoundException("GTK# 2.12 was not found: " + result);
 				return result;
 			}
 		}
 
-		/// <summary>Вид, к которому относится файл: сам код из gtk-gui или вторая половина класса рядом с проектом.</summary>
+		/// <summary>The view a file belongs to: the code from gtk-gui itself or the other half of the class in the project.</summary>
 		public static string FindViewForFile(SteticDocument document, string file)
 		{
 			string name = Path.GetFileNameWithoutExtension(file);
@@ -153,7 +153,7 @@ namespace SteticDesigner.Core
 			return result;
 		}
 
-		/// <summary>Записывает код вида. Источник истины только разметка: ручные правки файла заменяются.</summary>
+		/// <summary>Writes the code of a view. The markup is the only source of truth: manual edits of the file are replaced.</summary>
 		public void Write(ViewCheck check) => Write(Directory, check);
 
 		public static void Write(string directory, ViewCheck check)

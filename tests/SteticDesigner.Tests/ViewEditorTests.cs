@@ -7,7 +7,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Tests
 {
-	/// <summary>Правки на маленькой разметке: каждая проверяется результатом, отменой и повтором.</summary>
+	/// <summary>Edits of small markup: each one is checked by its result, by undo and by redo.</summary>
 	public class ViewEditorTests
 	{
 		private static readonly TypeCatalog catalog = Fixture.Get("Sample").NewCatalog();
@@ -24,7 +24,7 @@ namespace SteticDesigner.Tests
             <property name=""MemberName"" />
             <property name=""CanFocus"">True</property>
             <property name=""Type"">TextOnly</property>
-            <property name=""Label"" translatable=""yes"">А</property>
+            <property name=""Label"" translatable=""yes"">A</property>
             <property name=""UseUnderline"">True</property>
           </widget>
           <packing>
@@ -37,7 +37,7 @@ namespace SteticDesigner.Tests
         <child>
           <widget class=""Gtk.Label"" id=""b"">
             <property name=""MemberName"" />
-            <property name=""LabelProp"" translatable=""yes"">Б</property>
+            <property name=""LabelProp"" translatable=""yes"">B</property>
             <property name=""MnemonicWidget"">a</property>
           </widget>
           <packing>
@@ -118,7 +118,7 @@ namespace SteticDesigner.Tests
 			editor = new ViewEditor(document, view, catalog, conventions);
 		}
 
-		/// <summary>Любой успешный тест правки заканчивается отменой до исходного текста и повтором.</summary>
+		/// <summary>Every successful edit test ends with undoing back to the source text and redoing.</summary>
 		[TearDown]
 		public void UndoRestoresSource()
 		{
@@ -137,7 +137,7 @@ namespace SteticDesigner.Tests
 		private static void AssertIndented(XmlElement element, int depth)
 		{
 			foreach(var child in element.ChildNodes.OfType<XmlElement>()) {
-				Assert.That(child.PreviousSibling?.Value, Is.EqualTo("\n" + new string(' ', (depth + 1) * 2)), "отступ перед " + child.OuterXml.Split('\n')[0]);
+				Assert.That(child.PreviousSibling?.Value, Is.EqualTo("\n" + new string(' ', (depth + 1) * 2)), "indentation before " + child.OuterXml.Split('\n')[0]);
 				AssertIndented(child, depth + 1);
 			}
 			if(element.ChildNodes.OfType<XmlElement>().Any())
@@ -159,10 +159,10 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void PropertyIsChangedAddedInPlaceAndReset()
 		{
-			editor.SetProperty("a", "Label", "Новая");
+			editor.SetProperty("a", "Label", "New");
 			editor.SetProperty("a", "Sensitive", "False");
 			Assert.That(Names("a"), Is.EqualTo("MemberName Sensitive CanFocus Type Label UseUnderline"));
-			Assert.That(editor.Find("a").Property("Label").OuterXml, Is.EqualTo("<property name=\"Label\" translatable=\"yes\">Новая</property>"));
+			Assert.That(editor.Find("a").Property("Label").OuterXml, Is.EqualTo("<property name=\"Label\" translatable=\"yes\">New</property>"));
 			editor.ResetProperty("a", "Sensitive");
 			Assert.That(Names("a"), Does.Not.Contain("Sensitive"));
 		}
@@ -170,24 +170,24 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void SameValueIsNotAnEdit()
 		{
-			editor.SetProperty("a", "Label", "А");
+			editor.SetProperty("a", "Label", "A");
 			Assert.That(editor.CanUndo, Is.False);
 		}
 
 		[Test]
 		public void SpecialCharactersSurvive()
 		{
-			editor.SetProperty("b", "LabelProp", "<b>1 & 2</b>\n\"конец\"");
-			Assert.That(SteticDocument.Parse(document.ToBytes()).Views[0].Element.SelectSingleNode("//widget[@id='b']/property[@name='LabelProp']").InnerText, Is.EqualTo("<b>1 & 2</b>\n\"конец\""));
+			editor.SetProperty("b", "LabelProp", "<b>1 & 2</b>\n\"end\"");
+			Assert.That(SteticDocument.Parse(document.ToBytes()).Views[0].Element.SelectSingleNode("//widget[@id='b']/property[@name='LabelProp']").InnerText, Is.EqualTo("<b>1 & 2</b>\n\"end\""));
 		}
 
 		[Test]
 		public void WrongValueIsRejected()
 		{
-			Fails(() => editor.SetProperty("cell", "MaxLength", "много"), "MaxLength");
-			Fails(() => editor.SetProperty("b", "Justify", "Вбок"), "Justify");
-			Fails(() => editor.SetProperty("b", "MnemonicWidget", "никто"), "никто");
-			Fails(() => editor.SetProperty("My.View", "DesignSize", "большой"), "двумя числами");
+			Fails(() => editor.SetProperty("cell", "MaxLength", "many"), "MaxLength");
+			Fails(() => editor.SetProperty("b", "Justify", "Sideways"), "Justify");
+			Fails(() => editor.SetProperty("b", "MnemonicWidget", "nobody"), "nobody");
+			Fails(() => editor.SetProperty("My.View", "DesignSize", "large"), "two numbers");
 			editor.SetProperty("My.View", "DesignSize", "640 480");
 			Assert.That(view.Element.GetAttribute("design-size"), Is.EqualTo("640 480"));
 		}
@@ -215,17 +215,18 @@ namespace SteticDesigner.Tests
 			editor.SetSignal("a", "Clicked", "");
 			Assert.That(editor.Find("a")["signal"], Is.Null);
 			Fails(() => editor.SetSignal("a", "NoEvent", "On"), "NoEvent");
-			Fails(() => editor.SetSignal("a", "Clicked", "два слова"), "два слова");
+			Fails(() => editor.SetSignal("a", "Clicked", "two words"), "two words");
 		}
 
 		[Test]
 		public void RenameUpdatesReferences()
 		{
-			editor.Rename("a", "кнопка");
-			Assert.That(editor.Find("b").Value("MnemonicWidget"), Is.EqualTo("кнопка"));
-			Fails(() => editor.Rename("кнопка", "b"), "занято");
+			// C# allows letters of any alphabet in names
+			editor.Rename("a", "\u0438\u043C\u044F");
+			Assert.That(editor.Find("b").Value("MnemonicWidget"), Is.EqualTo("\u0438\u043C\u044F"));
+			Fails(() => editor.Rename("\u0438\u043C\u044F", "b"), "already taken");
 			Fails(() => editor.Rename("b", "1b"), "1b");
-			Fails(() => editor.Rename("My.View", "X"), "класс");
+			Fails(() => editor.Rename("My.View", "X"), "class");
 		}
 
 		[Test]
@@ -244,7 +245,7 @@ namespace SteticDesigner.Tests
 		public void AddToTableTakesFreeCellsThenGrows()
 		{
 			string first = editor.Add("Gtk.Label", "table");
-			Assert.That(Children("table"), Is.EqualTo("_ _ cell " + first), "осталось две свободных ячейки, по заглушке на каждую");
+			Assert.That(Children("table"), Is.EqualTo("_ _ cell " + first), "two free cells are left, one placeholder for each");
 			Assert.That(new[] { Pack(first, "TopAttach"), Pack(first, "LeftAttach") }, Is.EqualTo(new string[] { null, null }));
 			editor.Add("Gtk.Label", "table");
 			editor.Add("Gtk.Label", "table");
@@ -267,9 +268,9 @@ namespace SteticDesigner.Tests
 			editor.Move(id, "table/0,0");
 			Assert.That(Empty("table"), Is.EqualTo("table/1,1"));
 			editor.Delete("cell");
-			Assert.That(Children("table").Count(c => c == '_'), Is.EqualTo(2), "заглушек столько же, сколько свободных ячеек");
-			Fails(() => editor.Add("Gtk.Label", "table/0,0"), "уже занято");
-			Fails(() => editor.Delete("table/1,1"), "вместе со строкой");
+			Assert.That(Children("table").Count(c => c == '_'), Is.EqualTo(2), "as many placeholders as free cells");
+			Fails(() => editor.Add("Gtk.Label", "table/0,0"), "already taken");
+			Fails(() => editor.Delete("table/1,1"), "together with its row");
 		}
 
 		[Test]
@@ -293,7 +294,7 @@ namespace SteticDesigner.Tests
 			string first = editor.Add("Gtk.Entry", box);
 			Assert.That(Children(box), Is.EqualTo(first + " _ " + last));
 			editor.Move(first, box + "/1");
-			Assert.That(Children(box), Is.EqualTo(first + " " + last), "место, откуда ушёл элемент, исчезает");
+			Assert.That(Children(box), Is.EqualTo(first + " " + last), "the slot the element left disappears");
 			Assert.That(Pack(last, "Position"), Is.EqualTo("1"));
 		}
 
@@ -310,7 +311,7 @@ namespace SteticDesigner.Tests
 			Assert.That(Pack("b", "Position"), Is.EqualTo("1"));
 			Assert.That(editor.InsertEmpty("page1/0", true), Is.EqualTo("page1/0"));
 			Assert.That(Children("page1"), Is.EqualTo("_ _"));
-			Fails(() => editor.InsertEmpty("cell", true), "только в коробку");
+			Fails(() => editor.InsertEmpty("cell", true), "only to a box");
 		}
 
 		[Test]
@@ -324,9 +325,9 @@ namespace SteticDesigner.Tests
 			string label = editor.Add("Gtk.Label", "scrolledwindow1/0");
 			Assert.That(Children("scrolledwindow1") + " " + Children("GtkViewport"), Is.EqualTo("GtkViewport " + label));
 			Assert.That(Empty("scrolledwindow1") + Empty("frame1") + Empty("a"), Is.Empty);
-			Fails(() => editor.Move("hpaned1", "frame1"), "внутрь него самого");
+			Fails(() => editor.Move("hpaned1", "frame1"), "inside itself");
 			editor.Delete("frame1");
-			Fails(() => editor.Delete("hpaned1/0"), "Контейнер пуст");
+			Fails(() => editor.Delete("hpaned1/0"), "container is empty");
 		}
 
 		[Test]
@@ -340,7 +341,7 @@ namespace SteticDesigner.Tests
 			Assert.That(Children("tabs"), Is.EqualTo(id + " label1 page1 title1"));
 			editor.Delete("page1");
 			Assert.That(Children("tabs"), Is.EqualTo(id + " label1"));
-			Fails(() => editor.Delete("label1"), "вместе со страницей");
+			Fails(() => editor.Delete("label1"), "together with its page");
 		}
 
 		[Test]
@@ -359,14 +360,14 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void ImpossiblePlacesAreRefused()
 		{
-			Fails(() => editor.Add("Gtk.Entry", "My.View", Place.Inside), "уже есть содержимое");
-			Fails(() => editor.Add("Gtk.Entry", "a", Place.Inside), "не принимает");
-			Fails(() => editor.Add("Gtk.Entry", "title1", Place.After), "место занято");
-			Fails(() => editor.Add("Gtk.Window", "box"), "нельзя поместить");
-			Fails(() => editor.Add("No.Such", "box"), "не найден");
-			Fails(() => editor.Add("My.View", "box"), "самого себя");
-			Fails(() => editor.Add("My.Outer", "box"), "самого себя");
-			Fails(() => editor.Delete("My.View"), "Сам вид");
+			Fails(() => editor.Add("Gtk.Entry", "My.View", Place.Inside), "already has contents");
+			Fails(() => editor.Add("Gtk.Entry", "a", Place.Inside), "does not accept");
+			Fails(() => editor.Add("Gtk.Entry", "title1", Place.After), "no room");
+			Fails(() => editor.Add("Gtk.Window", "box"), "cannot be placed");
+			Fails(() => editor.Add("No.Such", "box"), "was not found");
+			Fails(() => editor.Add("My.View", "box"), "in itself");
+			Fails(() => editor.Add("My.Outer", "box"), "in itself");
+			Fails(() => editor.Delete("My.View"), "The view itself");
 		}
 
 		[Test]
@@ -387,7 +388,7 @@ namespace SteticDesigner.Tests
 			editor.Move("cell", "b", Place.After);
 			Assert.That(Pack("cell", "TopAttach"), Is.Null);
 			Assert.That(Pack("cell", "Position"), Is.EqualTo("1"));
-			Fails(() => editor.Move("tabs", "page1"), "внутрь него самого");
+			Fails(() => editor.Move("tabs", "page1"), "inside itself");
 		}
 
 		[Test]
@@ -412,8 +413,8 @@ namespace SteticDesigner.Tests
 			Assert.That(editor.Find("b1").Value("MnemonicWidget"), Is.EqualTo("a1"));
 			var ids = Markup.Widgets(view.Element).Select(w => w.Id()).ToList();
 			Assert.That(ids, Is.Unique);
-			Fails(() => editor.Paste("просто текст", "box"), "буфере");
-			Fails(() => editor.Paste("<a/>", "box"), "буфере");
+			Fails(() => editor.Paste("just text", "box"), "clipboard");
+			Fails(() => editor.Paste("<a/>", "box"), "clipboard");
 		}
 
 		[Test]
@@ -423,7 +424,7 @@ namespace SteticDesigner.Tests
 			Assert.That(new[] { Pack("cell", "XExpand"), Pack("cell", "XFill"), Pack("cell", "XShrink"), Pack("cell", "AutoSize") }, Is.EqualTo(new[] { "True", "True", "False", "False" }));
 			editor.SetPacking("cell", "RightAttach", "4");
 			Assert.That(editor.Find("table").Value("NColumns"), Is.EqualTo("4"));
-			Fails(() => editor.SetPacking("cell", "TopAttach", "5"), "больше начала");
+			Fails(() => editor.SetPacking("cell", "TopAttach", "5"), "greater than its start");
 			editor.SetPacking("b", "Position", "0");
 			Assert.That(Children("box"), Is.EqualTo("b a table tabs"));
 			editor.SetPacking("b", "Expand", "False");
@@ -443,7 +444,7 @@ namespace SteticDesigner.Tests
 			Fails(() => editor.DeleteLine("table", true, 1), "cell");
 			editor.DeleteLine("table", true, 0);
 			Assert.That(Pack("cell", "LeftAttach"), Is.Null);
-			Fails(() => editor.DeleteLine("table", true, 0), "последняя");
+			Fails(() => editor.DeleteLine("table", true, 0), "last row");
 		}
 
 		[Test]
@@ -461,7 +462,7 @@ namespace SteticDesigner.Tests
 		{
 			var list = PropertyList.Describe(editor.Find("a"), false, catalog, conventions, new Dictionary<string, string> { ["Relief"] = "Normal" });
 			PropertyEntry Get(PropertyGroup group, string name) => list.Single(e => e.Group == group && e.Name == name);
-			Assert.That(Get(PropertyGroup.Property, "Label").Value, Is.EqualTo("А"));
+			Assert.That(Get(PropertyGroup.Property, "Label").Value, Is.EqualTo("A"));
 			Assert.That(Get(PropertyGroup.Property, "Type").Options, Does.Contain("TextAndIcon"));
 			Assert.That(Get(PropertyGroup.Property, "Sensitive").Kind, Is.EqualTo(PropertyKind.Flag));
 			Assert.That(Get(PropertyGroup.Property, "Relief").Value, Is.EqualTo("Normal"));
@@ -472,13 +473,13 @@ namespace SteticDesigner.Tests
 		}
 	}
 
-	/// <summary>Правки на всех видах настоящего проекта.</summary>
+	/// <summary>Edits of all views of a real project.</summary>
 	public class ViewEditorOnRealViewsTests
 	{
 		private readonly Fixture fixture = Fixture.Get("Sample");
 		private readonly TypeCatalog catalog = Fixture.Get("Sample").NewCatalog();
 
-		/// <summary>Удаляем каждое свойство и добавляем снова: место должно совпасть с выбором MonoDevelop.</summary>
+		/// <summary>Removes each property and adds it again: its place must match the choice of MonoDevelop.</summary>
 		[Test]
 		public void PropertyOrderFollowsMonoDevelop()
 		{
@@ -501,16 +502,16 @@ namespace SteticDesigner.Tests
 					}
 				}
 			}
-			TestContext.WriteLine($"Верно {right} из {total}");
+			TestContext.WriteLine($"Correct: {right} of {total}");
 			Assert.That((double)right / total, Is.GreaterThan(0.99));
 		}
 
-		/// <summary>В каждый вид добавляем, переносим и удаляем элемент, затем отменяем всё.</summary>
+		/// <summary>Adds, moves and deletes an element in every view, then undoes everything.</summary>
 		[Test]
 		public void EveryViewSurvivesEditingAndUndo()
 		{
 			var results = Enumerable.Range(0, 4).AsParallel().WithDegreeOfParallelism(4).Select(EditPart).ToList();
-			TestContext.WriteLine("Проверено видов: " + results.Sum());
+			TestContext.WriteLine("Views checked: " + results.Sum());
 			Assert.That(results.Sum(), Is.GreaterThan(500));
 		}
 
@@ -529,7 +530,7 @@ namespace SteticDesigner.Tests
 				string boxId = box.Id();
 				string button = editor.Add("Sample.Widgets.xButton", boxId, Place.Inside);
 				string entry = editor.Add("Gtk.Entry", button, Place.Before);
-				editor.SetProperty(button, "Label", "Проверка");
+				editor.SetProperty(button, "Label", "Check");
 				editor.SetSignal(button, "Clicked", "OnTest");
 				editor.MoveBy(button, -1000);
 				string code = ViewCodeGenerator.Generate(view.Element, types).Code;
@@ -545,7 +546,7 @@ namespace SteticDesigner.Tests
 			return edited;
 		}
 
-		/// <summary>Добавили и удалили без отмены: остаётся исходный текст, лишних строк в истории git не будет.</summary>
+		/// <summary>Added and deleted without undo: the source text remains, so there will be no extra lines in the git history.</summary>
 		[Test]
 		public void AddAndDeleteLeaveNoTrace()
 		{

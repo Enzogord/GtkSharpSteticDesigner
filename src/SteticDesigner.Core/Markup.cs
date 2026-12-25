@@ -5,7 +5,7 @@ using System.Xml;
 
 namespace SteticDesigner.Core
 {
-	/// <summary>Чтение и правка XML вида с отступами, как их пишет Stetic.</summary>
+	/// <summary>Reads and edits the XML of a view with the indentation Stetic uses.</summary>
 	public static class Markup
 	{
 		public static IEnumerable<XmlElement> Elements(this XmlElement parent, string name) => parent.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == name);
@@ -15,7 +15,7 @@ namespace SteticDesigner.Core
 		public static string Value(this XmlElement owner, string name) => owner.Property(name)?.InnerText;
 		public static bool Same(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);
 
-		/// <summary>Все контролы вида вместе с ним самим.</summary>
+		/// <summary>All controls of a view including the view itself.</summary>
 		public static IEnumerable<XmlElement> Widgets(XmlElement widget) =>
 			new[] { widget }.Concat(widget.Elements("child").Where(c => c["widget"] != null).SelectMany(c => Widgets(c["widget"])));
 
@@ -47,7 +47,7 @@ namespace SteticDesigner.Core
 
 		private static XmlNode Space(XmlNode near, int depth) => near.OwnerDocument.CreateWhitespace("\n" + new string(' ', depth * 2));
 
-		/// <summary>Вставляет элемент перед указанным соседом или в конец.</summary>
+		/// <summary>Inserts an element before the given sibling or at the end.</summary>
 		public static void Insert(XmlElement parent, XmlElement element, XmlElement before)
 		{
 			int depth = Depth(parent) + 1;
@@ -87,7 +87,7 @@ namespace SteticDesigner.Core
 				parent.IsEmpty = true;
 		}
 
-		/// <summary>Отступы внутри перенесённого элемента. Текст свойств не трогается.</summary>
+		/// <summary>Indentation inside a moved element. Property text is left alone.</summary>
 		private static void Indent(XmlElement element, int depth)
 		{
 			var children = element.ChildNodes.OfType<XmlElement>().ToList();

@@ -10,14 +10,14 @@ namespace SteticDesigner.Core
 	{
 		public string SteticFile;
 		public string View;
-		/// <summary>Разметка вида, если она ещё не сохранена. Пустая строка: взять из файла.</summary>
+		/// <summary>The markup of the view if it has not been saved yet. An empty string means it is taken from the file.</summary>
 		public string Markup = "";
-		/// <summary>Элемент, который нужно показать: ради него открываются вкладки и раскрываются панели.</summary>
+		/// <summary>The element to show: tabs are switched and expanders are opened for it.</summary>
 		public string Reveal = "";
 		public bool ShowHidden;
-		/// <summary>Рисовать пустые места контейнеров. В работающей программе их нет.</summary>
+		/// <summary>Draw the empty slots of containers. They do not exist in the running program.</summary>
 		public bool ShowEmpty;
-		/// <summary>Класс контрола, собственные значения свойств которого нужны. Вид при этом не рисуется.</summary>
+		/// <summary>The control class whose own property values are needed. The view is not drawn in this case.</summary>
 		public string Describe = "";
 
 		public void Write(BinaryWriter writer)
@@ -38,7 +38,7 @@ namespace SteticDesigner.Core
 		};
 	}
 
-	/// <summary>Место элемента на картинке, в пикселях.</summary>
+	/// <summary>The position of an element in the picture, in pixels.</summary>
 	public struct ElementBounds
 	{
 		public string Id;
@@ -49,11 +49,11 @@ namespace SteticDesigner.Core
 
 	public sealed class RenderResult
 	{
-		/// <summary>Пусто, если вид нарисован.</summary>
+		/// <summary>Empty if the view has been drawn.</summary>
 		public string Error = "";
 		public byte[] Png = new byte[0];
 		public int Width, Height;
-		/// <summary>Видимые элементы: сначала внешние, затем вложенные.</summary>
+		/// <summary>Visible elements: outer ones first, then nested ones.</summary>
 		public List<ElementBounds> Elements = new List<ElementBounds>();
 		public List<string> Problems = new List<string>();
 		public Dictionary<string, string> Defaults = new Dictionary<string, string>();
@@ -99,7 +99,7 @@ namespace SteticDesigner.Core
 			return result;
 		}
 
-		/// <summary>Самый вложенный элемент под точкой.</summary>
+		/// <summary>The innermost element under a point.</summary>
 		public string ElementAt(double x, double y)
 		{
 			string found = null;
@@ -111,8 +111,8 @@ namespace SteticDesigner.Core
 	}
 
 	/// <summary>
-	/// Держит отдельный процесс с GTK#. Сбой контрола роняет только этот процесс,
-	/// следующий запрос запускает его заново.
+	/// Keeps a separate process with GTK#. A crashing control takes down only that process,
+	/// and the next request starts it again.
 	/// </summary>
 	public sealed class RenderClient : IDisposable
 	{
@@ -134,7 +134,7 @@ namespace SteticDesigner.Core
 		{
 			lock(gate) {
 				if(disposed)
-					return new RenderResult { Error = "Отрисовка остановлена" };
+					return new RenderResult { Error = "Rendering has been stopped" };
 				try {
 					if(process == null || process.HasExited)
 						Start();
@@ -147,15 +147,15 @@ namespace SteticDesigner.Core
 						return work.Result;
 					work.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
 					Stop();
-					return new RenderResult { Error = "Вид не нарисован за отведённое время" };
+					return new RenderResult { Error = "The view was not drawn in the allotted time" };
 				} catch(Exception ex) {
 					Stop();
-					return new RenderResult { Error = "Процесс отрисовки завершился: " + ex.GetBaseException().Message };
+					return new RenderResult { Error = "The rendering process has exited: " + ex.GetBaseException().Message };
 				}
 			}
 		}
 
-		/// <summary>Перезапуск нужен после пересборки проекта, чтобы взять новые библиотеки.</summary>
+		/// <summary>A restart is needed after the project is rebuilt, to pick up the new libraries.</summary>
 		public void Restart()
 		{
 			lock(gate)

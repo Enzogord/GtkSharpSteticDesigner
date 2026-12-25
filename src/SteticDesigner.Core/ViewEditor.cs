@@ -7,7 +7,7 @@ using System.Xml;
 
 namespace SteticDesigner.Core
 {
-	/// <summary>Правка невозможна. Текст предназначен для пользователя, разметка при этом не изменена.</summary>
+	/// <summary>The edit is not possible. The text is meant for the user, and the markup is left unchanged.</summary>
 	public sealed class EditException : Exception
 	{
 		public EditException(string message) : base(message) { }
@@ -16,15 +16,15 @@ namespace SteticDesigner.Core
 	public enum Place { Auto, Inside, Before, After }
 
 	/// <summary>
-	/// Правки одного вида с отменой. Каждая правка либо применяется целиком и проходит проверку
-	/// генератором, либо не меняет ничего.
+	/// Edits of a single view with undo. Each edit is either applied as a whole and passes
+	/// the generator check, or changes nothing.
 	/// </summary>
 	public sealed class ViewEditor
 	{
 		private static readonly string[] singleChild = { "Gtk.Frame", "Gtk.Alignment", "Gtk.ScrolledWindow", "Gtk.Viewport", "Gtk.Expander", "Gtk.EventBox", "Gtk.Bin" };
 		private static readonly string[] scrollable = { "Gtk.TreeView", "Gtk.TextView", "Gtk.IconView", "Gtk.Viewport", "Gtk.Layout" };
 
-		/// <summary>Столько мест в новой коробке создавал MonoDevelop.</summary>
+		/// <summary>MonoDevelop created a new box with this many slots.</summary>
 		private const int NewBoxSlots = 3;
 
 		private readonly SteticView view;
@@ -42,7 +42,7 @@ namespace SteticDesigner.Core
 			this.conventions = conventions;
 		}
 
-		/// <summary>Тот же вид в перечитанном файле, история правок сохраняется.</summary>
+		/// <summary>The same view in a re-read file; the edit history is kept.</summary>
 		public ViewEditor(ViewEditor previous, SteticDocument document, SteticView view, TypeCatalog catalog, Conventions conventions) : this(document, view, catalog, conventions)
 		{
 			undo = previous.undo;
@@ -99,20 +99,20 @@ namespace SteticDesigner.Core
 			}
 		}
 
-		public XmlElement Find(string id) => Markup.Widgets(Root).FirstOrDefault(w => w.Id() == id) ?? throw new EditException("Нет элемента " + id);
+		public XmlElement Find(string id) => Markup.Widgets(Root).FirstOrDefault(w => w.Id() == id) ?? throw new EditException("There is no element " + id);
 
-		#region Свойства и события
+		#region Properties and events
 
 		public void SetProperty(string id, string name, string value) => Change(() => {
 			var widget = Find(id);
 			if(name == "DesignSize") {
 				if(!Regex.IsMatch(value, @"^\d{1,4} \d{1,4}$"))
-					throw new EditException("Размер макета задаётся двумя числами через пробел, например 800 600");
+					throw new EditException("The design size is two numbers separated by a space, for example 800 600");
 				widget.SetAttribute("design-size", value);
 				return;
 			}
 			if(name == "MnemonicWidget" && Markup.Widgets(Root).All(w => w.Id() != value))
-				throw new EditException("Нет элемента " + value);
+				throw new EditException("There is no element " + value);
 			bool button = catalog.Is(widget.Class(), "Gtk.Button") && !catalog.Is(widget.Class(), "Gtk.CheckButton");
 			if(button && name == "Type") {
 				ButtonKind(widget, value);
@@ -130,9 +130,9 @@ namespace SteticDesigner.Core
 		private void ButtonKind(XmlElement widget, string kind)
 		{
 			if(!new[] { "TextOnly", "TextAndIcon", "StockItem", "Custom" }.Contains(kind))
-				throw new EditException("Вид кнопки: TextOnly, TextAndIcon, StockItem или Custom");
+				throw new EditException("Button kind: TextOnly, TextAndIcon, StockItem or Custom");
 			if(kind == "Custom" && widget.Value("Type") != "Custom")
-				throw new EditException("Кнопку с произвольным содержимым создать нельзя");
+				throw new EditException("A button with custom contents cannot be created");
 			Write(widget, "Type", kind);
 			if(kind == "StockItem") {
 				Write(widget, "UseStock", "True");
@@ -148,7 +148,7 @@ namespace SteticDesigner.Core
 				Erase(widget, "Icon");
 		}
 
-		/// <summary>Убирает свойство из разметки, у контрола остаётся его собственное значение.</summary>
+		/// <summary>Removes the property from the markup; the control keeps its own value.</summary>
 		public void ResetProperty(string id, string name) => Change(() => {
 			var widget = Find(id);
 			Erase(widget, name);
@@ -166,12 +166,12 @@ namespace SteticDesigner.Core
 			var parent = (XmlElement)child.ParentNode;
 			if(name == "Position") {
 				if(!int.TryParse(value, out int position) || position < 0)
-					throw new EditException("Позиция должна быть целым числом от нуля");
+					throw new EditException("The position must be a whole number, zero or greater");
 				MoveTo(child, position);
 				return;
 			}
 			if(name.EndsWith("Attach") && (!uint.TryParse(value, out uint attach) || attach > 200))
-				throw new EditException("Ячейка таблицы задаётся целым числом");
+				throw new EditException("A table cell is given by a whole number");
 			Write(packing, name, value);
 			if(name.EndsWith("Attach")) {
 				CheckCell(parent, packing);
@@ -179,14 +179,14 @@ namespace SteticDesigner.Core
 			}
 			if(name == "XOptions" || name == "YOptions")
 				SyncOptions(packing, name.Substring(0, 1));
-			// Stetic сам подбирает размещение, пока AutoSize включён
+			// Stetic chooses the packing itself while AutoSize is on
 			if(packing.Property("AutoSize") != null && (name == "Expand" || name == "Fill" || name.EndsWith("Options")))
 				Write(packing, "AutoSize", "False");
 		});
 
 		public void ResetPacking(string id, string name) => Change(() => {
 			if(name == "Position")
-				throw new EditException("Позицию можно только изменить");
+				throw new EditException("The position can only be changed");
 			if(ChildOf(Find(id))["packing"] is XmlElement packing) {
 				Erase(packing, name);
 				if(name == "XOptions" || name == "YOptions")
@@ -206,7 +206,7 @@ namespace SteticDesigner.Core
 					property.InnerText = options.Split(',', '|').Any(o => o.Trim() == flag) ? "True" : "False";
 		}
 
-		/// <summary>Пустой обработчик убирает подписку.</summary>
+		/// <summary>An empty handler removes the subscription.</summary>
 		public void SetSignal(string id, string name, string handler) => Change(() => {
 			var widget = Find(id);
 			var signal = widget.Elements("signal").FirstOrDefault(s => s.GetAttribute("name") == name);
@@ -228,12 +228,12 @@ namespace SteticDesigner.Core
 		public void Rename(string id, string name) => Change(() => {
 			var widget = Find(id);
 			if(widget == Root)
-				throw new EditException("Имя самого вида здесь не меняется: вместе с ним нужно переименовать класс");
+				throw new EditException("The name of the view itself cannot be changed here: the class has to be renamed with it");
 			if(name == id)
 				return;
 			CheckIdentifier(name);
 			if(Ids().Contains(name))
-				throw new EditException("Имя " + name + " уже занято");
+				throw new EditException("The name " + name + " is already taken");
 			widget.SetAttribute("id", name);
 			foreach(var node in widget.Elements("node").Where(n => n.GetAttribute("name") == id))
 				node.SetAttribute("name", name);
@@ -244,7 +244,7 @@ namespace SteticDesigner.Core
 		private static void CheckIdentifier(string name)
 		{
 			if(!Regex.IsMatch(name, @"^[\p{L}_][\p{L}\p{Nd}_]*$"))
-				throw new EditException("«" + name + "» не подходит как имя в C#");
+				throw new EditException("\"" + name + "\" is not a valid C# name");
 		}
 
 		private void Write(XmlElement owner, string name, string value)
@@ -272,26 +272,26 @@ namespace SteticDesigner.Core
 
 		#endregion
 
-		#region Добавление, перенос, удаление
+		#region Adding, moving, deleting
 
 		private bool Is(XmlElement widget, string type) => catalog.Is(widget.Class(), type);
 
 		private static XmlElement ChildOf(XmlElement widget)
 		{
 			if(!(widget.ParentNode is XmlElement child) || child.LocalName != "child")
-				throw new EditException("Сам вид нельзя перемещать или размещать");
+				throw new EditException("The view itself cannot be moved or packed");
 			if(child.HasAttribute("internal-child"))
-				throw new EditException("Это часть диалога, её нельзя перемещать или удалять");
+				throw new EditException("This is a part of the dialog, it cannot be moved or deleted");
 			return child;
 		}
 
 		private static string Role(XmlElement child) => child["packing"]?.Value("type");
 
-		/// <summary>Содержимое контейнера, без подписей и внутренних частей.</summary>
+		/// <summary>The contents of a container without labels and internal parts.</summary>
 		private static List<XmlElement> Slots(XmlElement container) =>
 			EmptySlot.Children(container);
 
-		/// <summary>Может ли контейнер принять ещё один элемент.</summary>
+		/// <summary>Whether the container can take one more element.</summary>
 		public bool Accepts(XmlElement container)
 		{
 			string type = container.Class();
@@ -306,12 +306,12 @@ namespace SteticDesigner.Core
 			return single && count == 0;
 		}
 
-		/// <summary>Добавляет контрол внутрь цели или рядом с ней и возвращает его имя.</summary>
+		/// <summary>Adds a control inside the target or next to it and returns its name.</summary>
 		public string Add(string type, string targetId, Place place = Place.Auto) => Change(() => {
 			if(catalog.Find(type) == null && document.FindView(type) == null)
-				throw new EditException("Класс " + type + " не найден в библиотеках проекта");
+				throw new EditException("Class " + type + " was not found in the project libraries");
 			if(catalog.Find(type) != null && !catalog.Is(type, "Gtk.Widget") || catalog.Is(type, "Gtk.Window"))
-				throw new EditException(type + " нельзя поместить внутрь вида");
+				throw new EditException(type + " cannot be placed inside a view");
 			CheckNesting(type);
 			var widget = Create(type);
 			var content = widget;
@@ -337,7 +337,7 @@ namespace SteticDesigner.Core
 			while(pending.Count > 0) {
 				string name = pending.Pop();
 				if(name == view.Id)
-					throw new EditException("Вид нельзя вложить в самого себя");
+					throw new EditException("A view cannot be nested in itself");
 				if(seen.Add(name) && document.FindView(name) is SteticView nested)
 					foreach(var widget in Markup.Widgets(nested.Element).Skip(1))
 						pending.Push(widget.Class());
@@ -409,13 +409,13 @@ namespace SteticDesigner.Core
 			return prefix + number;
 		}
 
-		/// <summary>Контейнер и пустое место по имени места, null для обычного элемента.</summary>
+		/// <summary>The container and the empty slot by slot name, null for an ordinary element.</summary>
 		private Tuple<XmlElement, EmptySlot> Slot(string id)
 		{
 			if(!EmptySlot.IsSlot(id))
 				return null;
 			var container = Find(EmptySlot.ContainerOf(id));
-			return Tuple.Create(container, EmptySlot.Of(container).FirstOrDefault(s => s.Id == id) ?? throw new EditException("Это место уже занято"));
+			return Tuple.Create(container, EmptySlot.Of(container).FirstOrDefault(s => s.Id == id) ?? throw new EditException("This slot is already taken"));
 		}
 
 		private XmlElement NewEmpty()
@@ -425,7 +425,7 @@ namespace SteticDesigner.Core
 			return child;
 		}
 
-		/// <summary>Stetic записывает в таблицу по одному placeholder на свободную ячейку.</summary>
+		/// <summary>Stetic writes one placeholder per free cell of a table.</summary>
 		private void SyncCells(XmlElement table)
 		{
 			if(!EmptySlot.IsTable(table))
@@ -453,12 +453,12 @@ namespace SteticDesigner.Core
 			var container = target?.Item1 ?? Destination(targetId, ref place);
 			if(!Accepts(container))
 				throw new EditException(Slots(container).Any(c => c["widget"] != null)
-					? "В " + container.Id() + " уже есть содержимое. Добавьте сначала коробку или таблицу"
-					: container.Id() + " не принимает вложенные элементы");
+					? "" + container.Id() + " already has contents. Add a box or a table first"
+					: container.Id() + " does not accept nested elements");
 			var widget = child["widget"];
 			var next = place == Place.Inside ? null : ChildOf(Find(targetId));
 			if(next != null && Role(next) != null)
-				throw new EditException("Рядом с подписью место занято");
+				throw new EditException("There is no room next to a label");
 
 			if(Is(container, "Gtk.ScrolledWindow") && !scrollable.Any(t => Is(widget, t))) {
 				var viewport = Markup.New(Root, "widget", "class", "Gtk.Viewport", "id", UniqueId("GtkViewport", false));
@@ -475,7 +475,7 @@ namespace SteticDesigner.Core
 				widget = viewport;
 			}
 
-			// Без точного указания занимаем первое пустое место. Новая вкладка всегда добавляется в конец
+			// Without an exact target the first empty slot is used. A new tab is always added at the end
 			var slot = target?.Item2;
 			if(slot == null && (place == Place.Inside && !Is(container, "Gtk.Notebook") || Is(container, "Gtk.Paned")))
 				slot = EmptySlot.Of(container).FirstOrDefault();
@@ -560,7 +560,7 @@ namespace SteticDesigner.Core
 
 		#endregion
 
-		#region Таблица
+		#region Table
 
 		private static int Number(XmlElement owner, string name, int other) => int.TryParse(owner?.Value(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : other;
 
@@ -584,18 +584,18 @@ namespace SteticDesigner.Core
 		{
 			var cell = Cell(packing);
 			if(cell[0] >= cell[1] || cell[2] >= cell[3])
-				throw new EditException("Конец ячейки должен быть больше начала");
+				throw new EditException("The end of a cell must be greater than its start");
 			if(cell[1] > Number(table, "NRows", 1))
 				Write(table, "NRows", cell[1].ToString());
 			if(cell[3] > Number(table, "NColumns", 1))
 				Write(table, "NColumns", cell[3].ToString());
 		}
 
-		/// <summary>Ставит элемент таблицы в другую ячейку, сохраняя его размер.</summary>
+		/// <summary>Puts a table element into another cell and keeps its size.</summary>
 		public void MoveToCell(string id, int row, int column) => Change(() => {
 			var child = ChildOf(Find(id));
 			if(!Is((XmlElement)child.ParentNode, "Gtk.Table") || row < 0 || column < 0)
-				throw new EditException("Такой ячейки нет");
+				throw new EditException("There is no such cell");
 			var cell = Cell(child["packing"]);
 			SetCell(child, row, row + cell[1] - cell[0], column, column + cell[3] - cell[2]);
 			CheckCell((XmlElement)child.ParentNode, child["packing"]);
@@ -620,7 +620,7 @@ namespace SteticDesigner.Core
 			Set("RightAttach", right, 1);
 		}
 
-		/// <summary>Вставляет пустую строку или столбец, сдвигая содержимое.</summary>
+		/// <summary>Inserts an empty row or column and shifts the contents.</summary>
 		public void InsertLine(string tableId, bool column, int index) => Change(() => {
 			var table = Table(tableId, column, index, 1);
 			foreach(var child in Slots(table).Where(c => c["widget"] != null)) {
@@ -637,18 +637,18 @@ namespace SteticDesigner.Core
 			SyncCells(table);
 		});
 
-		/// <summary>Удаляет пустую строку или столбец.</summary>
+		/// <summary>Deletes an empty row or column.</summary>
 		public void DeleteLine(string tableId, bool column, int index) => Change(() => {
 			var table = Table(tableId, column, index, 0);
 			string size = column ? "NColumns" : "NRows";
 			int count = Number(table, size, 1);
 			if(count < 2)
-				throw new EditException("Это последняя строка или столбец");
+				throw new EditException("This is the last row or column");
 			foreach(var child in Slots(table).Where(c => c["widget"] != null)) {
 				var cell = Cell(child["packing"]);
 				int start = column ? 2 : 0;
 				if(cell[start] == index && cell[start + 1] == index + 1)
-					throw new EditException("Сначала уберите отсюда " + child["widget"].Id());
+					throw new EditException("First move this element away: " + child["widget"].Id());
 				if(cell[start] > index)
 					cell[start]--;
 				if(cell[start + 1] > index)
@@ -663,15 +663,15 @@ namespace SteticDesigner.Core
 		{
 			var table = Find(id);
 			if(!Is(table, "Gtk.Table"))
-				throw new EditException(id + " не таблица");
+				throw new EditException(id + " is not a table");
 			if(index < 0 || index >= Number(table, column ? "NColumns" : "NRows", 1) + extra)
-				throw new EditException("Такой строки или столбца нет");
+				throw new EditException("There is no such row or column");
 			return table;
 		}
 
 		#endregion
 
-		#region Порядок и удаление
+		#region Order and deletion
 
 		private void Renumber(XmlElement container)
 		{
@@ -694,7 +694,7 @@ namespace SteticDesigner.Core
 		{
 			var container = (XmlElement)child.ParentNode;
 			if(!Is(container, "Gtk.Box") && !Is(container, "Gtk.Notebook") || Role(child) != null)
-				throw new EditException("Порядок можно менять только в коробке или вкладках");
+				throw new EditException("The order can be changed only in a box or a notebook");
 			var slots = Slots(container);
 			int old = slots.IndexOf(child);
 			position = Math.Min(position, slots.Count - 1);
@@ -714,7 +714,7 @@ namespace SteticDesigner.Core
 			Renumber(container);
 		}
 
-		/// <summary>Сдвигает элемент среди соседей.</summary>
+		/// <summary>Shifts an element among its siblings.</summary>
 		public void MoveBy(string id, int delta) => Change(() => {
 			var child = ChildOf(Find(id));
 			MoveTo(child, Math.Max(0, Slots((XmlElement)child.ParentNode).IndexOf(child) + delta));
@@ -724,7 +724,7 @@ namespace SteticDesigner.Core
 			var widget = Find(id);
 			var slot = Slot(targetId);
 			if(Markup.Widgets(widget).Any(w => w.Id() == (slot?.Item1.Id() ?? targetId)))
-				throw new EditException("Элемент нельзя перенести внутрь него самого");
+				throw new EditException("An element cannot be moved inside itself");
 			var child = ChildOf(widget);
 			if(slot != null && slot.Item1 == child.ParentNode && slot.Item2.IsCell) {
 				MoveInTable(child, slot.Item2);
@@ -750,7 +750,7 @@ namespace SteticDesigner.Core
 			return id;
 		});
 
-		/// <summary>Размер сохраняется, если на новом месте свободны все нужные ячейки.</summary>
+		/// <summary>The size is kept if all the required cells are free in the new place.</summary>
 		private void MoveInTable(XmlElement child, EmptySlot slot)
 		{
 			var table = (XmlElement)child.ParentNode;
@@ -763,12 +763,12 @@ namespace SteticDesigner.Core
 			SyncCells(table);
 		}
 
-		/// <summary>Вынимает элемент вместе с тем, что без него не нужно: вкладкой или служебной прокладкой.</summary>
+		/// <summary>Takes an element out together with what is useless without it: its tab or an auxiliary viewport.</summary>
 		private void Detach(XmlElement child)
 		{
 			var container = (XmlElement)child.ParentNode;
 			if(Role(child) == "tab")
-				throw new EditException("Заголовок вкладки удаляется вместе со страницей");
+				throw new EditException("A tab label is deleted together with its page");
 			if(Is(container, "Gtk.Notebook") && TabOf(child) is XmlElement tab)
 				Markup.Remove(tab);
 			Markup.Remove(child);
@@ -778,16 +778,16 @@ namespace SteticDesigner.Core
 			Renumber(container);
 		}
 
-		/// <summary>Добавляет пустое место рядом с элементом коробки или другим пустым местом.</summary>
+		/// <summary>Adds an empty slot next to a box element or another empty slot.</summary>
 		public string InsertEmpty(string targetId, bool after) => Change(() => {
 			var slot = Slot(targetId);
 			var container = slot?.Item1 ?? (XmlElement)ChildOf(Find(targetId)).ParentNode;
 			if(!Is(container, "Gtk.Box"))
-				throw new EditException("Пустое место можно добавить только в коробку. В таблицу добавьте строку или столбец");
+				throw new EditException("An empty slot can be added only to a box. Add a row or a column to a table instead");
 			var neighbour = slot == null ? ChildOf(Find(targetId)) : slot.Item2.Child;
 			var empty = NewEmpty();
 			if(neighbour == null) {
-				// Коробка без детей и так показана с одним местом
+				// A box without children is already shown with one slot
 				Markup.Insert(container, NewEmpty(), container.Elements("child").FirstOrDefault());
 				Markup.Insert(container, empty, container.Elements("child").FirstOrDefault());
 			} else if(after) {
@@ -802,9 +802,9 @@ namespace SteticDesigner.Core
 		private void DeleteEmpty(Tuple<XmlElement, EmptySlot> slot)
 		{
 			if(slot.Item2.IsCell)
-				throw new EditException("Ячейку таблицы можно убрать только вместе со строкой или столбцом");
+				throw new EditException("A table cell can be removed only together with its row or column");
 			if(slot.Item2.Child == null)
-				throw new EditException("Контейнер пуст. Удалите его целиком или добавьте содержимое");
+				throw new EditException("The container is empty. Delete it as a whole or add contents");
 			if(Is(slot.Item1, "Gtk.Notebook") && TabOf(slot.Item2.Child) is XmlElement tab)
 				Markup.Remove(tab);
 			Markup.Remove(slot.Item2.Child);
@@ -830,16 +830,16 @@ namespace SteticDesigner.Core
 			return widget.OuterXml;
 		}
 
-		/// <summary>Вставляет скопированный элемент. Занятые имена заменяются свободными.</summary>
+		/// <summary>Pastes a copied element. Names already taken are replaced with free ones.</summary>
 		public string Paste(string markup, string targetId, Place place = Place.Auto) => Change(() => {
 			var source = new XmlDocument { PreserveWhitespace = true };
 			try {
 				source.LoadXml(markup);
 			} catch(XmlException) {
-				throw new EditException("В буфере обмена нет элемента Stetic");
+				throw new EditException("The clipboard does not contain a Stetic element");
 			}
 			if(source.DocumentElement.LocalName != "widget" || source.DocumentElement.Id().Length == 0)
-				throw new EditException("В буфере обмена нет элемента Stetic");
+				throw new EditException("The clipboard does not contain a Stetic element");
 			var widget = (XmlElement)Root.OwnerDocument.ImportNode(source.DocumentElement, true);
 			var widgets = Markup.Widgets(widget).ToList();
 			foreach(var type in widgets.Select(w => w.Class()).Distinct())

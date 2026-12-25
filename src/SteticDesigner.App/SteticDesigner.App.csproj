@@ -11,7 +11,7 @@
     <ProjectReference Include="..\SteticDesigner.Core\SteticDesigner.Core.csproj" />
     <ProjectReference Include="..\SteticDesigner.Render\SteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
-  <!-- Процесс отрисовки 32-битный, поэтому живёт рядом в своём каталоге -->
+  <!-- The rendering process is 32-bit, so it lives next to the program in a folder of its own -->
   <Target Name="CopyRenderer" AfterTargets="Build">
     <ItemGroup>
       <RendererFile Include="..\SteticDesigner.Render\bin\$(Configuration)\net48\*.*" />

@@ -13,20 +13,20 @@ namespace SteticDesigner.Core
 		public bool CanWrite;
 	}
 
-	/// <summary>Сведения о типе, нужные генератору. Не зависят от загруженного GTK.</summary>
+	/// <summary>What the generator needs to know about a type. Does not depend on a loaded GTK.</summary>
 	public sealed class CatalogType
 	{
 		public string Name;
 		public string Base;
 		public bool IsEnum;
-		/// <summary>Объект можно создать как new T().</summary>
+		/// <summary>The object can be created with new T().</summary>
 		public bool HasDefaultConstructor;
-		/// <summary>Класс свойств упаковки, например Gtk.Box+BoxChild.</summary>
+		/// <summary>The class of packing properties, for example Gtk.Box+BoxChild.</summary>
 		public string PackingType;
-		/// <summary>Группа в палитре из атрибута Category самого класса.</summary>
+		/// <summary>The palette group from the Category attribute of the class itself.</summary>
 		public string Category;
 		public readonly Dictionary<string, CatalogProperty> Properties = new Dictionary<string, CatalogProperty>();
-		/// <summary>Имя события и тип обработчика в записи C#.</summary>
+		/// <summary>Event name and handler type in C# notation.</summary>
 		public readonly Dictionary<string, string> Events = new Dictionary<string, string>();
 		public readonly Dictionary<string, long> EnumValues = new Dictionary<string, long>();
 	}
@@ -37,7 +37,7 @@ namespace SteticDesigner.Core
 
 		protected abstract CatalogType Load(string name);
 
-		/// <summary>Значок класса для палитры, null, если библиотека его не задаёт.</summary>
+		/// <summary>The icon of a class for the palette, null if the library does not provide one.</summary>
 		public virtual byte[] Icon(string name) => null;
 
 		public CatalogType Find(string name)
@@ -67,10 +67,10 @@ namespace SteticDesigner.Core
 
 		public string FindPackingType(string type) => Chain(type).Select(t => t.PackingType).FirstOrDefault(p => p != null);
 
-		/// <summary>Ближайший базовый класс из GTK#.</summary>
+		/// <summary>The nearest base class from GTK#.</summary>
 		public string GtkBase(string type) => Chain(type).Select(t => t.Name).FirstOrDefault(n => n.StartsWith("Gtk."));
 
-		/// <summary>Сохраняет все уже прочитанные типы, чтобы работать без библиотек.</summary>
+		/// <summary>Saves all types read so far, so that the libraries are not needed later.</summary>
 		public void WriteSnapshot(TextWriter writer)
 		{
 			foreach(var type in types.Values.Where(t => t != null).OrderBy(t => t.Name, StringComparer.Ordinal)) {
@@ -85,7 +85,7 @@ namespace SteticDesigner.Core
 		}
 	}
 
-	/// <summary>Каталог из сохранённого снимка.</summary>
+	/// <summary>A catalog from a saved snapshot.</summary>
 	public sealed class SnapshotTypeCatalog : TypeCatalog
 	{
 		private readonly Dictionary<string, CatalogType> all = new Dictionary<string, CatalogType>();

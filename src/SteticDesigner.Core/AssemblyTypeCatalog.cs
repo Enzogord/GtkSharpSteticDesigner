@@ -9,8 +9,8 @@ using System.Xml;
 namespace SteticDesigner.Core
 {
 	/// <summary>
-	/// Каталог, который читает метаданные сборок. Код сборок не выполняется,
-	/// а файлы читаются в память и не блокируются.
+	/// A catalog that reads assembly metadata. No assembly code is executed,
+	/// and the files are read into memory, so they are not locked.
 	/// </summary>
 	public sealed class AssemblyTypeCatalog : TypeCatalog, IDisposable
 	{
@@ -40,7 +40,7 @@ namespace SteticDesigner.Core
 				ReadToolbox(assembly);
 		}
 
-		/// <summary>Библиотека контролов может описать их для Stetic во вложенном objects.xml.</summary>
+		/// <summary>A control library can describe its controls for Stetic in an embedded objects.xml.</summary>
 		private void ReadToolbox(Assembly assembly)
 		{
 			var bytes = Resource(assembly, "objects.xml");
@@ -82,7 +82,7 @@ namespace SteticDesigner.Core
 				return entry.Icon.Length == 0 ? null : Resource(entry.Assembly, entry.Icon);
 			if(!name.StartsWith("Gtk."))
 				return null;
-			// Значки стандартных контролов хранил сам Stetic. Библиотека обёрток несёт их копии: yButton и Button выглядят одинаково
+			// Stetic itself kept the icons of the standard controls. The wrapper library carries copies of them: yButton and Button look the same
 			string plain = name.Substring(4);
 			var wrapper = toolbox.FirstOrDefault(t => t.Key.EndsWith(".y" + plain)).Value;
 			if(wrapper != null && wrapper.Icon.Length > 0)
@@ -125,7 +125,7 @@ namespace SteticDesigner.Core
 				try {
 					result.Events[item.Name] = HandlerName(item.EventHandlerType);
 				} catch(FileNotFoundException) {
-					// Обработчик из сборки, которой нет рядом: такое событие недоступно
+					// The handler comes from an assembly that is not available, so the event cannot be used
 				}
 			}
 			return result;
@@ -137,7 +137,7 @@ namespace SteticDesigner.Core
 				return type.GetCustomAttributesData().Where(a => a.AttributeType.FullName == "System.ComponentModel.CategoryAttribute" && a.ConstructorArguments.Count == 1)
 					.Select(a => a.ConstructorArguments[0].Value as string).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c))?.Trim();
 			} catch(FileNotFoundException) {
-				// Атрибуты из сборки, которой нет рядом
+				// The attributes come from an assembly that is not available
 				return null;
 			}
 		}

@@ -7,7 +7,7 @@ using System.Xml;
 
 namespace SteticDesigner.Core
 {
-	/// <summary>Один вид верхнего уровня внутри gui.stetic.</summary>
+	/// <summary>A single top-level view inside gui.stetic.</summary>
 	public sealed class SteticView
 	{
 		internal int Start;
@@ -21,12 +21,12 @@ namespace SteticDesigner.Core
 		}
 
 		public XmlElement Element { get; private set; }
-		/// <summary>Разметка в том виде, в каком она лежит на диске.</summary>
+		/// <summary>The markup as it is stored on disk.</summary>
 		public string SavedMarkup => saved;
 		public string Id => Element.GetAttribute("id");
 		public bool IsModified => Element.OuterXml != saved;
 
-		/// <summary>Заменяет разметку вида целиком. Прежние ссылки на его элементы становятся недействительны.</summary>
+		/// <summary>Replaces the whole markup of the view. Earlier references to its elements become invalid.</summary>
 		public void Replace(string markup)
 		{
 			var source = new XmlDocument { PreserveWhitespace = true };
@@ -40,8 +40,8 @@ namespace SteticDesigner.Core
 	}
 
 	/// <summary>
-	/// gui.stetic целиком. При сохранении заменяются только изменённые виды,
-	/// остальной текст файла переносится без изменений.
+	/// The whole gui.stetic. On saving, only the changed views are replaced,
+	/// the rest of the file text is carried over unchanged.
 	/// </summary>
 	public sealed class SteticDocument
 	{
@@ -58,11 +58,11 @@ namespace SteticDesigner.Core
 			Xml = new XmlDocument { PreserveWhitespace = true };
 			Xml.LoadXml(text);
 			if(Xml.DocumentElement.LocalName != "stetic-interface")
-				throw new InvalidDataException("Это не файл Stetic: корневой элемент " + Xml.DocumentElement.LocalName);
+				throw new InvalidDataException("This is not a Stetic file: the root element is " + Xml.DocumentElement.LocalName);
 			var ranges = FindViewRanges(text);
 			var elements = Children(Xml.DocumentElement, "widget").ToList();
 			if(ranges.Count != elements.Count)
-				throw new InvalidDataException("Не удалось определить границы видов в файле Stetic");
+				throw new InvalidDataException("Could not find the boundaries of the views in the Stetic file");
 			for(int i = 0; i < elements.Count; i++)
 				views.Add(new SteticView(elements[i]) { Start = ranges[i].Item1, Length = ranges[i].Item2 });
 		}
@@ -85,8 +85,8 @@ namespace SteticDesigner.Core
 		public SteticView FindView(string id) => views.FirstOrDefault(v => v.Id == id);
 
 		/// <summary>
-		/// Переносит несохранённые правки в более свежую версию файла.
-		/// Возвращает виды, которые изменились и здесь, и там: они остаются в версии с диска.
+		/// Transfers unsaved edits to a newer version of the file.
+		/// Returns the views changed both here and there: they keep the version from disk.
 		/// </summary>
 		public IReadOnlyList<string> TransferChangesTo(SteticDocument fresh)
 		{
@@ -101,7 +101,7 @@ namespace SteticDesigner.Core
 			return conflicts;
 		}
 
-		/// <summary>Содержимое файла без несохранённых правок.</summary>
+		/// <summary>The contents of the file without unsaved edits.</summary>
 		public byte[] SavedBytes()
 		{
 			var body = new UTF8Encoding(false).GetBytes(text);
@@ -159,7 +159,7 @@ namespace SteticDesigner.Core
 					if(reader.NodeType == XmlNodeType.Element) {
 						start = position - 1;
 						if(reader.IsEmptyElement) {
-							// '>' внутри значения атрибута допустим, поэтому граница ищется с учётом кавычек
+							// '>' is allowed inside an attribute value, so the boundary is searched with quotes in mind
 							int end = position;
 							char quote = '\0';
 							for(; quote != '\0' || text[end] != '>'; end++) {
@@ -182,7 +182,7 @@ namespace SteticDesigner.Core
 			parent.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == name);
 	}
 
-	/// <summary>Запись через временный файл рядом, чтобы сбой не оставил половину файла.</summary>
+	/// <summary>Writes through a temporary file next to the target, so that a failure does not leave half a file.</summary>
 	public static class SafeFile
 	{
 		public static void Write(string path, byte[] content)

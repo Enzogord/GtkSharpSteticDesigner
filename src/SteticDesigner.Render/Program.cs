@@ -7,7 +7,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Render
 {
-	/// <summary>Читает запросы из стандартного ввода и отвечает картинками в стандартный вывод.</summary>
+	/// <summary>Reads requests from standard input and answers with pictures to standard output.</summary>
 	public static class Program
 	{
 		[STAThread]
@@ -15,7 +15,7 @@ namespace SteticDesigner.Render
 		{
 			if(!AppDomain.CurrentDomain.IsDefaultAppDomain())
 				return Serve();
-			// Теневая копия: библиотеки проекта не блокируются, и его можно пересобирать при открытом дизайнере
+			// Shadow copy: the project libraries are not locked, so the project can be rebuilt while the designer is open
 			var setup = new AppDomainSetup {
 				ApplicationBase = AppDomain.CurrentDomain.BaseDirectory,
 				ConfigurationFile = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile,
@@ -28,7 +28,7 @@ namespace SteticDesigner.Render
 		{
 			var input = new BinaryReader(Console.OpenStandardInput());
 			var output = new BinaryWriter(Console.OpenStandardOutput());
-			// Контролы могут писать в консоль, это не должно попасть в ответ
+			// Controls may write to the console, and that must not get into the response
 			Console.SetOut(TextWriter.Null);
 			Gtk.Application.Init();
 			ViewRenderer renderer = null;
@@ -61,7 +61,7 @@ namespace SteticDesigner.Render
 		}
 	}
 
-	/// <summary>Библиотеки контролов проекта.</summary>
+	/// <summary>The control libraries of the project.</summary>
 	public sealed class ControlLibrary
 	{
 		private readonly List<Assembly> assemblies = new List<Assembly> { typeof(Gtk.Widget).Assembly };
@@ -75,7 +75,7 @@ namespace SteticDesigner.Render
 			var problems = new List<string>();
 			var files = SteticProject.FindLibraries(steticFile, document, problems);
 			directories.AddRange(files.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase));
-			#pragma warning disable 618 // Замены для добавления каталогов на ходу в .NET Framework нет
+			#pragma warning disable 618 // .NET Framework has no replacement for adding folders at run time
 			AppDomain.CurrentDomain.SetShadowCopyPath(string.Join(";", directories));
 			#pragma warning restore 618
 			AppDomain.CurrentDomain.AssemblyResolve += (s, e) => Resolve(new AssemblyName(e.Name).Name);
@@ -88,7 +88,7 @@ namespace SteticDesigner.Render
 					if(internalNames.Contains(Path.GetFileName(path)))
 						own.Add(assembly);
 				} catch(Exception ex) when(ex is IOException || ex is BadImageFormatException) {
-					problems.Add("Не загружена библиотека " + path + ": " + ex.Message);
+					problems.Add("Library not loaded: " + path + ": " + ex.Message);
 				}
 			}
 			Problems = problems;
@@ -113,7 +113,7 @@ namespace SteticDesigner.Render
 			return type;
 		}
 
-		/// <summary>Классы самого проекта не создаются: их конструкторы ждут базу данных и сервисы.</summary>
+		/// <summary>Classes of the project itself are not created: their constructors expect a database and services.</summary>
 		public bool IsOwn(Type type) => own.Contains(type.Assembly);
 
 		public Stream OpenResource(string name) => assemblies.Skip(1).Select(a => a.GetManifestResourceStream(name)).FirstOrDefault(s => s != null);

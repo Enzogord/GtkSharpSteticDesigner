@@ -18,7 +18,7 @@ namespace SteticDesigner.App
 		private const string TypeFormat = "SteticDesigner.Type";
 		private const string ElementFormat = "SteticDesigner.Element";
 
-		#region Команды
+		#region Commands
 
 		private void CanSave(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.IsModified == true;
 		private void CanUndo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanUndo == true;
@@ -68,7 +68,7 @@ namespace SteticDesigner.App
 				Clipboard.SetText(markup);
 				return true;
 			} catch(COMException) {
-				MessageBox.Show(this, "Буфер обмена занят другой программой, попробуйте ещё раз.", Title);
+				MessageBox.Show(this, "The clipboard is in use by another program, try again.", Title);
 				return false;
 			}
 		}
@@ -121,7 +121,7 @@ namespace SteticDesigner.App
 
 		#endregion
 
-		#region Поля свойств
+		#region Property fields
 
 		private void OnValueKey(object sender, KeyEventArgs e)
 		{
@@ -160,7 +160,7 @@ namespace SteticDesigner.App
 
 		#endregion
 
-		#region Перетаскивание и список контролов
+		#region Drag and drop and the control list
 
 		private void OnDragStart(object sender, MouseButtonEventArgs e) => dragStart = e.GetPosition(this);
 
@@ -214,7 +214,7 @@ namespace SteticDesigner.App
 			ShowDropMark(target);
 		}
 
-		/// <summary>Рамка обводит контейнер, а полоса у края показывает, с какой стороны от соседа встанет элемент.</summary>
+		/// <summary>The frame outlines the container, and the bar at an edge shows on which side of the sibling the element will go.</summary>
 		private void ShowDropMark(Tuple<string, Place> target)
 		{
 			if(target == null) {
@@ -302,14 +302,14 @@ namespace SteticDesigner.App
 
 		#endregion
 
-		#region Сохранение
+		#region Saving
 
 		private async Task<bool> CanLeaveAsync()
 		{
 			CommitInput();
 			if(!model.IsModified)
 				return true;
-			var answer = MessageBox.Show(this, "Сохранить изменения?\n\n" + string.Join("\n", model.ModifiedViews), "Дизайнер Stetic", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+			var answer = MessageBox.Show(this, "Save the changes?\n\n" + string.Join("\n", model.ModifiedViews), "Stetic Designer", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
 			return answer == MessageBoxResult.No || answer == MessageBoxResult.Yes && await model.SaveAsync();
 		}
 
@@ -318,7 +318,7 @@ namespace SteticDesigner.App
 			if(closing || !model.IsModified)
 				return;
 			e.Cancel = true;
-			// Закрыть окно прямо из обработчика закрытия нельзя
+			// A window cannot be closed right inside its closing handler
 			await Task.Yield();
 			if(await CanLeaveAsync()) {
 				closing = true;

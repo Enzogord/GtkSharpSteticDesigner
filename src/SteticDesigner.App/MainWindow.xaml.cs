@@ -52,12 +52,12 @@ namespace SteticDesigner.App
 						Watch();
 						break;
 					case nameof(DesignerModel.IsModified):
-						Title = (model.IsModified ? "● " : "") + (model.SteticFile == null ? "" : model.SteticFile + " — ") + "Дизайнер Stetic";
+						Title = (model.IsModified ? "● " : "") + (model.SteticFile == null ? "" : model.SteticFile + " - ") + "Stetic Designer";
 						CommandManager.InvalidateRequerySuggested();
 						break;
 					case nameof(DesignerModel.Conflicts):
 						ConflictBar.Visibility = model.Conflicts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-						ConflictText.Text = "Изменены и здесь, и на диске: " + string.Join(", ", model.Conflicts);
+						ConflictText.Text = "Changed both here and on disk: " + string.Join(", ", model.Conflicts);
 						break;
 					case nameof(DesignerModel.Views):
 					case nameof(DesignerModel.CurrentView):
@@ -68,7 +68,7 @@ namespace SteticDesigner.App
 						break;
 					case nameof(DesignerModel.Root):
 						if(Tree.ItemsSource == null || (Tree.ItemsSource as ElementNode[])?.FirstOrDefault() != model.Root) {
-							// Пока новое дерево не построено, TreeView выбирает корень сам: это не выбор пользователя
+							// Until the new tree is built, TreeView selects the root itself: this is not the user's choice
 							treeChanging = true;
 							Tree.ItemsSource = model.Root == null ? null : new[] { model.Root };
 						}
@@ -198,7 +198,7 @@ namespace SteticDesigner.App
 		{
 			var point = e.GetPosition(Canvas);
 			dragStart = e.GetPosition(this);
-			// Щелчок завершает ввод в поле свойства и даёт работать клавишам
+			// A click finishes the input in a property field and lets the keys work
 			Tree.Focus();
 			var id = model.Picture?.ElementAt(point.X, point.Y);
 			if(id != null)
@@ -214,7 +214,7 @@ namespace SteticDesigner.App
 		{
 			if(!await CanLeaveAsync())
 				return;
-			var dialog = new OpenFileDialog { Title = "Проект с разметкой Stetic", Filter = "Разметка Stetic|gui.stetic|Проекты и виды C#|*.csproj;*.cs" };
+			var dialog = new OpenFileDialog { Title = "Project with Stetic markup", Filter = "Stetic markup|gui.stetic|C# projects and views|*.csproj;*.cs" };
 			if(dialog.ShowDialog(this) == true)
 				await model.OpenAsync(dialog.FileName);
 		}

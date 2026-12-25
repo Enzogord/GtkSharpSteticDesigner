@@ -15,17 +15,17 @@ namespace SteticDesigner.Core
 		public string Name;
 		public PropertyKind Kind;
 		public string Value = "";
-		/// <summary>Записано в разметке. Иначе Value показывает собственное значение контрола, если оно известно.</summary>
+		/// <summary>Written in the markup. Otherwise Value shows the control's own value if it is known.</summary>
 		public bool IsSet;
-		/// <summary>Свойство задано или его обычно задают у таких контролов.</summary>
+		/// <summary>The property is set or is usually set on such controls.</summary>
 		public bool IsUsual;
 		public bool IsReadOnly;
-		/// <summary>Собственное значение контрола, null, если неизвестно.</summary>
+		/// <summary>The control's own value, null if unknown.</summary>
 		public string Default;
 		public IReadOnlyList<string> Options = new string[0];
 	}
 
-	/// <summary>Что можно изменить у элемента: свойства, размещение и события.</summary>
+	/// <summary>What can be changed on an element: properties, packing and events.</summary>
 	public static class PropertyList
 	{
 		private static readonly HashSet<string> numbers = new HashSet<string> {
@@ -41,8 +41,8 @@ namespace SteticDesigner.Core
 			var result = new List<PropertyEntry>();
 			string type = widget.Class();
 			var used = conventions.UsedProperties(type);
-			result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "Имя", Value = widget.Id(), IsSet = true, IsUsual = true, IsReadOnly = isRoot });
-			result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "Класс", Value = type, IsSet = true, IsUsual = true, IsReadOnly = true });
+			result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "Name", Value = widget.Id(), IsSet = true, IsUsual = true, IsReadOnly = isRoot });
+			result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "Class", Value = type, IsSet = true, IsUsual = true, IsReadOnly = true });
 			if(isRoot)
 				result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "DesignSize", Value = widget.GetAttribute("design-size"), IsSet = true, IsUsual = true });
 
@@ -80,7 +80,7 @@ namespace SteticDesigner.Core
 			if(catalog.Is(type, "Gtk.Toolbar"))
 				Add("ButtonStyle", PropertyKind.Choice, "Icons", "Text", "Both", "BothHoriz");
 
-			// Записанное в разметке показываем всегда, даже если контрол такого свойства уже не имеет
+			// What is written in the markup is always shown, even if the control no longer has such a property
 			foreach(var property in widget.Elements("property").Where(p => !technical.Contains(p.GetAttribute("name")))) {
 				if(!entries.TryGetValue(property.GetAttribute("name"), out var entry))
 					entry = Add(property.GetAttribute("name"), PropertyKind.Text);

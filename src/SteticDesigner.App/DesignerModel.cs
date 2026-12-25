@@ -37,13 +37,13 @@ namespace SteticDesigner.App
 		}
 
 		private static ElementNode Empty(EmptySlot slot) => new ElementNode {
-			Id = slot.Id, Type = "", Caption = slot.IsCell ? $"пусто: строка {slot.Row + 1}, столбец {slot.Column + 1}" : "пусто"
+			Id = slot.Id, Type = "", Caption = slot.IsCell ? $"empty: row {slot.Row + 1}, column {slot.Column + 1}" : "empty"
 		};
 
 		public IEnumerable<ElementNode> All() => new[] { this }.Concat(Children.SelectMany(c => c.All()));
 	}
 
-	/// <summary>Строка редактора свойств.</summary>
+	/// <summary>A row of the property editor.</summary>
 	public sealed class DetailRow : INotifyPropertyChanged
 	{
 		private readonly Func<DetailRow, string, Task> commit;
@@ -57,7 +57,7 @@ namespace SteticDesigner.App
 		public event PropertyChangedEventHandler PropertyChanged;
 
 		public PropertyEntry Entry { get; private set; }
-		public string Name => Entry.Name == "DesignSize" ? "Размер макета" : Entry.Name;
+		public string Name => Entry.Name == "DesignSize" ? "Design size" : Entry.Name;
 		public bool IsSet => Entry.IsSet;
 		public bool CanReset => Entry.IsSet && Entry.Group != PropertyGroup.Element && !(Entry.Group == PropertyGroup.Packing && Entry.Name == "Position");
 		public string Kind => Entry.IsReadOnly ? "ReadOnly" : Entry.Kind.ToString();
@@ -67,10 +67,10 @@ namespace SteticDesigner.App
 		{
 			get {
 				switch(Entry.Group) {
-					case PropertyGroup.Element: return "Элемент";
-					case PropertyGroup.Property: return "Свойства";
-					case PropertyGroup.Packing: return "Размещение";
-					default: return "События";
+					case PropertyGroup.Element: return "Element";
+					case PropertyGroup.Property: return "Properties";
+					case PropertyGroup.Packing: return "Packing";
+					default: return "Events";
 				}
 			}
 		}
@@ -99,7 +99,7 @@ namespace SteticDesigner.App
 		}
 	}
 
-	/// <summary>Категория контролов в списке.</summary>
+	/// <summary>A category of controls in the list.</summary>
 	public sealed class PaletteGroup : INotifyPropertyChanged
 	{
 		private bool isExpanded;
@@ -127,9 +127,9 @@ namespace SteticDesigner.App
 	public sealed class PaletteItem
 	{
 		public PaletteGroup Group { get; set; }
-		/// <summary>Файл картинки из библиотеки контролов.</summary>
+		/// <summary>The picture file from the control library.</summary>
 		public byte[] Icon { get; set; }
-		/// <summary>Контур вместо картинки, если библиотека её не даёт.</summary>
+		/// <summary>An outline shown instead of a picture if the library does not provide one.</summary>
 		public string Shape { get; set; }
 		public bool ShowNamespace { get; set; }
 		public string Type { get; set; }
@@ -137,7 +137,7 @@ namespace SteticDesigner.App
 		public string Namespace => Type.Contains(".") ? Type.Substring(0, Type.LastIndexOf('.')) : "";
 	}
 
-	/// <summary>Состояние окна без самого окна: что открыто, выбрано, нарисовано и изменено.</summary>
+	/// <summary>The state of the window without the window itself: what is open, selected, drawn and changed.</summary>
 	public sealed class DesignerModel : INotifyPropertyChanged, IDisposable
 	{
 		private sealed class Tools
@@ -151,14 +151,14 @@ namespace SteticDesigner.App
 			"Gtk.TreeView", "Gtk.TextView", "Gtk.ScrolledWindow", "Gtk.Notebook", "Gtk.Frame", "Gtk.Expander", "Gtk.HPaned", "Gtk.VPaned", "Gtk.HSeparator", "Gtk.VSeparator", "Gtk.Image", "Gtk.ProgressBar", "Gtk.EventBox", "Gtk.Alignment"
 		};
 
-		private const string Containers = "Контейнеры", Widgets = "Виджеты", Others = "Прочие", OwnViews = "Виды проекта";
-		/// <summary>Контейнеры в палитре самого Stetic. У остальных классов GTK# там категория widget.</summary>
+		private const string Containers = "Containers", Widgets = "Widgets", Others = "Other", OwnViews = "Project views";
+		/// <summary>Containers in the palette of Stetic itself. The other GTK# classes have the category widget there.</summary>
 		private static readonly HashSet<string> containers = new HashSet<string> {
 			"Gtk.Alignment", "Gtk.EventBox", "Gtk.Expander", "Gtk.Fixed", "Gtk.Frame", "Gtk.HBox", "Gtk.HButtonBox", "Gtk.HPaned", "Gtk.Notebook", "Gtk.ScrolledWindow",
 			"Gtk.Table", "Gtk.VBox", "Gtk.VButtonBox", "Gtk.VPaned"
 		};
 
-		/// <summary>Собственные простые контуры 16×16 для контролов без значка в библиотеках.</summary>
+		/// <summary>Simple 16x16 outlines of our own for controls without an icon in the libraries.</summary>
 		private static readonly Dictionary<string, string> shapes = new Dictionary<string, string> {
 			["Gtk.HPaned"] = "M1.5,2.5 H14.5 V13.5 H1.5 Z M7,2.5 V13.5 M9,2.5 V13.5",
 			["Gtk.VPaned"] = "M1.5,2.5 H14.5 V13.5 H1.5 Z M1.5,7 H14.5 M1.5,9 H14.5",
@@ -210,7 +210,7 @@ namespace SteticDesigner.App
 		public string Error { get; private set; } = "";
 		public bool IsBusy { get; private set; }
 		public IReadOnlyList<DetailRow> Details { get; private set; } = new DetailRow[0];
-		/// <summary>Виды, изменённые и здесь, и на диске.</summary>
+		/// <summary>Views changed both here and on disk.</summary>
 		public IReadOnlyList<string> Conflicts { get; private set; } = new string[0];
 
 		public IReadOnlyList<string> ModifiedViews => document == null ? new string[0] : document.Views.Where(v => v.IsModified).Select(v => v.Id).Concat(pendingCode).Distinct().ToArray();
@@ -238,7 +238,7 @@ namespace SteticDesigner.App
 			get => paletteSearch;
 			set {
 				paletteSearch = value ?? "";
-				// Найденное должно быть видно сразу, а после поиска группы возвращаются в прежнее состояние
+				// Search results must be visible at once, and after the search the groups return to their previous state
 				if(paletteSearch.Length > 0 && expandedBeforeSearch == null) {
 					expandedBeforeSearch = paletteGroups.Values.ToDictionary(g => g, g => g.IsExpanded);
 					foreach(var group in paletteGroups.Values)
@@ -253,7 +253,7 @@ namespace SteticDesigner.App
 			}
 		}
 
-		/// <summary>Контролы, которые уже встречаются в проекте, частые сверху, затем стандартные и виды проекта.</summary>
+		/// <summary>Controls already used in the project, frequent ones first, then the standard ones and the project views.</summary>
 		public IReadOnlyList<PaletteItem> Palette
 		{
 			get {
@@ -269,7 +269,7 @@ namespace SteticDesigner.App
 			}
 		}
 
-		/// <summary>Группировать контролы по namespace, а не по категории.</summary>
+		/// <summary>Group controls by namespace instead of category.</summary>
 		public bool GroupByNamespace
 		{
 			get => groupByNamespace;
@@ -285,12 +285,12 @@ namespace SteticDesigner.App
 			var item = new PaletteItem { Type = type, ShowNamespace = !groupByNamespace, Icon = ready.Catalog.Icon(type) };
 			if(item.Icon == null)
 				item.Shape = shapes.TryGetValue(type, out var shape) ? shape : isView ? ViewShape : ControlShape;
-			// Видов сотни, поэтому их группы сначала свёрнуты
-			item.Group = groupByNamespace ? Group(item.Namespace.Length > 0 ? item.Namespace : "Без namespace", !crowded.Contains(item.Namespace)) : Group(Category(type, isView), !isView);
+			// There are hundreds of views, so their groups are collapsed at first
+			item.Group = groupByNamespace ? Group(item.Namespace.Length > 0 ? item.Namespace : "No namespace", !crowded.Contains(item.Namespace)) : Group(Category(type, isView), !isView);
 			return item;
 		}
 
-		/// <summary>Категория из атрибута класса, как в палитре MonoDevelop. У контролов GTK# она задана самим Stetic.</summary>
+		/// <summary>The category from the class attribute, as in the MonoDevelop palette. For GTK# controls Stetic itself defines it.</summary>
 		private string Category(string type, bool isView)
 		{
 			string own = ready.Catalog.Find(type)?.Category;
@@ -303,7 +303,7 @@ namespace SteticDesigner.App
 
 		private PaletteGroup Group(string name, bool isExpanded)
 		{
-			// Состояние групп помнится отдельно для каждого способа группировки
+			// The state of the groups is remembered separately for each grouping
 			string key = (groupByNamespace ? "namespace " : "category ") + name;
 			if(!paletteGroups.TryGetValue(key, out var group)) {
 				paletteGroups[key] = group = new PaletteGroup(name, isExpanded || expandedBeforeSearch != null);
@@ -335,9 +335,9 @@ namespace SteticDesigner.App
 		private static bool Matches(string id, string search) => search.Split(' ').All(part => id.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
 		private ViewEditor CurrentEditor => CurrentView != null && editors.TryGetValue(CurrentView, out var editor) ? editor : null;
 
-		#region Открытие и просмотр
+		#region Opening and viewing
 
-		/// <summary>Принимает gui.stetic, каталог проекта или файл вида из IDE.</summary>
+		/// <summary>Accepts gui.stetic, a project folder or a view file passed by the IDE.</summary>
 		public async Task OpenAsync(string path)
 		{
 			try {
@@ -385,7 +385,7 @@ namespace SteticDesigner.App
 			UpdateDetails();
 			Changed(nameof(SelectionBounds));
 			var known = node.IsEmpty ? Task.CompletedTask : LoadDefaultsAsync(node.Type);
-			// Вкладку переключаем и тогда, когда выбран её заголовок: сам он виден всегда
+			// The tab is switched even when its label is selected: the label itself is always visible
 			if(SelectionBounds == null || (node.Markup?.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
 				await DrawAsync(++version);
 			await known;
@@ -402,13 +402,13 @@ namespace SteticDesigner.App
 			showEmpty = value;
 			if(CurrentView == null)
 				return Task.CompletedTask;
-			// Вместо исчезнувшего места выбираем его контейнер
+			// Select the container instead of the slot that has disappeared
 			RebuildTree(!value && Selected.IsEmpty ? EmptySlot.ContainerOf(Selected.Id) : Selected.Id);
 			Notify();
 			return DrawAsync(++version);
 		}
 
-		/// <summary>Файл на диске изменился: перечитываем, сохраняя открытый вид, выбор и свои правки.</summary>
+		/// <summary>The file on disk has changed: re-read it and keep the open view, the selection and the edits made here.</summary>
 		public Task ReloadAsync() => ReloadAsync(false);
 
 		private async Task ReloadAsync(bool force)
@@ -426,12 +426,12 @@ namespace SteticDesigner.App
 				if(current != document)
 					return;
 			} catch(Exception ex) when(IsFileProblem(ex)) {
-				// Показываем прежнее состояние: файл мог быть записан наполовину
-				Fail("gui.stetic не прочитан: " + ex.Message);
+				// Keep showing the previous state: the file may have been half written
+				Fail("gui.stetic could not be read: " + ex.Message);
 				return;
 			}
 			if(fresh == document) {
-				if(Error.StartsWith("gui.stetic не прочитан"))
+				if(Error.StartsWith("gui.stetic could not be read"))
 					Fail("");
 				if(force && CurrentView != null)
 					await RefreshAsync();
@@ -446,14 +446,14 @@ namespace SteticDesigner.App
 			await UseAsync(fresh);
 		}
 
-		/// <summary>Вид изменён и здесь, и на диске: оставить свою версию или взять чужую.</summary>
+		/// <summary>The view was changed both here and on disk: keep this version or take the other one.</summary>
 		public async Task ResolveConflictsAsync(bool keepMine)
 		{
 			SteticDocument fresh;
 			try {
 				fresh = await Task.Run(() => SteticDocument.Load(SteticFile));
 			} catch(Exception ex) when(IsFileProblem(ex)) {
-				Fail("gui.stetic не прочитан: " + ex.Message);
+				Fail("gui.stetic could not be read: " + ex.Message);
 				return;
 			}
 			foreach(var id in document.TransferChangesTo(fresh)) {
@@ -468,7 +468,7 @@ namespace SteticDesigner.App
 		private async Task UseAsync(SteticDocument fresh)
 		{
 			Conflicts = new string[0];
-			// История видов, которые изменились снаружи, больше не подходит к их разметке
+			// The history of views changed from outside no longer fits their markup
 			foreach(var id in editors.Keys.ToList()) {
 				var view = fresh.FindView(id);
 				if(view == null || document.FindView(id)?.Element.OuterXml != view.Element.OuterXml)
@@ -505,7 +505,7 @@ namespace SteticDesigner.App
 			Selected = Root.All().FirstOrDefault(n => n.Id == selected) ?? Root;
 		}
 
-		/// <summary>После пересборки проекта берём новые библиотеки.</summary>
+		/// <summary>Picks up the new libraries after the project has been rebuilt.</summary>
 		public Task ReloadLibrariesAsync()
 		{
 			if(SteticFile == null)
@@ -539,7 +539,7 @@ namespace SteticDesigner.App
 
 		private async Task CheckCodeAsync(int current)
 		{
-			CodeStatus = "Код сверяется…";
+			CodeStatus = "Checking the code...";
 			CodeDifferences = new string[0];
 			Changed(nameof(CodeStatus));
 			var view = document.FindView(CurrentView);
@@ -549,16 +549,16 @@ namespace SteticDesigner.App
 				var types = await tools;
 				if(current != version && CurrentView != view.Id)
 					return;
-				// Разметка читается здесь же, а не в фоне: её могут править
+				// The markup is read right here and not in the background, because it may be edited
 				string code = ViewCodeGenerator.Generate(view.Element, types.Catalog).Code;
 				bool modified = view.IsModified;
 				var check = await Task.Run(() => SteticProject.Compare(view.Id, CodeFile(view.Id), code));
 				differences = check.Differences;
-				status = check.State == CodeState.Missing ? "Файла с кодом нет"
-					: modified ? "Правки не сохранены"
-					: check.State == CodeState.Same ? "Код соответствует разметке" : "Код отличается от разметки: " + check.Differences.Count;
+				status = check.State == CodeState.Missing ? "There is no code file"
+					: modified ? "Unsaved changes"
+					: check.State == CodeState.Same ? "The code matches the markup" : "Differences between the code and the markup: " + check.Differences.Count;
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
-				status = "Код не сверить: " + ex.Message;
+				status = "The code cannot be checked: " + ex.Message;
 			}
 			if(current != version && CurrentView != view.Id)
 				return;
@@ -577,14 +577,14 @@ namespace SteticDesigner.App
 			string file = SteticFile;
 			var loading = tools = Task.Run(() => {
 				var types = openCatalog(file);
-				// Своя копия разметки: основную в это время могут править
+				// A separate copy of the markup: the main one may be edited meanwhile
 				var copy = SteticDocument.Load(file);
 				var result = new Tools { Catalog = types, Conventions = new Conventions(copy, types) };
 				foreach(var view in copy.Views.Take(100)) {
 					try {
 						ViewCodeGenerator.Generate(view.Element, types);
 					} catch(GenerationException) {
-						// О сбое конкретного вида скажет его собственная сверка
+						// A failure of a particular view is reported by its own check
 					}
 				}
 				return result;
@@ -604,7 +604,7 @@ namespace SteticDesigner.App
 				Changed(nameof(Palette));
 				UpdateDetails();
 			} catch(Exception ex) when(IsFileProblem(ex)) {
-				Fail("Библиотеки не прочитаны: " + ex.Message);
+				Fail("The libraries could not be read: " + ex.Message);
 			}
 		}
 
@@ -622,9 +622,9 @@ namespace SteticDesigner.App
 
 		#endregion
 
-		#region Правка
+		#region Editing
 
-		/// <summary>Применяет правку к открытому виду. Возвращает false, если правка невозможна: причина в Error.</summary>
+		/// <summary>Applies an edit to the open view. Returns false if the edit is not possible; Error holds the reason.</summary>
 		public async Task<bool> EditAsync(Func<ViewEditor, string> edit)
 		{
 			if(CurrentView == null)
@@ -634,7 +634,7 @@ namespace SteticDesigner.App
 			try {
 				current = await tools;
 			} catch(Exception ex) when(IsFileProblem(ex)) {
-				Fail("Править нельзя, библиотеки не прочитаны: " + ex.Message);
+				Fail("Editing is not possible, the libraries could not be read: " + ex.Message);
 				return false;
 			}
 			if(view != CurrentView)
@@ -647,7 +647,7 @@ namespace SteticDesigner.App
 				selected = edit(editor) ?? selected;
 			} catch(EditException ex) {
 				Fail(ex.Message);
-				// Поле ввода должно вернуться к прежнему значению
+				// The input field must return to its previous value
 				UpdateDetails();
 				return false;
 			}
@@ -683,7 +683,7 @@ namespace SteticDesigner.App
 			});
 		}
 
-		/// <summary>Правка из строки редактора свойств.</summary>
+		/// <summary>An edit made in a row of the property editor.</summary>
 		public Task<bool> CommitAsync(DetailRow row, string value)
 		{
 			string id = Selected.Id, name = row.Entry.Name;
@@ -716,7 +716,7 @@ namespace SteticDesigner.App
 			});
 		}
 
-		/// <summary>Куда попадёт элемент, отпущенный над точкой картинки.</summary>
+		/// <summary>Where an element dropped over a point of the picture will go.</summary>
 		public Tuple<string, Place> DropTarget(double x, double y)
 		{
 			var id = Picture?.ElementAt(x, y);
@@ -733,14 +733,14 @@ namespace SteticDesigner.App
 			return Tuple.Create(id, first ? Place.Before : Place.After);
 		}
 
-		/// <summary>Соседи элемента стоят слева и справа, а не сверху и снизу.</summary>
+		/// <summary>The siblings of the element are to its left and right, not above and below.</summary>
 		public bool IsInRow(string id)
 		{
 			var parent = Root?.All().FirstOrDefault(n => n.Children.Any(c => c.Id == id));
 			return parent != null && ready != null && (ready.Catalog.Is(parent.Type, "Gtk.HBox") || ready.Catalog.Is(parent.Type, "Gtk.HButtonBox"));
 		}
 
-		/// <summary>Выбранное лежит в коробке, рядом можно добавить пустое место.</summary>
+		/// <summary>The selection is inside a box, so an empty slot can be added next to it.</summary>
 		public bool IsSelectedInBox
 		{
 			get {
@@ -749,7 +749,7 @@ namespace SteticDesigner.App
 			}
 		}
 
-		/// <summary>Ячейка выбранного элемента, если он лежит в таблице: таблица, строка, столбец.</summary>
+		/// <summary>The cell of the selected element if it is in a table: table, row, column.</summary>
 		public Tuple<string, int, int> SelectedCell
 		{
 			get {
@@ -770,16 +770,16 @@ namespace SteticDesigner.App
 		{
 			var entries = new List<PropertyEntry>();
 			if(Selected?.IsEmpty == true) {
-				entries.Add(new PropertyEntry { Name = "Пустое место", Value = Selected.Caption, IsReadOnly = true, IsSet = true });
-				entries.Add(new PropertyEntry { Name = "Контейнер", Value = EmptySlot.ContainerOf(Selected.Id), IsReadOnly = true, IsSet = true });
+				entries.Add(new PropertyEntry { Name = "Empty slot", Value = Selected.Caption, IsReadOnly = true, IsSet = true });
+				entries.Add(new PropertyEntry { Name = "Container", Value = EmptySlot.ContainerOf(Selected.Id), IsReadOnly = true, IsSet = true });
 			} else if(Selected != null && ready != null) {
 				defaults.TryGetValue(Selected.Type, out var known);
 				entries.AddRange(PropertyList.Describe(Selected.Markup, Selected == Root, ready.Catalog, ready.Conventions, known).Where(e => showAll || e.IsUsual));
 			} else if(Selected != null) {
-				entries.Add(new PropertyEntry { Name = "Имя", Value = Selected.Id, IsReadOnly = true, IsSet = true });
-				entries.Add(new PropertyEntry { Name = "Класс", Value = Selected.Type, IsReadOnly = true, IsSet = true });
+				entries.Add(new PropertyEntry { Name = "Name", Value = Selected.Id, IsReadOnly = true, IsSet = true });
+				entries.Add(new PropertyEntry { Name = "Class", Value = Selected.Type, IsReadOnly = true, IsSet = true });
 			}
-			// Строки обновляются на месте, чтобы не терять прокрутку и поле ввода
+			// Rows are updated in place so that the scroll position and the input field are kept
 			if(entries.Count == Details.Count && entries.Zip(Details, (e, r) => r.IsSameAs(e)).All(same => same)) {
 				for(int i = 0; i < entries.Count; i++)
 					Details[i].Update(entries[i]);
@@ -791,22 +791,22 @@ namespace SteticDesigner.App
 
 		#endregion
 
-		#region Сохранение
+		#region Saving
 
-		/// <summary>Записывает разметку и код изменённых видов. Код всегда пересоздаётся из разметки.</summary>
+		/// <summary>Writes the markup and the code of the changed views. The code is always regenerated from the markup.</summary>
 		public async Task<bool> SaveAsync()
 		{
 			if(!IsModified)
 				return true;
-			// Файл мог измениться, а уведомление ещё не дойти
+			// The file may have changed before the notification arrives
 			await ReloadAsync(false);
-			if(Conflicts.Count > 0 || Error.StartsWith("gui.stetic не прочитан"))
+			if(Conflicts.Count > 0 || Error.StartsWith("gui.stetic could not be read"))
 				return false;
 			try {
 				var types = (await tools).Catalog;
 				string folder = Path.GetDirectoryName(SteticFile);
 				var changed = ModifiedViews.Where(id => document.FindView(id) != null).Select(id => document.FindView(id)).ToList();
-				// Весь код создаётся до первой записи: ошибка в одном виде не оставит проект сохранённым наполовину
+				// All code is generated before the first write: an error in one view will not leave the project half saved
 				var checks = changed.Select(view => SteticProject.Compare(view.Id, CodeFile(view.Id), ViewCodeGenerator.Generate(view.Element, types).Code)).ToList();
 				checks.Add(SteticProject.Compare(SteticProject.SharedFile, Path.Combine(folder, SteticProject.SharedFile), SharedCodeGenerator.Generate(document)));
 				document.Save(SteticFile);
@@ -818,7 +818,7 @@ namespace SteticDesigner.App
 				}
 				Error = "";
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
-				Fail("Не сохранено: " + ex.Message);
+				Fail("Not saved: " + ex.Message);
 				NotifyState();
 				return false;
 			}

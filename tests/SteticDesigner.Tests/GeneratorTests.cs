@@ -5,7 +5,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Tests
 {
-	/// <summary>Правила генератора по одному, на маленькой разметке.</summary>
+	/// <summary>The generator rules one by one, on small markup.</summary>
 	public class GeneratorTests
 	{
 		private readonly TypeCatalog catalog = Fixture.Get("Sample").NewCatalog();
@@ -29,7 +29,7 @@ namespace SteticDesigner.Tests
 			int position = -1;
 			foreach(var part in parts) {
 				int next = code.IndexOf(part, position + 1, StringComparison.Ordinal);
-				Assert.That(next, Is.GreaterThan(position), "Нет или не на месте: " + part + "\n" + code);
+				Assert.That(next, Is.GreaterThan(position), "Missing or out of place: " + part + "\n" + code);
 				position = next;
 			}
 		}
@@ -52,25 +52,25 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void TranslatableTextGoesThroughCatalog()
 		{
-			Assert.That(Single("Gtk.Label", P("LabelProp", "Имя", "translatable=\"yes\"")), Does.Contain("LabelProp = global::Mono.Unix.Catalog.GetString(\"Имя\");"));
+			Assert.That(Single("Gtk.Label", P("LabelProp", "Name", "translatable=\"yes\"")), Does.Contain("LabelProp = global::Mono.Unix.Catalog.GetString(\"Name\");"));
 			Assert.That(Single("Gtk.Label", P("LabelProp", "", "translatable=\"yes\"")), Does.Contain("LabelProp = \"\";"));
-			Assert.That(Single("Gtk.Label", P("LabelProp", "меню|Имя", "translatable=\"yes\" context=\"yes\"")), Does.Contain("GetString(\"Имя\")"));
+			Assert.That(Single("Gtk.Label", P("LabelProp", "menu|Name", "translatable=\"yes\" context=\"yes\"")), Does.Contain("GetString(\"Name\")"));
 		}
 
 		[Test]
 		public void LongTextKeepsItsValue()
 		{
 			foreach(int length in new[] { 80, 81, 82, 255, 256, 1500, 1501 }) {
-				string value = string.Concat(Enumerable.Range(0, length).Select(i => (char)('а' + i % 30)));
+				string value = string.Concat(Enumerable.Range(0, length).Select(i => (char)('\u0430' + i % 30)));
 				string code = Single("Gtk.Label", P("LabelProp", value));
-				Assert.That(CodeComparer.Normalize(code), Does.Contain("this.x.LabelProp=\"" + value + "\""), "длина " + length);
+				Assert.That(CodeComparer.Normalize(code), Does.Contain("this.x.LabelProp=\"" + value + "\""), "length " + length);
 			}
 		}
 
 		[Test]
 		public void UnknownPropertyAndBadValueDoNotReachTheCode()
 		{
-			var result = Generate(Child(Widget("Gtk.Entry", "x", P("NoSuchProperty", "1") + P("MaxLength", "много"))));
+			var result = Generate(Child(Widget("Gtk.Entry", "x", P("NoSuchProperty", "1") + P("MaxLength", "many"))));
 			Assert.That(result.Code, Does.Not.Contain("NoSuchProperty").And.Not.Contain("MaxLength"));
 			Assert.That(result.Warnings.Single(), Does.Contain("MaxLength"));
 		}
@@ -85,7 +85,7 @@ namespace SteticDesigner.Tests
 			Assert.That(Single("Gtk.Table", P("NRows", "3")), Does.Contain("new global::Gtk.Table(((uint)(3)), ((uint)(1)), false);"));
 			Assert.That(Single("Gtk.SpinButton", P("Upper", "50")), Does.Contain("new global::Gtk.SpinButton(0D, 50D, 1D);"));
 			Assert.That(Single("Gtk.Expander", ""), Does.Contain("new global::Gtk.Expander(null);"));
-			Assert.That(Single("Gtk.ComboBox", P("IsTextCombo", "True") + P("Items", "а\nб")), Does.Contain("global::Gtk.ComboBox.NewText();").And.Contain("AppendText(global::Mono.Unix.Catalog.GetString(\"а\"));").And.Contain("AppendText(global::Mono.Unix.Catalog.GetString(\"б\"));"));
+			Assert.That(Single("Gtk.ComboBox", P("IsTextCombo", "True") + P("Items", "a\nb")), Does.Contain("global::Gtk.ComboBox.NewText();").And.Contain("AppendText(global::Mono.Unix.Catalog.GetString(\"a\"));").And.Contain("AppendText(global::Mono.Unix.Catalog.GetString(\"b\"));"));
 		}
 
 		[Test]
@@ -109,8 +109,8 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void ButtonKinds()
 		{
-			InOrder(Single("Gtk.Button", P("Type", "TextAndIcon") + P("Icon", "stock:gtk-add Menu") + P("Label", "Да", "translatable=\"yes\"")),
-				"this.x.Label = global::Mono.Unix.Catalog.GetString(\"Да\");", "global::Gtk.Image w1 = new global::Gtk.Image();", "w1.Pixbuf =", "this.x.Image = w1;");
+			InOrder(Single("Gtk.Button", P("Type", "TextAndIcon") + P("Icon", "stock:gtk-add Menu") + P("Label", "Yes", "translatable=\"yes\"")),
+				"this.x.Label = global::Mono.Unix.Catalog.GetString(\"Yes\");", "global::Gtk.Image w1 = new global::Gtk.Image();", "w1.Pixbuf =", "this.x.Image = w1;");
 			InOrder(Single("Gtk.Button", P("UseStock", "True") + P("Type", "StockItem") + P("StockId", "gtk-ok")),
 				"this.x.UseStock = true;", "this.x.UseUnderline = true;", "this.x.Label = \"gtk-ok\";");
 			Assert.That(Single("Gtk.Button", P("Type", "TextAndIcon")), Does.Contain("this.x.Image = w1;").And.Not.Contain("Pixbuf"));
@@ -181,12 +181,12 @@ namespace SteticDesigner.Tests
 		public void ActionsMenuAndToolbar()
 		{
 			string action(string id, string properties, string signal = "") => "<action id=\"" + id + "\">" + properties + signal + "</action>";
-			string code = Generate("<action-group name=\"Default\">" + action("open", P("Type", "Action") + P("Label", "Открыть") + P("StockId", "gtk-open"), Signal("Activated", "OnOpen"))
+			string code = Generate("<action-group name=\"Default\">" + action("open", P("Type", "Action") + P("Label", "Open") + P("StockId", "gtk-open"), Signal("Activated", "OnOpen"))
 				+ action("r1", P("Type", "Radio") + P("Group", "g") + P("Value", "0")) + action("r2", P("Type", "Radio") + P("Group", "g") + P("Value", "1")) + "</action-group>"
 				+ Child(Widget("Gtk.Toolbar", "bar", P("ButtonStyle", "Icons") + "<node name=\"bar\" type=\"Toolbar\"><node type=\"Toolitem\" action=\"open\" /></node>"))).Code;
 			InOrder(code, "private global::Gtk.UIManager UIManager;", "Stetic.BinContainer w1 = global::Stetic.BinContainer.Attach(this);", "this.UIManager = new global::Gtk.UIManager();",
 				"global::Gtk.ActionGroup w2 = new global::Gtk.ActionGroup(\"Default\");",
-				"this.open = new global::Gtk.Action(\"open\", global::Mono.Unix.Catalog.GetString(\"Открыть\"), null, \"gtk-open\");", "w2.Add(this.open, null);",
+				"this.open = new global::Gtk.Action(\"open\", global::Mono.Unix.Catalog.GetString(\"Open\"), null, \"gtk-open\");", "w2.Add(this.open, null);",
 				"this.r2 = new global::Gtk.RadioAction(\"r2\", null, null, null, 1);", "this.r2.Group = this.r1.Group;", "this.UIManager.InsertActionGroup(w2, 0);",
 				"this.bar = ((global::Gtk.Toolbar)(this.UIManager.GetWidget(\"/bar\")));", "this.bar.ToolbarStyle = ((global::Gtk.ToolbarStyle)(0));", "w1.SetUiManager(UIManager);",
 				"this.open.Activated += new global::System.EventHandler(this.OnOpen);");
@@ -196,10 +196,10 @@ namespace SteticDesigner.Tests
 		[Test]
 		public void TooltipsDependOnTargetVersion()
 		{
-			string content = Child(Widget("Gtk.VBox", "b", Child(Widget("Gtk.Entry", "x", P("Tooltip", "раз"))) + Child(Widget("Gtk.Entry", "y", P("Tooltip", "два")))));
-			Assert.That(Generate(content).Code, Does.Contain("this.x.TooltipMarkup = \"раз\";"));
+			string content = Child(Widget("Gtk.VBox", "b", Child(Widget("Gtk.Entry", "x", P("Tooltip", "one"))) + Child(Widget("Gtk.Entry", "y", P("Tooltip", "two")))));
+			Assert.That(Generate(content).Code, Does.Contain("this.x.TooltipMarkup = \"one\";"));
 			string old = Generate(content, version: null).Code;
-			InOrder(old, "global::Gtk.Tooltips w1 = new Gtk.Tooltips();", "w1.SetTip(this.x, \"раз\", \"раз\");", "w1.SetTip(this.y, \"два\", \"два\");");
+			InOrder(old, "global::Gtk.Tooltips w1 = new Gtk.Tooltips();", "w1.SetTip(this.x, \"one\", \"one\");", "w1.SetTip(this.y, \"two\", \"two\");");
 		}
 
 		[Test]

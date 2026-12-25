@@ -19,20 +19,20 @@ namespace SteticDesigner.Core
 	}
 
 	/// <summary>
-	/// Создаёт код класса из разметки. Порядок операторов и нумерация переменных
-	/// повторяют Stetic из MonoDevelop, сверка лежит в OriginalConformanceTests.
+	/// Generates the code of a class from its markup. Statement order and variable numbering
+	/// follow Stetic from MonoDevelop; OriginalConformanceTests compares the results.
 	/// </summary>
 	public sealed class ViewCodeGenerator
 	{
 		private const string UiManager = "UIManager";
 
-		/// <summary>Свойства, которые Stetic выводит раньше Name.</summary>
+		/// <summary>Properties that Stetic writes before Name.</summary>
 		private static readonly HashSet<string> beforeName = new HashSet<string> {
 			"MemberName", "WidthRequest", "HeightRequest", "Visible", "Sensitive", "Tooltip", "CanDefault", "InWindow", "HasDefault",
 			"CanFocus", "Events", "ExtensionEvents", "IsScrollable", "ShowScrollbars", "GeneratePublic"
 		};
 
-		/// <summary>Свойства, которые обрабатываются отдельно или нужны только дизайнеру.</summary>
+		/// <summary>Properties that are handled separately or are needed only by the designer.</summary>
 		private static readonly HashSet<string> notAssigned = new HashSet<string> {
 			"MemberName", "Visible", "HasDefault", "Tooltip", "MnemonicWidget", "GeneratePublic", "ShowScrollbars", "InWindow", "IsScrollable", "UIManagerName"
 		};
@@ -40,7 +40,7 @@ namespace SteticDesigner.Core
 		private static readonly HashSet<string> buttonSpecial = new HashSet<string> { "Label", "Type", "Icon", "StockId", "ResponseId" };
 		private static readonly HashSet<string> adjustment = new HashSet<string> { "Lower", "Upper", "PageIncrement", "PageSize", "StepIncrement" };
 
-		/// <summary>Аргументы конструкторов: свойство, тип, значение по умолчанию.</summary>
+		/// <summary>Constructor arguments: property, type, default value.</summary>
 		private static readonly Dictionary<string, string[][]> constructors = new Dictionary<string, string[][]> {
 			["Gtk.Table"] = new[] { new[] { "NRows", "System.UInt32", "1" }, new[] { "NColumns", "System.UInt32", "1" }, new[] { "Homogeneous", "System.Boolean", "False" } },
 			["Gtk.SpinButton"] = range,
@@ -101,7 +101,7 @@ namespace SteticDesigner.Core
 				+ (dot < 0 ? type : "namespace " + rootName.Substring(0, dot) + "\n{\n" + type + "}\n");
 		}
 
-		#region Запись текста
+		#region Writing text
 
 		private string NewId() => "w" + ++lastId;
 		private void Statement(string text) => body.Append(indent).Append(text).Append(";\n");
@@ -120,7 +120,7 @@ namespace SteticDesigner.Core
 
 		#endregion
 
-		#region Чтение разметки
+		#region Reading the markup
 
 		private bool HasActions => SteticDocument.Children(root, "action-group").Any();
 		private static IEnumerable<XmlElement> Properties(XmlElement element) => SteticDocument.Children(element, "property");
@@ -128,7 +128,7 @@ namespace SteticDesigner.Core
 		private static string Value(XmlElement element, string name) => Property(element, name)?.InnerText;
 		private static string Class(XmlElement widget) => widget.GetAttribute("class");
 
-		/// <summary>Viewport внутри ScrolledWindow Stetic создаёт сам и не даёт выбрать.</summary>
+		/// <summary>Stetic creates the Viewport inside a ScrolledWindow itself and does not let it be selected.</summary>
 		private bool IsUnselectable(XmlElement widget) =>
 			widget != root && Class(widget) == "Gtk.Viewport" && widget.ParentNode?.ParentNode is XmlElement parent && catalog.Is(Class(parent), "Gtk.ScrolledWindow");
 
@@ -147,7 +147,7 @@ namespace SteticDesigner.Core
 			string type = Class(widget);
 			string id = widget.GetAttribute("id");
 			if(catalog.Find(type) == null)
-				throw new GenerationException($"{rootName}: не найден тип {type} элемента {id}. Соберите проект или проверьте список библиотек.");
+				throw new GenerationException($"{rootName}: type {type} of element {id} was not found. Build the project or check the list of libraries.");
 			string creation = Creation(widget, type, id);
 			string variable;
 			if(IsUnselectable(widget)) {
@@ -250,7 +250,7 @@ namespace SteticDesigner.Core
 			post.Add(() => AfterBuild(widget, variable, type, top));
 		}
 
-		/// <summary>TooltipMarkup появился в GTK 2.12. Проекты без указанной версии Stetic считает более старыми.</summary>
+		/// <summary>TooltipMarkup appeared in GTK 2.12. Stetic treats projects without a stated version as older ones.</summary>
 		private void Tooltip(string variable, string value)
 		{
 			var configuration = root.OwnerDocument.DocumentElement?["configuration"];
@@ -308,7 +308,7 @@ namespace SteticDesigner.Core
 						radioGroups[property.InnerText] = variable;
 					continue;
 				}
-				// Первый переключатель группы GTK включает сам, Stetic этого не пишет
+				// GTK activates the first radio button of a group itself, and Stetic does not write it
 				if(radio && name == "Active" && property.InnerText == "True" && !radioGroups.ContainsKey(Value(widget, "Group") ?? ""))
 					continue;
 				string target = name;
@@ -331,7 +331,7 @@ namespace SteticDesigner.Core
 			try {
 				value = Literal(property, type);
 			} catch(Exception ex) when(ex is FormatException || ex is OverflowException) {
-				warnings.Add($"{rootName}: значение «{property.InnerText}» не подходит свойству {name} ({type}) и пропущено");
+				warnings.Add($"{rootName}: value \"{property.InnerText}\" does not fit property {name} ({type}) and has been skipped");
 				return false;
 			}
 			Statement(variable + "." + name + " = " + value);
@@ -373,7 +373,7 @@ namespace SteticDesigner.Core
 
 		private void Packing(string parentVariable, string variable, string packingType, XmlElement packing)
 		{
-			// Номер расходуется всегда, даже если писать нечего: так делает Stetic
+			// A number is always used up, even if there is nothing to write: that is what Stetic does
 			string local = NewId();
 			if(packing == null)
 				return;
@@ -454,7 +454,7 @@ namespace SteticDesigner.Core
 				Statement(variable + ".Show()");
 		}
 
-		#region Действия, меню и события
+		#region Actions, menus and events
 
 		private void ActionGroups()
 		{
@@ -525,7 +525,7 @@ namespace SteticDesigner.Core
 					Attach(action, ActionType(action));
 			}
 			var children = SteticDocument.Children(widget, "child").Where(c => c["widget"] != null).ToList();
-			// Порядок обхода задаёт GTK: таблица отдаёт детей с конца, Box сначала прижатые к началу, затем с конца прижатые к концу
+			// GTK defines the traversal order: a table returns its children from the end, a Box first those packed at the start, then from the end those packed at the end
 			if(catalog.Is(type, "Gtk.Table"))
 				children.Reverse();
 			else if(catalog.Is(type, "Gtk.Box")) {
@@ -541,16 +541,16 @@ namespace SteticDesigner.Core
 			foreach(var signal in SteticDocument.Children(element, "signal")) {
 				string name = signal.GetAttribute("name");
 				string handler = catalog.FindEvent(type, name);
-				// Stetic молча терял бы подписку. Лучше остановиться, чем сломать вид
+				// Stetic would silently lose the subscription. It is better to stop than to break the view
 				if(handler == null)
-					throw new GenerationException($"{rootName}: у {type} нет события {name} (элемент {element.GetAttribute("id")})");
+					throw new GenerationException($"{rootName}: {type} has no event {name} (element {element.GetAttribute("id")})");
 				Statement(expressions[element.GetAttribute("id")] + "." + name + " += new global::" + handler + "(this." + signal.GetAttribute("handler") + ")");
 			}
 		}
 
 		#endregion
 
-		#region Значения
+		#region Values
 
 		private string Literal(XmlElement property, string type)
 		{
@@ -589,7 +589,7 @@ namespace SteticDesigner.Core
 			}
 			var info = catalog.Find(type);
 			if(info == null || !info.IsEnum)
-				throw new GenerationException($"{rootName}: тип значения {type} не поддерживается");
+				throw new GenerationException($"{rootName}: value type {type} is not supported");
 			long number = 0;
 			foreach(var part in value.Split('|', ',').Select(p => p.Trim()).Where(p => p.Length > 0)) {
 				if(!info.EnumValues.TryGetValue(part, out var flag) && !long.TryParse(part, NumberStyles.AllowLeadingSign, culture, out flag))
@@ -618,7 +618,7 @@ namespace SteticDesigner.Core
 						return "global::Stetic.IconLoader.LoadIcon(" + owner + ", " + text(name.Substring(0, space)) + ", global::Gtk.IconSize." + name.Substring(space + 1) + ")";
 					break;
 			}
-			throw new GenerationException("Непонятный источник изображения: " + value);
+			throw new GenerationException("Unknown image source: " + value);
 		}
 
 		#endregion

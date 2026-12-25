@@ -7,8 +7,8 @@ using System.Xml;
 namespace SteticDesigner.Core
 {
 	/// <summary>
-	/// Привычки Stetic, взятые из уже написанной разметки: порядок свойств, обычные значения
-	/// и размещение. Благодаря им правка выглядит так, будто её сделал MonoDevelop.
+	/// Stetic habits learned from the existing markup: property order, usual values
+	/// and packing. They make an edit look as if MonoDevelop had made it.
 	/// </summary>
 	public sealed class Conventions
 	{
@@ -53,7 +53,7 @@ namespace SteticDesigner.Core
 
 		public bool HasChildren(string type) => samples.TryGetValue(type, out var list) && list.Any(w => w.Elements("child").Any());
 
-		/// <summary>Свойства, которые у контролов этого класса уже задавали.</summary>
+		/// <summary>Properties that have already been set on controls of this class.</summary>
 		public ISet<string> UsedProperties(string type) =>
 			Cached("used|" + type, () => new HashSet<string>(Samples(type).SelectMany(w => w.Elements("property")).Select(p => p.GetAttribute("name"))));
 
@@ -75,12 +75,12 @@ namespace SteticDesigner.Core
 			return property == "Label" || property == "LabelProp" || property == "Title" || property == "Items";
 		}
 
-		/// <summary>Место нового свойства: после тех, за которыми Stetic обычно его пишет.</summary>
+		/// <summary>The place of a new property: after those Stetic usually writes before it.</summary>
 		public XmlElement PropertyBefore(XmlElement owner, string name)
 		{
 			var existing = owner.Elements("property").ToList();
 			int Count(string first, string second) => order.TryGetValue(Tuple.Create(first, second), out int n) ? n : 0;
-			// Доля, а не число: частые свойства не должны перевешивать редкие
+			// A share, not a count: frequent properties must not outweigh rare ones
 			double Wrong(string first, string second)
 			{
 				int right = Count(first, second), wrong = Count(second, first);
@@ -98,7 +98,7 @@ namespace SteticDesigner.Core
 			return best < existing.Count ? existing[best] : null;
 		}
 
-		/// <summary>Значения, которые есть почти у всех контролов этого класса.</summary>
+		/// <summary>Values that almost all controls of this class have.</summary>
 		public IReadOnlyList<KeyValuePair<string, string>> UsualProperties(string type) => Cached("properties|" + type, () => FindUsualProperties(type));
 
 		private IReadOnlyList<KeyValuePair<string, string>> FindUsualProperties(string type)
@@ -110,7 +110,7 @@ namespace SteticDesigner.Core
 				.Where(g => g.Count() >= list.Count * 0.8).Select(g => g.Key).ToList();
 		}
 
-		/// <summary>Самое частое размещение такого контрола в таком контейнере, без координат.</summary>
+		/// <summary>The most frequent packing of such a control in such a container, without coordinates.</summary>
 		public IReadOnlyList<KeyValuePair<string, string>> UsualPacking(string type, string container) => Cached("packing|" + type + "|" + container, () => FindUsualPacking(type, container));
 
 		private IReadOnlyList<KeyValuePair<string, string>> FindUsualPacking(string type, string container)

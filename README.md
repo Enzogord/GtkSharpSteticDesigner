@@ -1,47 +1,49 @@
-# Дизайнер Stetic для GTK# 2.12.45
+# Stetic designer for GTK# 2.12.45
 
-Читает `gui.stetic` и создаёт код диалогов без MonoDevelop. Готовы генератор, консольная команда и окно редактирования. Создание, переименование и удаление видов, меню и значки действий пока не поддерживаются.
+Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Creating, renaming and deleting views, menus and action icons are not supported yet.
 
-## Команда
+Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`.
+
+## Command line
 
 ```
 dotnet build
-stetic check <проект> [вид]
-stetic generate <проект> <вид>
+stetic check <project> [view]
+stetic generate <project> <view>
 ```
 
-Файл программы: `src/SteticDesigner.Cli/bin/Debug/net48/stetic.exe`. `check` только читает. `generate` меняет один файл. Источник истины только `gui.stetic`: ручные правки в файле кода заменяются без вопроса. Перед запуском проект должен быть собран: свойства и события контролов берутся из библиотек.
+The program is `src/SteticDesigner.Cli/bin/Debug/net48/stetic.exe`. `check` only reads. `generate` changes a single file. `gui.stetic` is the only source of truth: manual edits in a code file are replaced without a question. The project must be built first, because the properties and events of the controls are taken from the libraries.
 
-## Окно
+## Window
 
-`src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [файл или каталог проекта]`
+`src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [file or project folder]`
 
-Если передать файл вида, откроется сразу он. Щелчок по картинке или строке дерева выбирает элемент, при этом открывается его вкладка. Изменения `gui.stetic` подхватываются сами, после сборки проекта нажмите F5.
+If a view file is passed, that view opens at once. A click on the picture or on a tree row selects an element and switches to its tab. Changes of `gui.stetic` are picked up automatically; press F5 after building the project.
 
-Правка:
-- Контрол перетаскивается из вкладки «Контролы» на картинку или в дерево, двойной щелчок добавляет его к выбранному элементу
-- Элементы переносятся мышью, Alt+Вверх и Alt+Вниз меняют порядок, строки и столбцы таблиц добавляются из контекстного меню
-- Контролы сгруппированы по категории (атрибут `Category` класса или `objects.xml` библиотеки, как в палитре MonoDevelop) либо по namespace. Значки берутся из `objects.xml`, без них показан простой контур. Классы без категории лежат в группе «Прочие»
-- Пустые места коробок, таблиц и других контейнеров заштрихованы и видны в дереве. В них можно перетаскивать, вставлять и добавлять двойным щелчком. В коробке место добавляется из контекстного меню и убирается клавишей Del. В программе этих мест нет, поэтому точный макет виден со снятым флажком «Показывать пустые места»
-- В поле свойства Enter применяет значение, Shift+Enter вставляет перевод строки, Esc возвращает прежнее, ✕ убирает свойство из разметки
+Editing:
+- Drag a control from the Controls tab onto the picture or the tree, or double-click it to add it to the selected element
+- Elements are moved with the mouse, Alt+Up and Alt+Down change the order, table rows and columns are added from the context menu
+- Controls are grouped by category (the `Category` attribute of the class or `objects.xml` of the library, as in the MonoDevelop palette) or by namespace. Icons come from `objects.xml`; without one a simple outline is shown. Classes without a category are in the Other group
+- Empty slots of boxes, tables and other containers are hatched and shown in the tree. Controls can be dropped, pasted or added into them with a double click. In a box a slot is added from the context menu and removed with Del. The running program has no such slots, so clear "Show empty slots" to see the exact layout
+- In a property field Enter applies the value, Shift+Enter inserts a line break, Esc restores the previous value, ✕ removes the property from the markup
 - Ctrl+Z, Ctrl+Y, Ctrl+X, Ctrl+C, Ctrl+V, Del
-- Ctrl+S записывает `gui.stetic` и код только изменённых видов
+- Ctrl+S writes `gui.stetic` and the code of the changed views only
 
-Код всегда создаётся из разметки, ручные правки в нём заменяются. Если `gui.stetic` изменился на диске, чужие правки других видов объединяются с вашими, а для того же вида нужно выбрать версию.
+The code is always generated from the markup, and manual edits in it are replaced. If `gui.stetic` has changed on disk, changes of other views are merged with yours, and for the same view you choose which version to keep.
 
-Метод обработчика события в свой partial-класс пока нужно дописать вручную.
+The method of an event handler still has to be added to your partial class by hand.
 
-Запуск из IDE:
-- Visual Studio: Сервис, Внешние инструменты, аргументы `"$(ItemPath)"`
-- Rider: Settings, Tools, External Tools, аргументы `"$FilePath$"`
+Starting from an IDE:
+- Visual Studio: Tools, External Tools, arguments `"$(ItemPath)"`
+- Rider: Settings, Tools, External Tools, arguments `"$FilePath$"`
 
-Рисует отдельный 32-битный процесс `render/stetic-render.exe` с установленным GTK# 2.12.45. Классы самого проекта он не создаёт, вложенные виды рисует по их разметке.
+The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, with the installed GTK# 2.12.45. It does not create classes of the project itself; nested views are drawn from their markup.
 
-## Тесты
+## Tests
 
-`dotnet test`. Соответствие оригиналу проверяется на снимке Sample из `tests/SteticDesigner.Tests/Fixtures`. Известные расхождения и их причины лежат в `*.known.txt`, любое изменение этого списка роняет тест.
+`dotnet test`. Conformance with the original is checked on a snapshot of Sample in `tests/SteticDesigner.Tests/Fixtures`. Known differences and their reasons are in `*.known.txt`, and any change of this list fails the test.
 
-Отрисовка всех видов и окно проверяются на собранном Sample (только чтение). Другой путь задаёт переменная `SAMPLE_PROJECT`, без проекта эти тесты пропускаются.
+Drawing of all views and the window are tested on a built Sample, which is only read. The `SAMPLE_PROJECT` variable sets another path; without the project these tests are skipped.
 
-- Обновить снимок: `python -I tests/make-fixtures.py <stetic.exe> <каталог проекта> <имя>`
-- Принять новый список: `python -I tests/accept-differences.py <имя>`, затем вписать причины
+- Update the snapshot: `python -I tests/make-fixtures.py <stetic.exe> <project folder> <name>`
+- Accept a new list: `python -I tests/accept-differences.py <name>`, then fill in the reasons

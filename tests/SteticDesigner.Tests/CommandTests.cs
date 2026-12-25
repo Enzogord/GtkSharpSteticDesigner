@@ -9,7 +9,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Tests
 {
-	/// <summary>Консольная команда и защита ручных правок на временной копии маленького проекта.</summary>
+	/// <summary>The command line and the replacement of manual edits on a temporary copy of a small project.</summary>
 	public class CommandTests
 	{
 		private const string View = "Sample.Views.FilterView";

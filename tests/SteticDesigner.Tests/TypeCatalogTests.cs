@@ -42,7 +42,7 @@ namespace SteticDesigner.Tests
 			Assert.That(writer.ToString() == Fixture.Get("Sample").Text("types.txt"));
 		}
 
-		/// <summary>Снимок и установленный GTK# 2.12.45 должны описывать одни и те же контролы.</summary>
+		/// <summary>The snapshot and the installed GTK# 2.12.45 must describe the same controls.</summary>
 		[Test]
 		public void InstalledGtkMatchesSnapshot()
 		{

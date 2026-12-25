@@ -3,11 +3,11 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Tests
 {
-	/// <summary>Сверка с оригиналом стоит ровно столько, сколько стоит это сравнение.</summary>
+	/// <summary>The comparison with the original is worth exactly as much as this comparer.</summary>
 	public class CodeComparerTests
 	{
-		[TestCase("a = 1;", "a  =\n1; // пояснение")]
-		[TestCase("a = \"раздва\";", "a = \"раз\" +\n\t\"два\";")]
+		[TestCase("a = 1;", "a  =\n1; // note")]
+		[TestCase("a = \"onetwo\";", "a = \"one\" +\n\t\"two\";")]
 		[TestCase("a = @\"x\"\"y\nz\";", "a = \"x\\\"y\\nz\";")]
 		[TestCase("a = \"it's\";", "a = \"it\\'s\";")]
 		[TestCase("global::Gtk.Box w3 = b; w3.X = 1;", "Gtk.Box w7 = b; w7.X = 1;")]

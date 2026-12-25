@@ -13,7 +13,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Tests
 {
-	/// <summary>Поведение окна без самого окна, на копии маленького проекта.</summary>
+	/// <summary>The behaviour of the window without the window itself, on a copy of a small project.</summary>
 	public class DesignerModelTests
 	{
 		private const string View = "Sample.Views.FilterView";
@@ -55,7 +55,7 @@ namespace SteticDesigner.Tests
 			await model.ShowAsync(View);
 			Assert.That(model.Error, Is.Empty);
 			Assert.That(model.Picture.Png, Is.Not.Empty);
-			Assert.That(model.CodeStatus, Is.EqualTo("Код соответствует разметке"));
+			Assert.That(model.CodeStatus, Is.EqualTo("The code matches the markup"));
 			Assert.That(model.IsBusy, Is.False);
 		}
 
@@ -90,8 +90,8 @@ namespace SteticDesigner.Tests
 			await model.SelectAsync(node.Id);
 			Assert.That(model.Selected.Id, Is.EqualTo(node.Id));
 			Assert.That(model.Details.First().Value, Is.EqualTo(node.Id));
-			Assert.That(model.Details.Select(d => d.Group), Does.Contain("Размещение"));
-			await model.SelectAsync("нет такого");
+			Assert.That(model.Details.Select(d => d.Group), Does.Contain("Packing"));
+			await model.SelectAsync("no such element");
 			Assert.That(model.Selected.Id, Is.EqualTo(node.Id));
 		}
 
@@ -104,7 +104,7 @@ namespace SteticDesigner.Tests
 			EditStetic(t => t.Replace("<property name=\"Spacing\">6</property>", "<property name=\"Spacing\">60</property>"));
 			await model.ReloadAsync();
 			Assert.That(new[] { model.CurrentView, model.Selected.Id }, Is.EqualTo(new[] { View, id }));
-			Assert.That(model.CodeStatus, Does.StartWith("Код отличается"));
+			Assert.That(model.CodeStatus, Does.StartWith("Differences between the code"));
 			Assert.That(model.CodeDifferences, Is.Not.Empty);
 		}
 
@@ -162,7 +162,7 @@ namespace SteticDesigner.Tests
 		}
 	}
 
-	/// <summary>Ожидание и снимок окна в тестах.</summary>
+	/// <summary>Waiting and window screenshots in tests.</summary>
 	internal static class WindowPicture
 	{
 		public static void Wait(Task task)

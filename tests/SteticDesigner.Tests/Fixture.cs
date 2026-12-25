@@ -11,7 +11,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Tests
 {
-	/// <summary>Сохранённый снимок настоящего проекта: gui.stetic, код от MonoDevelop и сведения о контролах.</summary>
+	/// <summary>A saved snapshot of a real project: gui.stetic, the code from MonoDevelop and information about the controls.</summary>
 	public sealed class Fixture
 	{
 		private static readonly Dictionary<string, Lazy<Fixture>> all = new[] { "Sample", "Sample.Views" }
@@ -42,7 +42,7 @@ namespace SteticDesigner.Tests
 		public SteticDocument NewDocument() => SteticDocument.Parse(Files["gui.stetic"]);
 	}
 
-	/// <summary>Временный каталог проекта, удаляется после теста.</summary>
+	/// <summary>A temporary project folder, deleted after the test.</summary>
 	public sealed class TempProject : IDisposable
 	{
 		public readonly string Root = Path.Combine(Path.GetTempPath(), "stetic-" + Guid.NewGuid().ToString("N"));

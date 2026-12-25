@@ -4,7 +4,7 @@ using System.Text;
 
 namespace SteticDesigner.Core
 {
-	/// <summary>Запись значений так, как это делает CodeDom, которым пользовался Stetic.</summary>
+	/// <summary>Writes values the way CodeDom, which Stetic used, does.</summary>
 	internal static class CSharp
 	{
 		private const int MaxLineLength = 80;

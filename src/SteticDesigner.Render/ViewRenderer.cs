@@ -10,7 +10,7 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.Render
 {
-	/// <summary>Собирает вид из живых контролов GTK# в невидимом окне и снимает с него картинку.</summary>
+	/// <summary>Builds a view from live GTK# controls in an invisible window and takes a picture of it.</summary>
 	public sealed class ViewRenderer
 	{
 		private const int MaxDepth = 12;
@@ -41,7 +41,7 @@ namespace SteticDesigner.Render
 			this.library = library;
 			GLib.ExceptionManager.UnhandledException += e => {
 				e.ExitApplication = false;
-				problems?.Add("Ошибка внутри контрола: " + ((Exception)e.ExceptionObject).GetBaseException().Message);
+				problems?.Add("Error inside a control: " + ((Exception)e.ExceptionObject).GetBaseException().Message);
 			};
 		}
 
@@ -60,7 +60,7 @@ namespace SteticDesigner.Render
 
 			var view = request.Markup.Length > 0 ? Parse(request.Markup) : Document.FindView(request.View)?.Element;
 			if(view == null)
-				return new RenderResult { Error = "В gui.stetic нет вида " + request.View };
+				return new RenderResult { Error = "gui.stetic has no view " + request.View };
 
 			var window = new Gtk.Window(gtk_offscreen_window_new());
 			try {
@@ -81,7 +81,7 @@ namespace SteticDesigner.Render
 					Pump();
 				var handle = gtk_offscreen_window_get_pixbuf(window.Handle);
 				if(handle == IntPtr.Zero)
-					return new RenderResult { Error = "GTK не вернул картинку", Problems = problems };
+					return new RenderResult { Error = "GTK did not return a picture", Problems = problems };
 				using(var picture = new Gdk.Pixbuf(handle)) {
 					return new RenderResult {
 						Png = picture.SaveToBuffer("png"), Width = picture.Width, Height = picture.Height,
@@ -95,7 +95,7 @@ namespace SteticDesigner.Render
 			}
 		}
 
-		/// <summary>Значения свойств только что созданного контрола.</summary>
+		/// <summary>Property values of a newly created control.</summary>
 		public RenderResult Describe(string name)
 		{
 			var result = new RenderResult();
@@ -116,7 +116,7 @@ namespace SteticDesigner.Render
 				try {
 					result.Defaults[property.Name] = System.Convert.ToString(property.GetValue(widget, null), CultureInfo.InvariantCulture) ?? "";
 				} catch(Exception) {
-					// Значение недоступно, пока контрол не настроен
+					// The value is not available until the control is set up
 				}
 			}
 			widget.Destroy();
@@ -138,7 +138,7 @@ namespace SteticDesigner.Render
 
 		private static void Pump()
 		{
-			// Анимации и таймеры могут подкидывать события бесконечно
+			// Animations and timers can keep adding events forever
 			for(int i = 0; i < 2000 && Gtk.Application.EventsPending(); i++)
 				Gtk.Application.RunIteration(false);
 		}
@@ -148,7 +148,7 @@ namespace SteticDesigner.Render
 			if(!widget.IsMapped || !widget.TranslateCoordinates(window, 0, 0, out int x, out int y))
 				return default;
 			var visible = new Gdk.Rectangle(x, y, widget.Allocation.Width, widget.Allocation.Height);
-			// Прокрученное содержимое видно не целиком, остальное не должно ловить щелчки
+			// Scrolled contents are only partly visible, the rest must not catch clicks
 			for(var parent = widget.Parent; parent != null; parent = parent.Parent) {
 				if(parent is Gtk.ScrolledWindow && parent.TranslateCoordinates(window, 0, 0, out int left, out int top))
 					visible = Gdk.Rectangle.Intersect(visible, new Gdk.Rectangle(left, top, parent.Allocation.Width, parent.Allocation.Height));
@@ -185,12 +185,12 @@ namespace SteticDesigner.Render
 			}
 		}
 
-		#region Создание контролов
+		#region Creating controls
 
 		private static IEnumerable<XmlElement> Children(XmlElement element, string name) => element.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == name);
 		private static string Value(XmlElement element, string name) => Children(element, "property").FirstOrDefault(p => p.GetAttribute("name") == name)?.InnerText;
 
-		/// <summary>Окна, диалоги и пустые Bin заменяются коробкой: внутрь другого окна их не вложить.</summary>
+		/// <summary>Windows, dialogs and empty Bins are replaced with a box: they cannot be nested in another window.</summary>
 		private Gtk.Widget CreateRoot(XmlElement view, int depth)
 		{
 			var type = library.Find(view.GetAttribute("class"));
@@ -220,16 +220,16 @@ namespace SteticDesigner.Render
 			Gtk.Widget widget;
 			var view = Document.FindView(name);
 			if(view != null) {
-				widget = depth >= MaxDepth ? Placeholder(name, "слишком глубокая вложенность") : CreateRoot(view.Element, depth + 1);
+				widget = depth >= MaxDepth ? Placeholder(name, "nesting is too deep") : CreateRoot(view.Element, depth + 1);
 				Register(markup, widget, depth);
 				Hidden(markup, widget);
 				return widget;
 			}
 			var type = library.Find(name);
 			if(type == null)
-				widget = Placeholder(name, "класс не найден в библиотеках");
+				widget = Placeholder(name, "the class was not found in the libraries");
 			else if(library.IsOwn(type))
-				widget = Placeholder(name, "класс самого проекта без разметки");
+				widget = Placeholder(name, "a class of the project itself without markup");
 			else {
 				try {
 					widget = Instantiate(markup, type);
@@ -256,7 +256,7 @@ namespace SteticDesigner.Render
 
 		private Gtk.Widget Placeholder(string type, string reason)
 		{
-			problems.Add("Вместо " + type + " показана заглушка: " + reason);
+			problems.Add("Stub shown instead of " + type + ": " + reason);
 			var frame = new Gtk.Frame();
 			frame.Add(new Gtk.Label(type.Substring(type.LastIndexOf('.') + 1)));
 			return frame;
@@ -291,7 +291,7 @@ namespace SteticDesigner.Render
 				return (Gtk.Widget)Activator.CreateInstance(type, Number("Lower", 0), Number("Upper", 100), Number("StepIncrement", 1));
 			if(typeof(Gtk.RadioButton).IsAssignableFrom(type) || typeof(Gtk.Expander).IsAssignableFrom(type))
 				return (Gtk.Widget)Activator.CreateInstance(type, "");
-			throw new MissingMethodException("нет конструктора без аргументов");
+			throw new MissingMethodException("no constructor without arguments");
 		}
 
 		private static Gtk.ComboBox Fill(Gtk.ComboBox combo, XmlElement markup)
@@ -342,7 +342,7 @@ namespace SteticDesigner.Render
 				var widget = Create(content, depth);
 				try {
 					if(child.HasAttribute("internal-child") && parent is Gtk.Box box) {
-						// Кнопки диалога
+						// Dialog buttons
 						box.PackEnd(widget, false, true, 0);
 					} else if(role == "tab" && parent is Gtk.Notebook notebook) {
 						if(page == null)
@@ -363,12 +363,12 @@ namespace SteticDesigner.Render
 							SetProperties(parent[widget], packing);
 					}
 				} catch(Exception ex) {
-					problems.Add(content.GetAttribute("id") + " не добавлен в " + markup.GetAttribute("id") + ": " + ex.GetBaseException().Message);
+					problems.Add(content.GetAttribute("id") + " was not added to " + markup.GetAttribute("id") + ": " + ex.GetBaseException().Message);
 				}
 			}
 			foreach(var slot in empty.Where(s => s.Child == null))
 				AddEmpty(parent, slot);
-			// Пустые места забирают лишнее место, только если больше некому: иначе макет разойдётся с программой
+			// Empty slots take the extra space only if nothing else does, otherwise the layout would differ from the program
 			if(parent is Gtk.Box line && !(parent is Gtk.ButtonBox) && !line.Children.Any(c => !(c is EmptyArea) && ((Gtk.Box.BoxChild)line[c]).Expand))
 				foreach(var area in line.Children.OfType<EmptyArea>())
 					((Gtk.Box.BoxChild)line[area]).Expand = true;
@@ -383,7 +383,7 @@ namespace SteticDesigner.Render
 
 		private Gtk.Widget AddEmpty(Gtk.Container parent, EmptySlot slot)
 		{
-			// У составного контрола место может быть занято его собственным содержимым
+			// A composite control may fill the slot with its own contents
 			if(parent is Gtk.Bin bin && bin.Child != null)
 				return null;
 			var area = CreateEmpty(slot);
@@ -398,7 +398,7 @@ namespace SteticDesigner.Render
 			return area;
 		}
 
-		/// <summary>Пустое место: светлая штриховка в пунктирной рамке.</summary>
+		/// <summary>An empty slot: light hatching in a dashed frame.</summary>
 		private sealed class EmptyArea : Gtk.DrawingArea
 		{
 			public EmptyArea() => SetSizeRequest(20, 20);
@@ -422,7 +422,7 @@ namespace SteticDesigner.Render
 
 		#endregion
 
-		#region Свойства
+		#region Properties
 
 		private void SetProperties(object target, XmlElement markup)
 		{
@@ -446,12 +446,12 @@ namespace SteticDesigner.Render
 					if(value != null)
 						property.SetValue(target, value, null);
 				} catch(Exception ex) {
-					problems.Add("Свойство " + type.Name + "." + name + " не применено: " + ex.GetBaseException().Message);
+					problems.Add("Property " + type.Name + "." + name + " was not applied: " + ex.GetBaseException().Message);
 				}
 			}
 		}
 
-		/// <summary>Свойства ищутся от потомка к предку: у контролов бывают свойства, скрывающие базовые.</summary>
+		/// <summary>Properties are searched from the derived class to the base: controls sometimes have properties that hide the base ones.</summary>
 		private static PropertyInfo Find(Type type, string name)
 		{
 			for(; type != null; type = type.BaseType) {
@@ -506,7 +506,7 @@ namespace SteticDesigner.Render
 				}
 			} catch(Exception ex) when(ex is GLib.GException || ex is IOException || ex is ArgumentException) {
 			}
-			problems.Add("Не найдена картинка " + source);
+			problems.Add("Picture not found: " + source);
 			return null;
 		}
 

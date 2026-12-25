@@ -7,8 +7,8 @@ using System.Xml;
 namespace SteticDesigner.Core
 {
 	/// <summary>
-	/// Пустое место контейнера. Имя состоит из имени контейнера и номера либо ячейки: «hbox1/2», «table1/0,3».
-	/// Косая черта не встречается в именах элементов.
+	/// An empty slot of a container. Its name consists of the container name and an index or a cell: "hbox1/2", "table1/0,3".
+	/// A slash never occurs in element names.
 	/// </summary>
 	public sealed class EmptySlot
 	{
@@ -16,18 +16,18 @@ namespace SteticDesigner.Core
 		private static readonly HashSet<string> lines = new HashSet<string> { "HBox", "VBox", "HButtonBox", "VButtonBox", "Notebook" };
 
 		public string Id { get; private set; }
-		/// <summary>Номер среди детей. У таблицы не используется.</summary>
+		/// <summary>The index among the children. Not used for tables.</summary>
 		public int Index { get; private set; } = -1;
 		public int Row { get; private set; } = -1;
 		public int Column { get; private set; } = -1;
-		/// <summary>Узел child с placeholder. Null, если контейнер просто пуст. У таблицы узел с ячейкой не связан.</summary>
+		/// <summary>The child node with a placeholder. Null if the container is simply empty. In a table the node is not tied to a cell.</summary>
 		public XmlElement Child { get; private set; }
 		public bool IsCell => Row >= 0;
 
 		public static bool IsSlot(string id) => id != null && id.Contains("/");
 		public static string ContainerOf(string id) => id.Substring(0, id.IndexOf('/'));
 
-		/// <summary>Содержимое контейнера, без подписей и внутренних частей.</summary>
+		/// <summary>The contents of a container without labels and internal parts.</summary>
 		public static List<XmlElement> Children(XmlElement container) =>
 			container.Elements("child").Where(c => !c.HasAttribute("internal-child") && c["packing"]?.Value("type") == null).ToList();
 
@@ -47,7 +47,7 @@ namespace SteticDesigner.Core
 			return result;
 		}
 
-		/// <summary>Готовые составные контролы тоже наследуют коробки, но пустыми контейнерами не являются.</summary>
+		/// <summary>Ready-made composite controls also derive from boxes, but they are not empty containers.</summary>
 		private static string Kind(string type)
 		{
 			if(type.StartsWith("Gtk."))
