@@ -39,9 +39,11 @@ namespace SteticDesigner.Core
 		{
 			if(name == null)
 				return null;
-			if(!types.TryGetValue(name, out var type))
-				types[name] = type = Load(name);
-			return type;
+			lock(types) {
+				if(!types.TryGetValue(name, out var type))
+					types[name] = type = Load(name);
+				return type;
+			}
 		}
 
 		public IEnumerable<CatalogType> Chain(string name)

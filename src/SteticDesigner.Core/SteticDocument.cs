@@ -20,9 +20,22 @@ namespace SteticDesigner.Core
 			saved = element.OuterXml;
 		}
 
-		public XmlElement Element { get; }
+		public XmlElement Element { get; private set; }
+		/// <summary>Разметка в том виде, в каком она лежит на диске.</summary>
+		public string SavedMarkup => saved;
 		public string Id => Element.GetAttribute("id");
 		public bool IsModified => Element.OuterXml != saved;
+
+		/// <summary>Заменяет разметку вида целиком. Прежние ссылки на его элементы становятся недействительны.</summary>
+		public void Replace(string markup)
+		{
+			var source = new XmlDocument { PreserveWhitespace = true };
+			source.LoadXml(markup);
+			var element = (XmlElement)Element.OwnerDocument.ImportNode(source.DocumentElement, true);
+			Element.ParentNode.ReplaceChild(element, Element);
+			Element = element;
+		}
+
 		internal void MarkSaved() => saved = Element.OuterXml;
 	}
 
@@ -70,6 +83,30 @@ namespace SteticDesigner.Core
 		public static SteticDocument Parse(string xml) => new SteticDocument(xml, false);
 
 		public SteticView FindView(string id) => views.FirstOrDefault(v => v.Id == id);
+
+		/// <summary>
+		/// Переносит несохранённые правки в более свежую версию файла.
+		/// Возвращает виды, которые изменились и здесь, и там: они остаются в версии с диска.
+		/// </summary>
+		public IReadOnlyList<string> TransferChangesTo(SteticDocument fresh)
+		{
+			var conflicts = new List<string>();
+			foreach(var view in views.Where(v => v.IsModified)) {
+				var other = fresh.FindView(view.Id);
+				if(other != null && other.SavedMarkup == view.SavedMarkup)
+					other.Replace(view.Element.OuterXml);
+				else if(other == null || other.SavedMarkup != view.Element.OuterXml)
+					conflicts.Add(view.Id);
+			}
+			return conflicts;
+		}
+
+		/// <summary>Содержимое файла без несохранённых правок.</summary>
+		public byte[] SavedBytes()
+		{
+			var body = new UTF8Encoding(false).GetBytes(text);
+			return hasBom ? new byte[] { 0xEF, 0xBB, 0xBF }.Concat(body).ToArray() : body;
+		}
 
 		public byte[] ToBytes()
 		{

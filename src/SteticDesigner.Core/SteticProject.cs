@@ -157,13 +157,15 @@ namespace SteticDesigner.Core
 		/// Записывает код вида. Файл, который отличается по смыслу, без согласия не трогает:
 		/// в нём могут быть правки, сделанные руками.
 		/// </summary>
-		public bool Write(ViewCheck check, bool overwriteDifferent)
+		public bool Write(ViewCheck check, bool overwriteDifferent) => Write(Directory, check, overwriteDifferent);
+
+		public static bool Write(string directory, ViewCheck check, bool overwriteDifferent)
 		{
 			if(check.State == CodeState.Different && !overwriteDifferent)
 				return false;
 			if(check.State == CodeState.Same)
 				return true;
-			string file = check.Id == SharedFile ? Path.Combine(Directory, SharedFile) : CodeFile(check.Id);
+			string file = Path.Combine(directory, check.Id == SharedFile ? SharedFile : check.Id + ".cs");
 			bool bom = false;
 			string code = check.Code;
 			if(File.Exists(file)) {

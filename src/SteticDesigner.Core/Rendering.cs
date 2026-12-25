@@ -15,6 +15,8 @@ namespace SteticDesigner.Core
 		/// <summary>Элемент, который нужно показать: ради него открываются вкладки и раскрываются панели.</summary>
 		public string Reveal = "";
 		public bool ShowHidden;
+		/// <summary>Класс контрола, собственные значения свойств которого нужны. Вид при этом не рисуется.</summary>
+		public string Describe = "";
 
 		public void Write(BinaryWriter writer)
 		{
@@ -23,11 +25,13 @@ namespace SteticDesigner.Core
 			writer.Write(Markup);
 			writer.Write(Reveal);
 			writer.Write(ShowHidden);
+			writer.Write(Describe);
 			writer.Flush();
 		}
 
 		public static RenderRequest Read(BinaryReader reader) => new RenderRequest {
-			SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean()
+			SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean(),
+			Describe = reader.ReadString()
 		};
 	}
 
@@ -49,6 +53,7 @@ namespace SteticDesigner.Core
 		/// <summary>Видимые элементы: сначала внешние, затем вложенные.</summary>
 		public List<ElementBounds> Elements = new List<ElementBounds>();
 		public List<string> Problems = new List<string>();
+		public Dictionary<string, string> Defaults = new Dictionary<string, string>();
 
 		public void Write(BinaryWriter writer)
 		{
@@ -68,6 +73,11 @@ namespace SteticDesigner.Core
 			writer.Write(Problems.Count);
 			foreach(var problem in Problems)
 				writer.Write(problem);
+			writer.Write(Defaults.Count);
+			foreach(var pair in Defaults) {
+				writer.Write(pair.Key);
+				writer.Write(pair.Value);
+			}
 			writer.Flush();
 		}
 
@@ -81,6 +91,8 @@ namespace SteticDesigner.Core
 				result.Elements.Add(new ElementBounds { Id = reader.ReadString(), X = reader.ReadInt32(), Y = reader.ReadInt32(), Width = reader.ReadInt32(), Height = reader.ReadInt32() });
 			for(int i = reader.ReadInt32(); i > 0; i--)
 				result.Problems.Add(reader.ReadString());
+			for(int i = reader.ReadInt32(); i > 0; i--)
+				result.Defaults.Add(reader.ReadString(), reader.ReadString());
 			return result;
 		}
 
