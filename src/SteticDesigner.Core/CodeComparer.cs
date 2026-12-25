@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace SteticDesigner.Core
+{
+	/// <summary>
+	/// Сравнивает код по смыслу. Не различаются отступы, комментарии, запись и перенос строк,
+	/// приставка global:: и номера локальных переменных wN.
+	/// </summary>
+	public static class CodeComparer
+	{
+		public static bool AreEquivalent(string left, string right) => Normalize(left).SequenceEqual(Normalize(right));
+
+		/// <summary>Операторы, которые есть только в одном из вариантов: «-» в первом, «+» во втором.</summary>
+		public static IReadOnlyList<string> Differences(string left, string right)
+		{
+			var numberedLeft = Normalize(left);
+			var numberedRight = Normalize(right);
+			var a = WithoutNumbers(numberedLeft);
+			var b = WithoutNumbers(numberedRight);
+			var result = new List<string>();
+			var rest = b.GroupBy(s => s).ToDictionary(g => g.Key, g => g.Count());
+			foreach(var line in a) {
+				if(rest.TryGetValue(line, out int count) && count > 0)
+					rest[line] = count - 1;
+				else
+					result.Add("-" + line);
+			}
+			foreach(var line in b.Distinct())
+				result.AddRange(Enumerable.Repeat("+" + line, rest[line]));
+			if(result.Count == 0 && !numberedLeft.SequenceEqual(numberedRight))
+				result.Add("~порядок операторов или другая переменная: " + a.Where((s, i) => numberedLeft[i] != numberedRight[i]).First());
+			return result;
+		}
+
+		public static IReadOnlyList<string> Normalize(string code)
+		{
+			var statements = new List<string>();
+			var locals = new Dictionary<string, string>();
+			var current = new StringBuilder();
+			string pending = null;
+			bool plus = false;
+
+			void Flush()
+			{
+				if(pending != null)
+					current.Append('"').Append(pending.Replace("\r\n", "\n").Replace("\n", "\\n")).Append('"');
+				pending = null;
+				if(plus)
+					current.Append('+');
+				plus = false;
+			}
+
+			void Literal(string value)
+			{
+				if(pending != null && plus) {
+					pending += value;
+					plus = false;
+					return;
+				}
+				Flush();
+				pending = value;
+			}
+
+			void End()
+			{
+				Flush();
+				if(current.Length > 0)
+					statements.Add(current.ToString());
+				current.Clear();
+			}
+
+			int i = 0;
+			while(i < code.Length) {
+				char c = code[i];
+				if(char.IsWhiteSpace(c) || c == '\uFEFF') {
+					i++;
+				} else if(c == '/' && Next(code, i) == '/') {
+					while(i < code.Length && code[i] != '\n')
+						i++;
+				} else if(c == '"') {
+					Literal(ReadString(code, ref i, '"'));
+				} else if(c == '@' && Next(code, i) == '"') {
+					Literal(ReadVerbatim(code, ref i));
+				} else if(c == '\'') {
+					Flush();
+					current.Append('\'').Append(ReadString(code, ref i, '\'')).Append('\'');
+				} else if(char.IsLetter(c) || c == '_') {
+					Flush();
+					int start = i;
+					while(i < code.Length && (char.IsLetterOrDigit(code[i]) || code[i] == '_'))
+						i++;
+					string word = code.Substring(start, i - start);
+					if(word == "global" && string.CompareOrdinal(code, i, "::", 0, 2) == 0) {
+						i += 2;
+						continue;
+					}
+					if(word[0] == 'w' && word.Length > 1 && word.Skip(1).All(char.IsDigit)) {
+						if(!locals.TryGetValue(word, out var renamed))
+							locals[word] = renamed = "$" + (locals.Count + 1);
+						word = renamed;
+					}
+					if(current.Length > 0 && (char.IsLetterOrDigit(current[current.Length - 1]) || current[current.Length - 1] == '_'))
+						current.Append(' ');
+					current.Append(word);
+				} else if(c == '+' && pending != null && !plus && Next(code, i) != '=') {
+					plus = true;
+					i++;
+				} else if(c == ';' || c == '{' || c == '}') {
+					if(c != ';') {
+						End();
+						statements.Add(c.ToString());
+					} else {
+						End();
+					}
+					i++;
+				} else {
+					Flush();
+					current.Append(c);
+					i++;
+				}
+			}
+			End();
+			return RadioGroups(statements);
+		}
+
+		/// <summary>
+		/// Группу переключателя можно взять у любого её участника, Stetic выбирает его произвольно.
+		/// Здесь она всегда записывается через первого.
+		/// </summary>
+		private static List<string> RadioGroups(List<string> statements)
+		{
+			const string suffix = ".Group";
+			var first = new Dictionary<string, string>();
+			return statements.Select(s => {
+				int equals = s.IndexOf(suffix + "=", StringComparison.Ordinal);
+				if(equals <= 0)
+					return s;
+				string member = s.Substring(0, equals);
+				string value = s.Substring(equals + suffix.Length + 1);
+				string owner = value.EndsWith(suffix) ? value.Substring(0, value.Length - suffix.Length) : null;
+				if(owner == null || !first.TryGetValue(owner, out var root)) {
+					first[member] = member;
+					return s;
+				}
+				first[member] = root;
+				return member + suffix + "=" + root + suffix;
+			}).ToList();
+		}
+
+		/// <summary>Без номеров переменных: лишний элемент не должен попадать в список отличий вместе со всеми строками после себя.</summary>
+		private static IReadOnlyList<string> WithoutNumbers(IEnumerable<string> statements) =>
+			statements.Select(s => {
+				var result = new StringBuilder();
+				bool text = false;
+				for(int i = 0; i < s.Length; i++) {
+					if(s[i] == '"')
+						text = !text;
+					result.Append(s[i]);
+					if(!text && s[i] == '$')
+						while(i + 1 < s.Length && char.IsDigit(s[i + 1]))
+							i++;
+				}
+				return result.ToString();
+			}).ToList();
+
+		private static char Next(string code, int i) => i + 1 < code.Length ? code[i + 1] : '\0';
+
+		private static string ReadVerbatim(string code, ref int i)
+		{
+			var result = new StringBuilder();
+			for(i += 2; i < code.Length; i++) {
+				if(code[i] == '"') {
+					if(Next(code, i) != '"')
+						break;
+					i++;
+				}
+				result.Append(code[i]);
+			}
+			i++;
+			return result.ToString();
+		}
+
+		private static string ReadString(string code, ref int i, char quote)
+		{
+			var result = new StringBuilder();
+			for(i++; i < code.Length && code[i] != quote; i++) {
+				if(code[i] != '\\') {
+					result.Append(code[i]);
+					continue;
+				}
+				char c = code[++i];
+				switch(c) {
+					case 'n': result.Append('\n'); break;
+					case 'r': result.Append('\r'); break;
+					case 't': result.Append('\t'); break;
+					case '0': result.Append('\0'); break;
+					case 'u':
+						result.Append((char)Convert.ToInt32(code.Substring(i + 1, 4), 16));
+						i += 4;
+						break;
+					default: result.Append(c); break;
+				}
+			}
+			i++;
+			return result.ToString();
+		}
+	}
+}
