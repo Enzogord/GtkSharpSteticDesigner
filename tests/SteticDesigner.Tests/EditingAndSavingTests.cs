@@ -115,6 +115,32 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public async Task TextsFollowEditsAndMatchSavedFiles()
+		{
+			string saved = model.MarkupText, code = model.CodeText;
+			Assert.That(Read("gui.stetic"), Does.Contain(saved));
+			Assert.That(CodeComparer.Differences(Read(View + ".cs"), code), Is.Empty);
+			await Add();
+			Assert.That(model.MarkupText, Does.Contain("id=\"entry1\""));
+			Assert.That(model.CodeText, Does.Contain("this.entry1 = new global::Gtk.Entry();"));
+			string Part(string text, bool isCode) => model.FindSelected(text, isCode) is Tuple<int, int> part ? text.Substring(part.Item1, part.Item2) : null;
+			Assert.That(Part(model.MarkupText, false), Is.EqualTo("<widget class=\"Gtk.Entry\" id=\"entry1\">"));
+			Assert.That(Part(model.CodeText, true), Is.EqualTo("this.entry1 = new global::Gtk.Entry();"));
+			await model.SelectAsync(View);
+			Assert.That(Part(model.MarkupText, false), Does.Contain("id=\"" + View + "\""));
+			Assert.That(Part(model.CodeText, true), Is.EqualTo("partial class FilterView"));
+			await Save();
+			Assert.That(Read("gui.stetic"), Does.Contain(model.MarkupText));
+			Assert.That(Read(View + ".cs"), Is.EqualTo(model.CodeText));
+			await model.UndoAsync();
+			Assert.That(model.MarkupText, Is.EqualTo(saved));
+			Assert.That(model.CodeText, Is.EqualTo(code));
+			await model.ShowAsync(Other);
+			Assert.That(model.MarkupText, Does.Contain("id=\"" + Other + "\""));
+			Assert.That(model.CodeText, Does.Contain("partial class FilterListView"));
+		}
+
+		[Test]
 		public async Task SaveWritesMarkupAndCodeOfChangedViewOnly()
 		{
 			await Add();

@@ -23,9 +23,10 @@ namespace SteticDesigner.App
 		private void CanSave(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.IsModified == true;
 		private void CanUndo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanUndo == true;
 		private void CanRedo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanRedo == true;
-		private void CanEdit(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanEditSelected == true;
-		private void CanDelete(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanDeleteSelected == true;
-		private void CanPaste(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.Selected != null;
+		private void CanEdit(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanEditSelected == true && !IsReadingText;
+		private void CanDelete(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanDeleteSelected == true && !IsReadingText;
+		// Keys pressed in the text tabs must not change the view
+		private void CanPaste(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.Selected != null && !IsReadingText;
 
 		private async void OnSave(object sender, ExecutedRoutedEventArgs e)
 		{

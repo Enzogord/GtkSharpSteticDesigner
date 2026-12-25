@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Xml;
@@ -192,6 +193,7 @@ namespace SteticDesigner.App
 		private bool groupByNamespace;
 		private bool showHidden, showAll, showEmpty = true;
 		private int version;
+		private string codeView;
 
 		public DesignerModel(RenderClient renderer, Func<string, TypeCatalog> openCatalog)
 		{
@@ -542,6 +544,9 @@ namespace SteticDesigner.App
 		{
 			CodeStatus = "Checking the code...";
 			CodeDifferences = new string[0];
+			// The code of another view must not be shown while the new one is being generated
+			if(codeView != CurrentView)
+				SetCodeText(CurrentView, "");
 			Changed(nameof(CodeStatus));
 			var view = document.FindView(CurrentView);
 			string status;
@@ -552,6 +557,7 @@ namespace SteticDesigner.App
 					return;
 				// The markup is read right here and not in the background, because it may be edited
 				string code = ViewCodeGenerator.Generate(view.Element, types.Catalog).Code;
+				SetCodeText(view.Id, code);
 				bool modified = view.IsModified;
 				var check = await Task.Run(() => SteticProject.Compare(view.Id, CodeFile(view.Id), code));
 				differences = check.Differences;
@@ -560,6 +566,8 @@ namespace SteticDesigner.App
 					: check.State == CodeState.Same ? "The code matches the markup" : "Differences between the code and the markup: " + check.Differences.Count;
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
 				status = "The code cannot be checked: " + ex.Message;
+				if(ex is GenerationException && CurrentView == view.Id)
+					SetCodeText(view.Id, "// The code cannot be generated: " + ex.Message);
 			}
 			if(current != version && CurrentView != view.Id)
 				return;
@@ -567,6 +575,32 @@ namespace SteticDesigner.App
 			CodeDifferences = differences;
 			Changed(nameof(CodeStatus));
 			Changed(nameof(CodeDifferences));
+		}
+
+		/// <summary>The markup of the open view with unsaved edits, as it will be written to gui.stetic.</summary>
+		public string MarkupText => CurrentView == null || document?.FindView(CurrentView) == null ? "" : "  " + document.FindView(CurrentView).Element.OuterXml;
+
+		/// <summary>The code generated from the current markup of the open view. Saving writes it to the code file.</summary>
+		public string CodeText { get; private set; } = "";
+
+		private void SetCodeText(string view, string text)
+		{
+			codeView = view;
+			if(CodeText == text)
+				return;
+			CodeText = text;
+			Changed(nameof(CodeText));
+		}
+
+		/// <summary>The part of the markup or of the code where the selected element is described, null if there is none.</summary>
+		public Tuple<int, int> FindSelected(string text, bool isCode)
+		{
+			if(Selected == null)
+				return null;
+			string id = Regex.Escape(Selected.IsEmpty ? EmptySlot.ContainerOf(Selected.Id) : Selected.Id);
+			string pattern = !isCode ? "<widget [^>]*\\bid=\"" + id + "\"[^>]*>" : Selected == Root ? @"\bpartial class \w+" : @"\bthis\." + id + " = [^;]*;";
+			var match = Regex.Match(text, pattern);
+			return match.Success ? Tuple.Create(match.Index, match.Length) : null;
 		}
 
 		private string CodeFile(string view) => Path.Combine(Path.GetDirectoryName(SteticFile), view + ".cs");

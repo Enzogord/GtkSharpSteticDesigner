@@ -22,6 +22,7 @@ namespace SteticDesigner.App
 		private readonly DispatcherTimer reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
 		private FileSystemWatcher watcher;
 		private bool updating;
+		private readonly string[] revealed = new string[3];
 
 		public MainWindow() : this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "render", "stetic-render.exe")) { }
 
@@ -75,6 +76,10 @@ namespace SteticDesigner.App
 						break;
 					case nameof(DesignerModel.Selected):
 						Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(SelectInTree));
+						ShowText();
+						break;
+					case nameof(DesignerModel.CodeText):
+						ShowText();
 						break;
 					case nameof(DesignerModel.Picture):
 						ShowPicture();
@@ -123,6 +128,35 @@ namespace SteticDesigner.App
 			Canvas.Width = picture.Width;
 			Canvas.Height = picture.Height;
 		}
+
+		private void OnCenterTab(object sender, SelectionChangedEventArgs e)
+		{
+			if(e.Source == CenterTabs && model != null) {
+				Array.Clear(revealed, 0, revealed.Length);
+				ShowText();
+			}
+		}
+
+		/// <summary>Updates the visible text tab and goes to the selected element when another one has been selected.</summary>
+		private void ShowText()
+		{
+			int tab = CenterTabs.SelectedIndex;
+			if(tab < 1)
+				return;
+			bool isCode = tab == 2;
+			var view = isCode ? CodeTab : MarkupTab;
+			string text = isCode ? model.CodeText : model.MarkupText;
+			bool changed = view.Show(text);
+			var part = text.Length == 0 ? null : model.FindSelected(text, isCode);
+			string key = model.CurrentView + "/" + model.Selected?.Id;
+			if(part == null || revealed[tab] == key && !changed)
+				return;
+			// After an edit the same element is only marked again, without moving the text
+			view.Reveal(part.Item1, part.Item2, revealed[tab] != key);
+			revealed[tab] = key;
+		}
+
+		private bool IsReadingText => MarkupTab.IsKeyboardFocusWithin || CodeTab.IsKeyboardFocusWithin;
 
 		private void ShowSelection()
 		{
@@ -232,6 +266,10 @@ namespace SteticDesigner.App
 
 		private void OnFind(object sender, ExecutedRoutedEventArgs e)
 		{
+			if(CenterTabs.SelectedIndex > 0 && !LeftTabs.IsKeyboardFocusWithin) {
+				(CenterTabs.SelectedIndex == 2 ? CodeTab : MarkupTab).FocusFind();
+				return;
+			}
 			var box = LeftTabs.SelectedIndex == 1 ? PaletteBox : SearchBox;
 			box.Focus();
 			box.SelectAll();
