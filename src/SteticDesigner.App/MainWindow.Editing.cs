@@ -302,6 +302,45 @@ namespace SteticDesigner.App
 
 		#endregion
 
+		#region Resizing the view
+
+		private void OnResizeStarted(object sender, DragStartedEventArgs e)
+		{
+			// Esc must reach the edge, and an unfinished input must not be lost
+			CommitInput();
+			((Thumb)sender).Focus();
+		}
+
+		private Size ResizedBy(object sender, double x, double y) => model.ResizedBy(sender == ResizeBottom ? 0 : x, sender == ResizeRight ? 0 : y);
+
+		private void OnResizeDelta(object sender, DragDeltaEventArgs e)
+		{
+			// The edge stays in place until the button is released, so the offset is counted from the start
+			var size = ResizedBy(sender, e.HorizontalChange, e.VerticalChange);
+			ResizeFrame.Width = size.Width;
+			ResizeFrame.Height = size.Height;
+			ResizeText.Text = size.Width + " x " + size.Height;
+			ResizeFrame.Visibility = Visibility.Visible;
+		}
+
+		private async void OnResizeCompleted(object sender, DragCompletedEventArgs e)
+		{
+			bool moved = ResizeFrame.Visibility == Visibility.Visible;
+			ResizeFrame.Visibility = Visibility.Collapsed;
+			if(moved && !e.Canceled)
+				await model.ResizeAsync(new Size(ResizeFrame.Width, ResizeFrame.Height));
+		}
+
+		private void OnResizeKey(object sender, KeyEventArgs e)
+		{
+			if(e.Key != Key.Escape || !((Thumb)sender).IsDragging)
+				return;
+			((Thumb)sender).CancelDrag();
+			e.Handled = true;
+		}
+
+		#endregion
+
 		#region Saving
 
 		private async Task<bool> CanLeaveAsync()

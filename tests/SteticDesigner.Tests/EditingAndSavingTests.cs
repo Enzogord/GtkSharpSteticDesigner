@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -77,6 +78,40 @@ namespace SteticDesigner.Tests
 			Assert.That(model.CodeStatus, Is.EqualTo("The code matches the markup"));
 			await model.RedoAsync();
 			Assert.That(model.IsModified);
+		}
+
+		[Test]
+		public async Task ViewIsResized()
+		{
+			string Size() => model.Root.Markup.GetAttribute("design-size");
+			DetailRow Row(string name) => model.Details.Single(r => r.Name == name);
+			string old = Size();
+			await model.SelectAsync(View);
+			Assert.That(Row("Design width").Value + " " + Row("Design height").Value, Is.EqualTo(old));
+			Assert.That(model.Details.Select(r => r.Name), Does.Contain("WidthRequest").And.Contain("HeightRequest"));
+
+			int width = model.Picture.Width;
+			var size = model.ResizedBy(100, 0);
+			Assert.That(size.Width, Is.EqualTo(width + 100));
+			Assert.That(await model.ResizeAsync(size), model.Error);
+			Assert.That(model.Picture.Width, Is.EqualTo(width + 100));
+			Assert.That(Size(), Is.EqualTo(width + 100 + " " + old.Split(' ')[1]), "the height is left alone");
+			Assert.That(Row("Design width").Value, Is.EqualTo((width + 100).ToString()));
+
+			var smallest = model.ResizedBy(-9000, -9000);
+			Assert.That(new[] { (int)smallest.Width, (int)smallest.Height }, Is.EqualTo(new[] { model.Picture.MinWidth, model.Picture.MinHeight }));
+			await model.ResizeAsync(smallest);
+			Assert.That(new[] { model.Picture.Width, model.Picture.Height }, Is.EqualTo(new[] { (int)smallest.Width, (int)smallest.Height }));
+			await model.UndoAsync();
+			await model.UndoAsync();
+			Assert.That(Size(), Is.EqualTo(old));
+			Assert.That(model.IsModified, Is.False);
+
+			Assert.That(await model.CommitAsync(Row("Design height"), "tall"), Is.False);
+			Assert.That(await model.CommitAsync(Row("Design height"), "765"), model.Error);
+			Assert.That(model.Picture.Height, Is.EqualTo(765));
+			await Save();
+			Assert.That(ChangedFiles(), Is.EqualTo(new[] { "gui.stetic" }), "the size of a widget is not written to its code");
 		}
 
 		[Test]

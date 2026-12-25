@@ -43,8 +43,11 @@ namespace SteticDesigner.Core
 			var used = conventions.UsedProperties(type);
 			result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "Name", Value = widget.Id(), IsSet = true, IsUsual = true, IsReadOnly = isRoot });
 			result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "Class", Value = type, IsSet = true, IsUsual = true, IsReadOnly = true });
-			if(isRoot)
-				result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "DesignSize", Value = widget.GetAttribute("design-size"), IsSet = true, IsUsual = true });
+			if(isRoot) {
+				var size = widget.GetAttribute("design-size").Split(' ');
+				result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "DesignWidth", Value = size[0], IsSet = true, IsUsual = true });
+				result.Add(new PropertyEntry { Group = PropertyGroup.Element, Name = "DesignHeight", Value = size.Length > 1 ? size[1] : "", IsSet = true, IsUsual = true });
+			}
 
 			var entries = new Dictionary<string, PropertyEntry>();
 			PropertyEntry Add(string name, PropertyKind kind, params string[] options) =>
@@ -88,7 +91,7 @@ namespace SteticDesigner.Core
 				entry.IsSet = true;
 			}
 			foreach(var entry in entries.Values) {
-				entry.IsUsual = entry.IsSet || used.Contains(entry.Name) || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
+				entry.IsUsual = entry.IsSet || used.Contains(entry.Name) || entry.Name == "WidthRequest" || entry.Name == "HeightRequest" || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
 				entry.Default = entry.Name == "Visible" || entry.Name == "GeneratePublic" ? "True" : entry.Name == "HasDefault" ? "False" : entry.Name == "Tooltip" ? "" : null;
 				if(entry.Default == null && defaults != null && defaults.TryGetValue(entry.Name, out var value))
 					entry.Default = value;

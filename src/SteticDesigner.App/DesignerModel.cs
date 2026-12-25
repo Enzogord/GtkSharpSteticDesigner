@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Xml;
 using SteticDesigner.Core;
 
@@ -57,7 +58,7 @@ namespace SteticDesigner.App
 		public event PropertyChangedEventHandler PropertyChanged;
 
 		public PropertyEntry Entry { get; private set; }
-		public string Name => Entry.Name == "DesignSize" ? "Design size" : Entry.Name;
+		public string Name => Entry.Name == "DesignWidth" ? "Design width" : Entry.Name == "DesignHeight" ? "Design height" : Entry.Name;
 		public bool IsSet => Entry.IsSet;
 		public bool CanReset => Entry.IsSet && Entry.Group != PropertyGroup.Element && !(Entry.Group == PropertyGroup.Packing && Entry.Name == "Position");
 		public string Kind => Entry.IsReadOnly ? "ReadOnly" : Entry.Kind.ToString();
@@ -690,8 +691,10 @@ namespace SteticDesigner.App
 			bool reset = value.Length == 0 || value == row.Entry.Default;
 			return EditAsync(e => {
 				switch(row.Entry.Group) {
-					case PropertyGroup.Element when name == "DesignSize":
-						e.SetProperty(id, name, value);
+					case PropertyGroup.Element when name == "DesignWidth" || name == "DesignHeight":
+						if(!int.TryParse(value, out int side))
+							throw new EditException("The design size must be a whole number");
+						e.Resize(name == "DesignWidth" ? side : (int?)null, name == "DesignHeight" ? side : (int?)null);
 						break;
 					case PropertyGroup.Element:
 						e.Rename(id, value);
@@ -712,6 +715,23 @@ namespace SteticDesigner.App
 						e.SetSignal(id, name, value);
 						break;
 				}
+				return null;
+			});
+		}
+
+		/// <summary>The size the view gets when its edges are dragged by this many pixels.</summary>
+		public Size ResizedBy(double x, double y)
+		{
+			double Side(double size, double change, int min) => change == 0 ? size : Math.Round(Math.Min(ViewEditor.MaxDesignSize, Math.Max(Math.Max(1, min), size + change)));
+			return new Size(Side(Picture.Width, x, Picture.MinWidth), Side(Picture.Height, y, Picture.MinHeight));
+		}
+
+		/// <summary>Resizes the view. A side that looks the same keeps its value in the markup.</summary>
+		public Task<bool> ResizeAsync(Size size)
+		{
+			int? width = (int)size.Width == Picture.Width ? (int?)null : (int)size.Width, height = (int)size.Height == Picture.Height ? (int?)null : (int)size.Height;
+			return width == null && height == null ? Task.FromResult(true) : EditAsync(e => {
+				e.Resize(width, height);
 				return null;
 			});
 		}

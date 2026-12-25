@@ -159,12 +159,48 @@
       <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
       <Grid Grid.Column="2">
         <ScrollViewer x:Name="PictureScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#CBD1D8" Focusable="False">
-          <Grid x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16" MouseLeftButtonDown="OnPictureClick" MouseRightButtonDown="OnPictureClick" MouseMove="OnPictureDrag" AllowDrop="True" DragOver="OnPictureDragOver" DragLeave="OnDragLeave" Drop="OnPictureDrop" ContextMenu="{StaticResource ElementMenu}" Background="White">
-            <Image x:Name="PictureImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
-            <Border x:Name="Selection" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
-            <Border x:Name="DropMark" BorderBrush="#1B7F3B" Background="#331B7F3B" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+          <Grid x:Name="Sheet" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16">
+            <Grid.Resources>
+              <Style TargetType="Thumb">
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="ToolTip" Value="Drag to resize the view. Esc cancels" />
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                      <Border Background="Transparent">
+                        <Border x:Name="Grip" Width="9" Height="9" HorizontalAlignment="Center" VerticalAlignment="Center" Background="White" BorderBrush="#0A6CFF" BorderThickness="1.5" />
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A6CFF" /></Trigger>
+                        <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A6CFF" /></Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+                <EventSetter Event="DragStarted" Handler="OnResizeStarted" />
+                <EventSetter Event="DragDelta" Handler="OnResizeDelta" />
+                <EventSetter Event="DragCompleted" Handler="OnResizeCompleted" />
+                <EventSetter Event="KeyDown" Handler="OnResizeKey" />
+              </Style>
+            </Grid.Resources>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="14" /></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="14" /></Grid.ColumnDefinitions>
+            <Grid x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" MouseLeftButtonDown="OnPictureClick" MouseRightButtonDown="OnPictureClick" MouseMove="OnPictureDrag" AllowDrop="True" DragOver="OnPictureDragOver" DragLeave="OnDragLeave" Drop="OnPictureDrop" ContextMenu="{StaticResource ElementMenu}" Background="White">
+              <Image x:Name="PictureImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+              <Border x:Name="Selection" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+              <Border x:Name="DropMark" BorderBrush="#1B7F3B" Background="#331B7F3B" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+            </Grid>
+            <Thumb x:Name="ResizeRight" Grid.Column="1" Cursor="SizeWE" AutomationProperties.Name="Resize width" Visibility="Collapsed" />
+            <Thumb x:Name="ResizeBottom" Grid.Row="1" Cursor="SizeNS" AutomationProperties.Name="Resize height" Visibility="Collapsed" />
+            <Thumb x:Name="ResizeCorner" Grid.Row="1" Grid.Column="1" Cursor="SizeNWSE" AutomationProperties.Name="Resize width and height" Visibility="Collapsed" />
+            <Canvas IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" Width="0" Height="0">
+              <Border x:Name="ResizeFrame" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" Visibility="Collapsed" />
+            </Canvas>
           </Grid>
         </ScrollViewer>
+        <Border Visibility="{Binding Visibility, ElementName=ResizeFrame}" IsHitTestVisible="False" Background="#0A4FC0" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="12,5" CornerRadius="4">
+          <TextBlock x:Name="ResizeText" Foreground="White" FontSize="16" />
+        </Border>
         <TextBlock x:Name="Hint" Text="Open a project and select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
         <Border Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Background="#E6FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Padding="10,5" CornerRadius="4">
           <TextBlock Text="Drawing..." />

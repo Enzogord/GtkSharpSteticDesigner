@@ -187,8 +187,11 @@ namespace SteticDesigner.Tests
 			Fails(() => editor.SetProperty("cell", "MaxLength", "many"), "MaxLength");
 			Fails(() => editor.SetProperty("b", "Justify", "Sideways"), "Justify");
 			Fails(() => editor.SetProperty("b", "MnemonicWidget", "nobody"), "nobody");
-			Fails(() => editor.SetProperty("My.View", "DesignSize", "large"), "two numbers");
-			editor.SetProperty("My.View", "DesignSize", "640 480");
+			Fails(() => editor.Resize(0, null), "from 1 to");
+			Fails(() => editor.Resize(null, 8001), "from 1 to");
+			editor.Resize(640, null);
+			Assert.That(view.Element.GetAttribute("design-size"), Is.EqualTo("640 200"));
+			editor.Resize(null, 480);
 			Assert.That(view.Element.GetAttribute("design-size"), Is.EqualTo("640 480"));
 		}
 

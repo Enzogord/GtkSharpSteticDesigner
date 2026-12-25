@@ -23,6 +23,7 @@ If a view file is passed, that view opens at once. A click on the picture or on 
 Editing:
 - Drag a control from the Controls tab onto the picture or the tree, or double-click it to add it to the selected element
 - Elements are moved with the mouse, Alt+Up and Alt+Down change the order, table rows and columns are added from the context menu
+- The view is resized by dragging the handles at its right and bottom edges, or with "Design width" and "Design height" of its root element. A view cannot be smaller than its contents. For a window or dialog this is also its initial size in the program; for a widget it only affects the designer, and `WidthRequest` and `HeightRequest` set its minimum size in the program
 - Controls are grouped by category (the `Category` attribute of the class or `objects.xml` of the library, as in the MonoDevelop palette) or by namespace. Icons come from `objects.xml`; without one a simple outline is shown. Classes without a category are in the Other group
 - Empty slots of boxes, tables and other containers are hatched and shown in the tree. Controls can be dropped, pasted or added into them with a double click. In a box a slot is added from the context menu and removed with Del. The running program has no such slots, so clear "Show empty slots" to see the exact layout
 - In a property field Enter applies the value, Shift+Enter inserts a line break, Esc restores the previous value, ✕ removes the property from the markup

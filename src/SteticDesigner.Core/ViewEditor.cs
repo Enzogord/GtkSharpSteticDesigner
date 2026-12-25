@@ -24,6 +24,8 @@ namespace SteticDesigner.Core
 		private static readonly string[] singleChild = { "Gtk.Frame", "Gtk.Alignment", "Gtk.ScrolledWindow", "Gtk.Viewport", "Gtk.Expander", "Gtk.EventBox", "Gtk.Bin" };
 		private static readonly string[] scrollable = { "Gtk.TreeView", "Gtk.TextView", "Gtk.IconView", "Gtk.Viewport", "Gtk.Layout" };
 
+		/// <summary>The renderer does not draw larger pictures.</summary>
+		public const int MaxDesignSize = 8000;
 		/// <summary>MonoDevelop created a new box with this many slots.</summary>
 		private const int NewBoxSlots = 3;
 
@@ -105,12 +107,6 @@ namespace SteticDesigner.Core
 
 		public void SetProperty(string id, string name, string value) => Change(() => {
 			var widget = Find(id);
-			if(name == "DesignSize") {
-				if(!Regex.IsMatch(value, @"^\d{1,4} \d{1,4}$"))
-					throw new EditException("The design size is two numbers separated by a space, for example 800 600");
-				widget.SetAttribute("design-size", value);
-				return;
-			}
 			if(name == "MnemonicWidget" && Markup.Widgets(Root).All(w => w.Id() != value))
 				throw new EditException("There is no element " + value);
 			bool button = catalog.Is(widget.Class(), "Gtk.Button") && !catalog.Is(widget.Class(), "Gtk.CheckButton");
@@ -125,6 +121,16 @@ namespace SteticDesigner.Core
 				ButtonKind(widget, "TextAndIcon");
 			if(button && name == "StockId" && widget.Value("Type") != "StockItem")
 				ButtonKind(widget, "StockItem");
+		});
+
+		/// <summary>Changes the size of the view in the designer. Null keeps that side as it is.</summary>
+		public void Resize(int? width, int? height) => Change(() => {
+			foreach(var side in new[] { width, height })
+				if(side < 1 || side > MaxDesignSize)
+					throw new EditException("The design size must be from 1 to " + MaxDesignSize);
+			var old = Root.GetAttribute("design-size").Split(' ');
+			string Side(int? value, int index) => value?.ToString(CultureInfo.InvariantCulture) ?? (old.Length == 2 ? old[index] : "300");
+			Root.SetAttribute("design-size", Side(width, 0) + " " + Side(height, 1));
 		});
 
 		private void ButtonKind(XmlElement widget, string kind)

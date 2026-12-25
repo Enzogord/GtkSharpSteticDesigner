@@ -104,6 +104,11 @@ namespace SteticDesigner.App
 		private void ShowPicture()
 		{
 			var picture = model.Picture;
+			// The picture may have changed while an edge was being dragged
+			foreach(var edge in new[] { ResizeRight, ResizeBottom, ResizeCorner }) {
+				edge.CancelDrag();
+				edge.Visibility = picture == null || picture.Png.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+			}
 			if(picture == null || picture.Png.Length == 0) {
 				PictureImage.Source = null;
 				Canvas.Width = Canvas.Height = 0;

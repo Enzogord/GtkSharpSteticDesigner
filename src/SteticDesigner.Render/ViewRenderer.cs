@@ -14,7 +14,7 @@ namespace SteticDesigner.Render
 	public sealed class ViewRenderer
 	{
 		private const int MaxDepth = 12;
-		private const int MaxSize = 8000;
+		private const int MaxSize = ViewEditor.MaxDesignSize;
 
 		private static readonly HashSet<string> skipped = new HashSet<string> {
 			"MemberName", "Visible", "HasDefault", "MnemonicWidget", "Group", "Type", "Icon", "StockId", "ResponseId", "AutoSize", "type",
@@ -84,7 +84,7 @@ namespace SteticDesigner.Render
 					return new RenderResult { Error = "GTK did not return a picture", Problems = problems };
 				using(var picture = new Gdk.Pixbuf(handle)) {
 					return new RenderResult {
-						Png = picture.SaveToBuffer("png"), Width = picture.Width, Height = picture.Height,
+						Png = picture.SaveToBuffer("png"), Width = picture.Width, Height = picture.Height, MinWidth = natural.Width, MinHeight = natural.Height,
 						Elements = elements.Select(e => Bounds(e.Key, e.Value, window)).Where(b => b.Width > 0).ToList(),
 						Problems = problems.Distinct().ToList()
 					};

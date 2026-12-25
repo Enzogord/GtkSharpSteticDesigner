@@ -65,6 +65,13 @@ namespace SteticDesigner.Tests
 		private static ElementBounds Of(RenderResult result, string id) => result.Elements.Single(e => e.Id == id);
 
 		[Test]
+		public void PictureIsNotSmallerThanItsContents()
+		{
+			var result = Render(C(W("Gtk.Button", "x", P("WidthRequest", "555") + P("HeightRequest", "444"))), size: "10 10");
+			Assert.That(new[] { result.Width, result.Height, result.MinWidth, result.MinHeight }, Is.EqualTo(new[] { 555, 444, 555, 444 }));
+		}
+
+		[Test]
 		public void PictureHasDesignSizeAndContent()
 		{
 			var result = Render(C(W("Gtk.Label", "l", P("LabelProp", "Text"))));

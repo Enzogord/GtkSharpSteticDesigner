@@ -53,6 +53,8 @@ namespace SteticDesigner.Core
 		public string Error = "";
 		public byte[] Png = new byte[0];
 		public int Width, Height;
+		/// <summary>The view cannot be drawn smaller than this, its contents would not fit.</summary>
+		public int MinWidth, MinHeight;
 		/// <summary>Visible elements: outer ones first, then nested ones.</summary>
 		public List<ElementBounds> Elements = new List<ElementBounds>();
 		public List<string> Problems = new List<string>();
@@ -65,6 +67,8 @@ namespace SteticDesigner.Core
 			writer.Write(Png);
 			writer.Write(Width);
 			writer.Write(Height);
+			writer.Write(MinWidth);
+			writer.Write(MinHeight);
 			writer.Write(Elements.Count);
 			foreach(var e in Elements) {
 				writer.Write(e.Id);
@@ -90,6 +94,8 @@ namespace SteticDesigner.Core
 			result.Png = reader.ReadBytes(reader.ReadInt32());
 			result.Width = reader.ReadInt32();
 			result.Height = reader.ReadInt32();
+			result.MinWidth = reader.ReadInt32();
+			result.MinHeight = reader.ReadInt32();
 			for(int i = reader.ReadInt32(); i > 0; i--)
 				result.Elements.Add(new ElementBounds { Id = reader.ReadString(), X = reader.ReadInt32(), Y = reader.ReadInt32(), Width = reader.ReadInt32(), Height = reader.ReadInt32() });
 			for(int i = reader.ReadInt32(); i > 0; i--)
