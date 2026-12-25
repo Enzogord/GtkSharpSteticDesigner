@@ -93,15 +93,6 @@ namespace SteticDesigner.App
 		public string Namespace => Type.Contains(".") ? Type.Substring(0, Type.LastIndexOf('.')) : "";
 	}
 
-	public enum SaveChoice { Overwrite, MarkupOnly, Cancel }
-
-	/// <summary>Вид, в файле которого есть код, отсутствующий в разметке.</summary>
-	public sealed class CodeLoss
-	{
-		public string View;
-		public IReadOnlyList<string> Lines;
-	}
-
 	/// <summary>Состояние окна без самого окна: что открыто, выбрано, нарисовано и изменено.</summary>
 	public sealed class DesignerModel : INotifyPropertyChanged, IDisposable
 	{
@@ -636,11 +627,8 @@ namespace SteticDesigner.App
 
 		#region Сохранение
 
-		/// <summary>
-		/// Записывает разметку и код изменённых видов. Если в файлах кода есть то, чего не было в разметке,
-		/// решение принимает вызывающий.
-		/// </summary>
-		public async Task<bool> SaveAsync(Func<IReadOnlyList<CodeLoss>, SaveChoice> choose)
+		/// <summary>Записывает разметку и код изменённых видов. Код всегда пересоздаётся из разметки.</summary>
+		public async Task<bool> SaveAsync()
 		{
 			if(!IsModified)
 				return true;
@@ -652,32 +640,14 @@ namespace SteticDesigner.App
 				var types = (await tools).Catalog;
 				string folder = Path.GetDirectoryName(SteticFile);
 				var changed = ModifiedViews.Where(id => document.FindView(id) != null).Select(id => document.FindView(id)).ToList();
-				var saved = SteticDocument.Parse(document.SavedBytes());
-				var checks = new List<ViewCheck>();
-				var losses = new List<CodeLoss>();
-				foreach(var view in changed) {
-					if(!pendingCode.Contains(view.Id)) {
-						var old = SteticProject.Compare(view.Id, CodeFile(view.Id), ViewCodeGenerator.Generate(saved.FindView(view.Id).Element, types).Code);
-						var lost = old.Differences.Where(d => d.StartsWith("-")).ToList();
-						if(lost.Count > 0)
-							losses.Add(new CodeLoss { View = view.Id, Lines = lost });
-					}
-					checks.Add(SteticProject.Compare(view.Id, CodeFile(view.Id), ViewCodeGenerator.Generate(view.Element, types).Code));
-				}
-				string shared = Path.Combine(folder, SteticProject.SharedFile);
-				if(SteticProject.Compare(SteticProject.SharedFile, shared, SharedCodeGenerator.Generate(saved)).State == CodeState.Same)
-					checks.Add(SteticProject.Compare(SteticProject.SharedFile, shared, SharedCodeGenerator.Generate(document)));
-
-				var choice = losses.Count == 0 ? SaveChoice.Overwrite : choose(losses);
-				if(choice == SaveChoice.Cancel)
-					return false;
-				if(choice == SaveChoice.MarkupOnly)
-					checks.RemoveAll(c => losses.Any(l => l.View == c.Id));
+				// Весь код создаётся до первой записи: ошибка в одном виде не оставит проект сохранённым наполовину
+				var checks = changed.Select(view => SteticProject.Compare(view.Id, CodeFile(view.Id), ViewCodeGenerator.Generate(view.Element, types).Code)).ToList();
+				checks.Add(SteticProject.Compare(SteticProject.SharedFile, Path.Combine(folder, SteticProject.SharedFile), SharedCodeGenerator.Generate(document)));
 				document.Save(SteticFile);
 				pendingCode.Clear();
 				pendingCode.UnionWith(checks.Select(c => c.Id).Where(id => id != SteticProject.SharedFile));
 				foreach(var check in checks) {
-					SteticProject.Write(folder, check, true);
+					SteticProject.Write(folder, check);
 					pendingCode.Remove(check.Id);
 				}
 				Error = "";

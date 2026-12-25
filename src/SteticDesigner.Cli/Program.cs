@@ -13,7 +13,7 @@ namespace SteticDesigner.Cli
 		public const int Failure = 2;
 
 		private const string Usage = "stetic check <проект> [вид]              сверить код с разметкой, ничего не записывая\n"
-			+ "stetic generate <проект> <вид> [--force]  создать код вида; --force заменяет отличающийся файл\n"
+			+ "stetic generate <проект> <вид>            создать код вида, прежний файл заменяется\n"
 			+ "stetic snapshot <проект> <файл>           сохранить сведения о контролах\n"
 			+ "Проект: каталог, gui.stetic или любой файл внутри проекта. Для общего файла вид называется generated.cs.\n"
 			+ "Коды возврата: 0 — успешно, 1 — есть расхождения, 2 — ошибка.";
@@ -26,25 +26,23 @@ namespace SteticDesigner.Cli
 
 		public static int Run(string[] args, TextWriter output, TextWriter error, Func<string, SteticProject> open)
 		{
-			bool force = args.Contains("--force");
-			var values = args.Where(a => a != "--force").ToArray();
-			if(values.Length < 2) {
+			if(args.Length < 2) {
 				error.WriteLine(Usage);
 				return Failure;
 			}
 			try {
-				using(var project = open(values[1])) {
+				using(var project = open(args[1])) {
 					foreach(var problem in project.Problems)
 						error.WriteLine(problem);
-					switch(values[0]) {
-						case "check" when values.Length <= 3:
-							return Check(project, values.Skip(2).FirstOrDefault(), output, error);
-						case "generate" when values.Length == 3:
-							return Generate(project, values[2], force, output, error);
-						case "snapshot" when values.Length == 3:
+					switch(args[0]) {
+						case "check" when args.Length <= 3:
+							return Check(project, args.Skip(2).FirstOrDefault(), output, error);
+						case "generate" when args.Length == 3:
+							return Generate(project, args[2], output, error);
+						case "snapshot" when args.Length == 3:
 							foreach(var view in project.Document.Views)
 								ViewCodeGenerator.Generate(view.Element, project.Catalog);
-							using(var writer = new StreamWriter(values[2], false, new UTF8Encoding(false)))
+							using(var writer = new StreamWriter(args[2], false, new UTF8Encoding(false)))
 								project.Catalog.WriteSnapshot(writer);
 							return Success;
 					}
@@ -88,7 +86,7 @@ namespace SteticDesigner.Cli
 			return failed > 0 ? Failure : different > 0 ? HasDifferences : Success;
 		}
 
-		private static int Generate(SteticProject project, string id, bool force, TextWriter output, TextWriter error)
+		private static int Generate(SteticProject project, string id, TextWriter output, TextWriter error)
 		{
 			var check = Find(project, id);
 			foreach(var warning in check.Warnings)
@@ -97,11 +95,7 @@ namespace SteticDesigner.Cli
 				output.WriteLine(id + ": код уже соответствует разметке");
 				return Success;
 			}
-			if(!project.Write(check, force)) {
-				Print(check, output, int.MaxValue);
-				error.WriteLine("Файл отличается от разметки и не изменён. Возможно, его правили руками. Чтобы заменить, добавьте --force.");
-				return HasDifferences;
-			}
+			project.Write(check);
 			output.WriteLine(id + ": код записан");
 			return Success;
 		}

@@ -153,18 +153,13 @@ namespace SteticDesigner.Core
 			return result;
 		}
 
-		/// <summary>
-		/// Записывает код вида. Файл, который отличается по смыслу, без согласия не трогает:
-		/// в нём могут быть правки, сделанные руками.
-		/// </summary>
-		public bool Write(ViewCheck check, bool overwriteDifferent) => Write(Directory, check, overwriteDifferent);
+		/// <summary>Записывает код вида. Источник истины только разметка: ручные правки файла заменяются.</summary>
+		public void Write(ViewCheck check) => Write(Directory, check);
 
-		public static bool Write(string directory, ViewCheck check, bool overwriteDifferent)
+		public static void Write(string directory, ViewCheck check)
 		{
-			if(check.State == CodeState.Different && !overwriteDifferent)
-				return false;
 			if(check.State == CodeState.Same)
-				return true;
+				return;
 			string file = Path.Combine(directory, check.Id == SharedFile ? SharedFile : check.Id + ".cs");
 			bool bom = false;
 			string code = check.Code;
@@ -175,7 +170,6 @@ namespace SteticDesigner.Core
 					code = code.Replace("\n", "\r\n");
 			}
 			SafeFile.Write(file, new UTF8Encoding(bom).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(code)).ToArray());
-			return true;
 		}
 	}
 }

@@ -65,13 +65,11 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
-		public void ManualEditIsNotOverwrittenWithoutForce()
+		public void ManualEditIsReplaced()
 		{
 			Edit(t => t.Replace("Spacing = 6", "Spacing = 7"));
 			var before = Contents();
-			Assert.That(Run("generate", project.Root, View), Is.EqualTo(Program.HasDifferences));
-			Assert.That(Contents(), Is.EqualTo(before));
-			Assert.That(Run("generate", project.Root, View, "--force"), Is.EqualTo(Program.Success));
+			Assert.That(Run("generate", project.Root, View), Is.EqualTo(Program.Success));
 			Assert.That(Changed(before), Is.EqualTo(new[] { View + ".cs" }));
 			Assert.That(Run("check", project.Root), Is.EqualTo(Program.Success));
 		}
@@ -99,7 +97,7 @@ namespace SteticDesigner.Tests
 		{
 			string text = fixture.Text(View + ".cs").Replace("Spacing = 6", "Spacing = 7").Replace("\n", windows ? "\r\n" : "\n");
 			File.WriteAllText(project.File(View + ".cs"), text, new UTF8Encoding(windows));
-			Run("generate", project.Root, View, "--force");
+			Run("generate", project.Root, View);
 			var bytes = File.ReadAllBytes(project.File(View + ".cs"));
 			Assert.That(bytes[0] == 0xEF, Is.EqualTo(windows));
 			Assert.That(Encoding.UTF8.GetString(bytes).Contains("\r\n"), Is.EqualTo(windows));

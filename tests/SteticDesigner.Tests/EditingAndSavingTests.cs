@@ -24,8 +24,6 @@ namespace SteticDesigner.Tests
 		private readonly Fixture fixture = Fixture.Get("Sample.Views");
 		private TempProject project;
 		private DesignerModel model;
-		private List<CodeLoss> asked;
-		private SaveChoice answer;
 
 		[SetUp]
 		public async Task SetUp()
@@ -35,8 +33,6 @@ namespace SteticDesigner.Tests
 				File.WriteAllBytes(project.File(file.Key), file.Value);
 			// Каталог большого проекта знает и стандартные контролы
 			model = new DesignerModel(new RenderClient(Paths.Renderer), f => new JoinedCatalog(fixture.NewCatalog(), Fixture.Get("Sample").NewCatalog()));
-			asked = new List<CodeLoss>();
-			answer = SaveChoice.Overwrite;
 			await model.OpenAsync(project.File(View + ".cs"));
 		}
 
@@ -56,10 +52,7 @@ namespace SteticDesigner.Tests
 
 		private string Box => model.Root.All().First(n => n.Type.EndsWith("VBox")).Id;
 		private Task<bool> Add(string type = "Gtk.Entry") => model.EditAsync(e => e.Add(type, Box, Place.Inside));
-		private Task<bool> Save() => model.SaveAsync(losses => {
-			asked.AddRange(losses);
-			return answer;
-		});
+		private Task<bool> Save() => model.SaveAsync();
 		private string Read(string name) => File.ReadAllText(project.File(name));
 		private string[] ChangedFiles() => Directory.GetFiles(project.GtkGui).Select(Path.GetFileName)
 			.Where(f => !fixture.Files.TryGetValue(f, out var old) || !old.SequenceEqual(File.ReadAllBytes(project.File(f)))).OrderBy(f => f, StringComparer.Ordinal).ToArray();
@@ -91,7 +84,6 @@ namespace SteticDesigner.Tests
 		{
 			await Add();
 			Assert.That(await Save(), Is.True, model.Error);
-			Assert.That(asked, Is.Empty);
 			Assert.That(ChangedFiles(), Is.EqualTo(new[] { View + ".cs", "gui.stetic" }));
 			Assert.That(Read(View + ".cs"), Does.Contain("this.entry1 = new global::Gtk.Entry();"));
 			Assert.That(model.IsModified, Is.False);
@@ -104,27 +96,15 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
-		public async Task ManualCodeIsAskedAbout()
+		public async Task ManualCodeIsReplaced()
 		{
 			string file = project.File(View + ".cs");
 			File.WriteAllText(file, Read(View + ".cs").Replace("protected virtual void Build()\n\t\t{\n", "protected virtual void Build()\n\t\t{\n\t\t\tManual();\n"));
-			string manual = Read(View + ".cs");
+			Assert.That(Read(View + ".cs"), Does.Contain("Manual"));
 			await Add();
-
-			answer = SaveChoice.Cancel;
-			Assert.That(await Save(), Is.False);
-			Assert.That(asked.Single().Lines, Is.EqualTo(new[] { "-Manual()" }));
-			Assert.That(Read("gui.stetic"), Is.EqualTo(fixture.Text("gui.stetic")));
-
-			answer = SaveChoice.MarkupOnly;
-			Assert.That(await Save(), Is.True);
-			Assert.That(Read(View + ".cs"), Is.EqualTo(manual));
-			Assert.That(Read("gui.stetic"), Does.Contain("entry1"));
-
-			await Add();
-			answer = SaveChoice.Overwrite;
-			Assert.That(await Save(), Is.True);
-			Assert.That(Read(View + ".cs"), Does.Not.Contain("Manual").And.Contain("entry2"));
+			Assert.That(await Save(), Is.True, model.Error);
+			Assert.That(Read(View + ".cs"), Does.Not.Contain("Manual").And.Contain("entry1"));
+			Assert.That(model.CodeStatus, Is.EqualTo("Код соответствует разметке"));
 		}
 
 		[Test]

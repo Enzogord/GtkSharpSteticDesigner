@@ -29,7 +29,7 @@ namespace SteticDesigner.App
 		private async void OnSave(object sender, ExecutedRoutedEventArgs e)
 		{
 			CommitInput();
-			await model.SaveAsync(AskAboutLosses);
+			await model.SaveAsync();
 		}
 
 		private async void OnUndo(object sender, ExecutedRoutedEventArgs e) => await model.UndoAsync();
@@ -293,22 +293,13 @@ namespace SteticDesigner.App
 
 		#region Сохранение
 
-		private SaveChoice AskAboutLosses(IReadOnlyList<CodeLoss> losses)
-		{
-			string details = string.Join("\n\n", losses.Select(l => l.View + "\n" + string.Join("\n", l.Lines.Take(8).Select(d => "    " + d.Substring(1)))
-				+ (l.Lines.Count > 8 ? "\n    и ещё " + (l.Lines.Count - 8) : "")));
-			var answer = MessageBox.Show(this, "В файлах кода есть строки, которых нет в разметке. Если пересоздать код, они пропадут:\n\n" + details
-				+ "\n\nДа: пересоздать код\nНет: сохранить только gui.stetic, код этих видов не трогать\nОтмена: ничего не сохранять", "Код правили отдельно от разметки", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
-			return answer == MessageBoxResult.Yes ? SaveChoice.Overwrite : answer == MessageBoxResult.No ? SaveChoice.MarkupOnly : SaveChoice.Cancel;
-		}
-
 		private async Task<bool> CanLeaveAsync()
 		{
 			CommitInput();
 			if(!model.IsModified)
 				return true;
 			var answer = MessageBox.Show(this, "Сохранить изменения?\n\n" + string.Join("\n", model.ModifiedViews), "Дизайнер Stetic", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-			return answer == MessageBoxResult.No || answer == MessageBoxResult.Yes && await model.SaveAsync(AskAboutLosses);
+			return answer == MessageBoxResult.No || answer == MessageBoxResult.Yes && await model.SaveAsync();
 		}
 
 		private async void OnClosing(object sender, CancelEventArgs e)
