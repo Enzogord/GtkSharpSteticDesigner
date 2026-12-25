@@ -37,13 +37,13 @@ namespace SteticDesigner.Core
 		}
 
 		/// <summary>The same statements as in Differences, in the order of the code. The old and the new value of one property stand together.</summary>
-		public static IReadOnlyList<string> Ordered(string left, string right)
+		public static IReadOnlyList<DiffLine> Ordered(string left, string right)
 		{
 			var rest = Differences(left, right).GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
 			string Key(string line) => WithoutNumbers(new[] { line })[0];
 			var changes = new List<Change>();
 			int block = 0;
-			foreach(var line in LineDiff.Compare(string.Join("\n", Normalize(left)), string.Join("\n", Normalize(right)), Key)) {
+			foreach(var line in Compare(left, right, Key)) {
 				if(line.Change == LineChange.Same) {
 					block++;
 					continue;
@@ -53,7 +53,7 @@ namespace SteticDesigner.Core
 				if(!rest.TryGetValue(sign + Key(line.Text), out int count) || count == 0)
 					continue;
 				rest[sign + Key(line.Text)] = count - 1;
-				changes.Add(new Change { Line = sign + WithNames(line.Text), Target = target.Match(line.Text).Groups[1].Value, Block = block });
+				changes.Add(new Change { Line = line, Target = target.Match(line.Text).Groups[1].Value, Block = block });
 			}
 
 			// A property may be set in another place now. The names of local variables mean nothing outside of their place
@@ -62,7 +62,7 @@ namespace SteticDesigner.Core
 				if(removed.TryGetValue(added.Target, out var old))
 					added.Block = old.Block;
 
-			var result = new List<string>();
+			var result = new List<DiffLine>();
 			foreach(var group in changes.GroupBy(c => c.Block).OrderBy(g => g.Key)) {
 				var items = group.Where(c => !c.IsAdded).ToList();
 				var paired = new HashSet<Change>();
@@ -72,6 +72,8 @@ namespace SteticDesigner.Core
 					items.Insert(after == null ? items.Count : items.IndexOf(after) + 1, added);
 					previous = added;
 				}
+				foreach(var item in items)
+					item.Line.Text = WithNames(item.Line.Text);
 				result.AddRange(items.Select(c => c.Line));
 			}
 			return result;
@@ -82,27 +84,45 @@ namespace SteticDesigner.Core
 
 		private sealed class Change
 		{
-			public string Line, Target;
+			public DiffLine Line;
+			public string Target;
 			public int Block;
-			public bool IsAdded => Line[0] == '+';
+			public bool IsAdded => Line.Change == LineChange.Added;
 			public string Element => Target.Contains(".") ? Target.Substring(0, Target.LastIndexOf('.')) : Target;
+		}
+
+		/// <summary>Compares the statements in their order. The numbers are those of the code lines where the statements begin.</summary>
+		private static IReadOnlyList<DiffLine> Compare(string left, string right, Func<string, string> key)
+		{
+			List<int> leftLines = new List<int>(), rightLines = new List<int>();
+			var result = LineDiff.Compare(string.Join("\n", Normalize(left, leftLines)), string.Join("\n", Normalize(right, rightLines)), key);
+			foreach(var line in result) {
+				var numbers = line.Change == LineChange.Removed ? leftLines : rightLines;
+				line.Number = numbers.Count == 0 ? 0 : numbers[line.Number - 1];
+			}
+			return result;
 		}
 
 		/// <summary>Gives the local variables names like in the generated code.</summary>
 		private static string WithNames(string statement) => Regex.Replace(statement, @"\$(\d+)", "w$1");
 
 		/// <summary>The statements that stand in another place or use another variable: "-" as in the first version, "+" as in the second, " " are their neighbours.</summary>
-		public static IReadOnlyList<string> Moved(string left, string right)
+		public static IReadOnlyList<DiffLine> Moved(string left, string right)
 		{
-			string Text(string code) => string.Join("\n", Normalize(code).Select(WithNames));
-			var lines = LineDiff.Compare(Text(left), Text(right));
+			var lines = Compare(left, right, null);
+			foreach(var line in lines)
+				line.Text = WithNames(line.Text);
 			bool IsChanged(int i) => i >= 0 && i < lines.Count && lines[i].Change != LineChange.Same;
 			// Without the lines around it a moved line looks the same in both places
-			return lines.Where((l, i) => IsChanged(i - 1) || IsChanged(i) || IsChanged(i + 1)).Select(l => (l.Change == LineChange.Added ? "+" : l.Change == LineChange.Removed ? "-" : " ") + l.Text).ToList();
+			return lines.Where((l, i) => IsChanged(i - 1) || IsChanged(i) || IsChanged(i + 1)).ToList();
 		}
 
-		public static IReadOnlyList<string> Normalize(string code)
+		public static IReadOnlyList<string> Normalize(string code) => Normalize(code, new List<int>());
+
+		/// <summary>Also fills the list with the number of the line where each statement begins.</summary>
+		private static IReadOnlyList<string> Normalize(string code, List<int> lines)
 		{
+			int number = 1, counted = 0, begin = 0;
 			var statements = new List<string>();
 			var locals = new Dictionary<string, string>();
 			var current = new StringBuilder();
@@ -133,14 +153,21 @@ namespace SteticDesigner.Core
 			void End()
 			{
 				Flush();
-				if(current.Length > 0)
+				if(current.Length > 0) {
 					statements.Add(current.ToString());
+					lines.Add(begin);
+				}
 				current.Clear();
 			}
 
 			int i = 0;
 			while(i < code.Length) {
 				char c = code[i];
+				for(; counted < i; counted++)
+					if(code[counted] == '\n')
+						number++;
+				if(current.Length == 0 && pending == null)
+					begin = number;
 				if(char.IsWhiteSpace(c) || c == '\uFEFF') {
 					i++;
 				} else if(c == '/' && Next(code, i) == '/') {
@@ -178,6 +205,7 @@ namespace SteticDesigner.Core
 					if(c != ';') {
 						End();
 						statements.Add(c.ToString());
+						lines.Add(number);
 					} else {
 						End();
 					}

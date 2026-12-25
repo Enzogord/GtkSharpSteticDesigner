@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using SteticDesigner.Core;
 
@@ -23,6 +24,15 @@ namespace SteticDesigner.Tests
 		[TestCase("private Gtk.Label a; x = 1;", "private Gtk.Entry a; x = 1;", "-private Gtk.Label a|+private Gtk.Entry a")]
 		[TestCase("this.a.Text = \"p=q\";", "this.a.Text = \"r=s\";", "-this.a.Text=\"p=q\"|+this.a.Text=\"r=s\"")]
 		public void ChangesFollowTheCode(string left, string right, string expected) => Assert.That(string.Join("|", CodeComparer.Ordered(left, right)), Is.EqualTo(expected));
+
+		[Test]
+		public void ChangesHaveNumbersOfCodeLines()
+		{
+			string left = "// comment\r\nclass A\r\n{\r\n\ta = \"x\" +\r\n\t\t\"y\";\r\n\tb = 1; c = 1;\r\n}", right = "class A\n{\n\ta = \"z\";\n\t// more\n\tb = 1;\n\n\tc = 2;\n}";
+			Assert.That(CodeComparer.Ordered(left, right).Select(l => l.Number + l.ToString()), Is.EqualTo(new[] { "4-a=\"xy\"", "3+a=\"z\"", "6-c=1", "7+c=2" }));
+			Assert.That(CodeComparer.Moved("a = 1;\nb = 2;", "b = 2;\na = 1;").Select(l => l.Number + l.ToString()), Is.EqualTo(new[] { "1-a=1", "1 b=2", "2+a=1" }));
+			Assert.That(CodeComparer.Ordered("", "a = 1;").Last().Number, Is.EqualTo(1));
+		}
 
 		[TestCase("a = 1; b = 2;", "b = 2; a = 1;", "-a=1| b=2|+a=1")]
 		[TestCase("w1.X = 1; w2.X = 2;", "w1.X = 1; w1.X = 2;", " w1.X=1|-w2.X=2|+w1.X=2")]

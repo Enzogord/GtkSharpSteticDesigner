@@ -257,9 +257,9 @@ namespace SteticDesigner.App
 		public IReadOnlyList<string> Differences { get; internal set; } = new string[0];
 		/// <summary>Event handlers and elements that disappear from the code.</summary>
 		public IReadOnlyList<string> Losses { get; internal set; } = new string[0];
-		/// <summary>What the changed lines mean, for the user. The lines themselves start with "-", "+" or " ".</summary>
+		/// <summary>What the changed lines mean, for the user.</summary>
 		public string Description { get; private set; } = "The code file does not exist and will be created.";
-		public IReadOnlyList<string> Lines { get; private set; } = new string[0];
+		public IReadOnlyList<DiffLine> Lines { get; private set; } = new DiffLine[0];
 
 		internal void Compare(string code)
 		{
@@ -966,6 +966,9 @@ namespace SteticDesigner.App
 
 		/// <summary>The markup of the open view with unsaved edits, as it will be written to gui.stetic.</summary>
 		public string MarkupText => CurrentView == null || document?.FindView(CurrentView) == null ? "" : "  " + document.FindView(CurrentView).Element.OuterXml;
+
+		/// <summary>The number of the line of gui.stetic where the open view begins.</summary>
+		public int MarkupLine => CurrentView != null && document?.FindView(CurrentView) is SteticView view ? document.FirstLineOf(view) : 1;
 
 		/// <summary>The code generated from the current markup of the open view. Saving writes it to the code file.</summary>
 		public string CodeText { get; private set; } = "";

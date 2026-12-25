@@ -16,13 +16,15 @@ namespace SteticDesigner.App
 {
 	/// <summary>
 	/// Colours the added and removed lines of a read-only text and puts + or - next to them, so colour is not the only sign.
-	/// Also marks the line that was gone to.
+	/// Also shows the line numbers and marks the line that was gone to.
 	/// </summary>
 	public sealed class ChangeMarks : AbstractMargin, IBackgroundRenderer
 	{
-		private static readonly Brush added = Frozen("#D7F5DD"), removed = Frozen("#FBDCDC"), addedSign = Frozen("#1B6E33"), removedSign = Frozen("#A32020"), current = Frozen("#240A6CFF"), currentEdge = Frozen("#0A6CFF");
+		private static readonly Brush added = Frozen("#D7F5DD"), removed = Frozen("#FBDCDC"), addedSign = Frozen("#1B6E33"), removedSign = Frozen("#A32020"), current = Frozen("#240A6CFF"), currentEdge = Frozen("#0A6CFF"), number = Frozen("#66707A");
+		private const double SignWidth = 20;
 		private readonly TextEditor editor;
-		private IReadOnlyList<LineChange> lines = new LineChange[0];
+		private IReadOnlyList<DiffLine> lines = new DiffLine[0];
+		private int firstLine = 1;
 		private TextAnchor marked;
 
 		/// <summary>Prepares the editor for showing text with changes.</summary>
@@ -81,11 +83,29 @@ namespace SteticDesigner.App
 		public bool IsLineMarked => marked != null && !marked.IsDeleted;
 		public KnownLayer Layer => KnownLayer.Background;
 
-		public void Show(IReadOnlyList<LineChange> changes)
+		/// <summary>The number of the first line of the text in its file.</summary>
+		public int FirstLine
 		{
-			lines = changes;
+			get => firstLine;
+			set {
+				if(firstLine == value)
+					return;
+				firstLine = value;
+				InvalidateMeasure();
+				Redraw();
+			}
+		}
+
+		/// <summary>Describes the lines of the text in the editor. Null means that nothing has changed.</summary>
+		public void Show(IReadOnlyList<DiffLine> changes)
+		{
+			lines = changes ?? new DiffLine[0];
+			InvalidateMeasure();
 			Redraw();
 		}
+
+		/// <summary>The number shown next to a line of the editor, counted from 0. A removed line has its number in the old text.</summary>
+		public int NumberOf(int line) => (line < lines.Count ? lines[line].Number : line + 1) + firstLine - 1;
 
 		/// <summary>Marks the line with this position, a negative one removes the mark.</summary>
 		public void MarkLine(int position)
@@ -111,12 +131,19 @@ namespace SteticDesigner.App
 
 		private void OnLinesChanged(object sender, EventArgs e) => InvalidateVisual();
 
-		protected override Size MeasureOverride(Size availableSize) => new Size(22, 0);
+		private FormattedText Text(string text, Brush brush) => new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(editor.FontFamily.Source), editor.FontSize, brush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
+		protected override Size MeasureOverride(Size availableSize)
+		{
+			int last = (lines.Count > 0 ? lines.Max(l => l.Number) : editor.LineCount) + firstLine - 1;
+			// The width does not jump while the text is short
+			return new Size(Math.Ceiling(Text(new string('0', Math.Max(3, last.ToString().Length)), number).Width) + 7 + SignWidth, 0);
+		}
 
 		private LineChange ChangeOf(VisualLine line)
 		{
 			int number = line.FirstDocumentLine.LineNumber - 1;
-			return number < lines.Count ? lines[number] : LineChange.Same;
+			return number < lines.Count ? lines[number].Change : LineChange.Same;
 		}
 
 		private bool IsMarked(VisualLine line) => IsLineMarked && line.FirstDocumentLine.LineNumber == marked.Line;
@@ -133,10 +160,11 @@ namespace SteticDesigner.App
 				if(change != LineChange.Same) {
 					bool isAdded = change == LineChange.Added;
 					context.DrawRectangle(isAdded ? added : removed, null, place);
-					context.DrawText(new FormattedText(isAdded ? "+" : "-", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(editor.FontFamily.Source), editor.FontSize, isAdded ? addedSign : removedSign,
-						VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(7, place.Y));
+					context.DrawText(Text(isAdded ? "+" : "-", isAdded ? addedSign : removedSign), new Point(ActualWidth - SignWidth + 6, place.Y));
 					Drawn++;
 				}
+				var text = Text(NumberOf(line.FirstDocumentLine.LineNumber - 1).ToString(), change == LineChange.Added ? addedSign : change == LineChange.Removed ? removedSign : number);
+				context.DrawText(text, new Point(ActualWidth - SignWidth - text.Width, place.Y));
 				if(IsMarked(line)) {
 					context.DrawRectangle(current, null, place);
 					context.DrawRectangle(currentEdge, null, new Rect(0, place.Y, 3, place.Height));

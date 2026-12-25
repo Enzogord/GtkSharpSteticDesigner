@@ -121,6 +121,10 @@ namespace SteticDesigner.App
 						Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(SelectInTree));
 						ShowText();
 						break;
+					case nameof(DesignerModel.ModifiedViews):
+						// Saving another view may have moved this one in the file
+						MarkupTab.FirstLine = model.MarkupLine;
+						break;
 					case nameof(DesignerModel.CodeText):
 						ShowText();
 						break;
@@ -189,6 +193,7 @@ namespace SteticDesigner.App
 			bool isCode = tab == 2;
 			var view = isCode ? CodeTab : MarkupTab;
 			string text = isCode ? model.CodeText : model.MarkupText;
+			view.FirstLine = isCode ? 1 : model.MarkupLine;
 			bool changed = isCode ? view.Show(text, model.SavedCodeText, DesignerModel.CodeLineKey) : view.Show(text, model.SavedMarkupText);
 			var part = text.Length == 0 ? null : model.FindSelected(text, isCode);
 			string key = model.CurrentView + "/" + model.Selected?.Id;

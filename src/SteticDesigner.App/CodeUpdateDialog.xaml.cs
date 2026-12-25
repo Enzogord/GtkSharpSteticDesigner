@@ -81,12 +81,12 @@ namespace SteticDesigner.App
 		private void OnSelected(object sender, SelectionChangedEventArgs e)
 		{
 			var update = (List.SelectedItem as Row)?.Update;
-			var lines = update?.Lines ?? new string[0];
+			var lines = update?.Lines ?? new DiffLine[0];
 			Description.Text = update?.Description ?? "";
-			// The sign is drawn next to the line, the same way as on the Code tab
-			Details.Text = string.Join("\n", lines.Select(d => d.Substring(1)));
+			// The numbers and signs are drawn next to the lines, the same way as on the Code tab
+			Details.Text = string.Join("\n", lines.Select(l => l.Text));
 			Details.ScrollToHome();
-			Marks.Show(lines.Select(l => l[0] == '+' ? LineChange.Added : l[0] == '-' ? LineChange.Removed : LineChange.Same).ToList());
+			Marks.Show(lines);
 		}
 
 		private void OnListKey(object sender, KeyEventArgs e)

@@ -26,6 +26,9 @@ namespace SteticDesigner.App
 		public string Syntax { set => Marks.SetSyntax(value); }
 		public ChangeMarks Marks { get; }
 
+		/// <summary>The number of the first line of the text in its file.</summary>
+		public int FirstLine { get => Marks.FirstLine; set => Marks.FirstLine = value; }
+
 		/// <summary>The text without the removed lines.</summary>
 		public string Text { get; private set; } = "";
 
@@ -63,7 +66,7 @@ namespace SteticDesigner.App
 				Box.ScrollToVerticalOffset(vertical);
 				Box.ScrollToHorizontalOffset(horizontal);
 			}
-			Marks.Show(changes);
+			Marks.Show(changes.Length == 0 ? null : lines);
 		}
 
 		/// <summary>The position in the box, where removed lines are also shown, for a position in the text.</summary>

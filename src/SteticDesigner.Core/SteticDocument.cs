@@ -12,6 +12,8 @@ namespace SteticDesigner.Core
 	{
 		internal int Start;
 		internal int Length;
+		/// <summary>The number of the first line in the file, 0 until it is counted.</summary>
+		internal int FirstLine;
 		private string saved;
 
 		internal SteticView(XmlElement element)
@@ -82,6 +84,18 @@ namespace SteticDesigner.Core
 
 		public static SteticDocument Parse(string xml) => new SteticDocument(xml, false);
 
+		/// <summary>The number of the line of the file on disk where the view begins, from 1.</summary>
+		public int FirstLineOf(SteticView view)
+		{
+			if(view.FirstLine == 0) {
+				view.FirstLine = 1;
+				for(int i = 0; i < view.Start; i++)
+					if(text[i] == '\n')
+						view.FirstLine++;
+			}
+			return view.FirstLine;
+		}
+
 		public SteticView FindView(string id) => views.FirstOrDefault(v => v.Id == id);
 
 		/// <summary>
@@ -134,6 +148,7 @@ namespace SteticDesigner.Core
 				position = view.Start + view.Length;
 				if(commit) {
 					view.Start = start;
+					view.FirstLine = 0;
 					view.Length = result.Length - start;
 					view.MarkSaved();
 				}

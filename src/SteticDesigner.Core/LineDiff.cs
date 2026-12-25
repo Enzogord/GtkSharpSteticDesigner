@@ -10,6 +10,10 @@ namespace SteticDesigner.Core
 	{
 		public LineChange Change;
 		public string Text;
+		/// <summary>The number of the line, from 1: a removed line has its number in the old text, the other ones in the new text.</summary>
+		public int Number;
+
+		public override string ToString() => (Change == LineChange.Added ? "+" : Change == LineChange.Removed ? "-" : " ") + Text;
 	}
 
 	/// <summary>Compares two texts line by line, like git does.</summary>
@@ -49,11 +53,11 @@ namespace SteticDesigner.Core
 			var result = new List<DiffLine>(b.Length + 16);
 			for(int i = 0, j = 0; i < a.Length || j < b.Length;) {
 				while(i < a.Length && removed[i])
-					result.Add(new DiffLine { Change = LineChange.Removed, Text = a[i++] });
+					result.Add(new DiffLine { Change = LineChange.Removed, Text = a[i++], Number = i });
 				while(j < b.Length && added[j])
-					result.Add(new DiffLine { Change = LineChange.Added, Text = b[j++] });
+					result.Add(new DiffLine { Change = LineChange.Added, Text = b[j++], Number = j });
 				if(i < a.Length && !removed[i] && j < b.Length) {
-					result.Add(new DiffLine { Text = b[j++] });
+					result.Add(new DiffLine { Text = b[j++], Number = j });
 					i++;
 				}
 			}
