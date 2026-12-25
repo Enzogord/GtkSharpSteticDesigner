@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Xml;
+
+namespace SteticDesigner.Core
+{
+	/// <summary>
+	/// Пустое место контейнера. Имя состоит из имени контейнера и номера либо ячейки: «hbox1/2», «table1/0,3».
+	/// Косая черта не встречается в именах элементов.
+	/// </summary>
+	public sealed class EmptySlot
+	{
+		private static readonly HashSet<string> single = new HashSet<string> { "Bin", "Window", "Frame", "AspectFrame", "Alignment", "ScrolledWindow", "Viewport", "Expander", "EventBox" };
+		private static readonly HashSet<string> lines = new HashSet<string> { "HBox", "VBox", "HButtonBox", "VButtonBox", "Notebook" };
+
+		public string Id { get; private set; }
+		/// <summary>Номер среди детей. У таблицы не используется.</summary>
+		public int Index { get; private set; } = -1;
+		public int Row { get; private set; } = -1;
+		public int Column { get; private set; } = -1;
+		/// <summary>Узел child с placeholder. Null, если контейнер просто пуст. У таблицы узел с ячейкой не связан.</summary>
+		public XmlElement Child { get; private set; }
+		public bool IsCell => Row >= 0;
+
+		public static bool IsSlot(string id) => id != null && id.Contains("/");
+		public static string ContainerOf(string id) => id.Substring(0, id.IndexOf('/'));
+
+		/// <summary>Содержимое контейнера, без подписей и внутренних частей.</summary>
+		public static List<XmlElement> Children(XmlElement container) =>
+			container.Elements("child").Where(c => !c.HasAttribute("internal-child") && c["packing"]?.Value("type") == null).ToList();
+
+		public static IReadOnlyList<EmptySlot> Of(XmlElement container)
+		{
+			string kind = Kind(container.Class());
+			if(kind == "Table")
+				return Cells(container);
+			var children = Children(container);
+			var result = new List<EmptySlot>();
+			for(int i = 0; i < children.Count; i++)
+				if(children[i]["widget"] == null)
+					result.Add(new EmptySlot { Id = container.Id() + "/" + i, Index = i, Child = children[i] });
+			int least = kind == "HPaned" || kind == "VPaned" ? 2 : single.Contains(kind) || lines.Contains(kind) ? 1 : 0;
+			for(int i = children.Count; i < least; i++)
+				result.Add(new EmptySlot { Id = container.Id() + "/" + i, Index = i });
+			return result;
+		}
+
+		/// <summary>Готовые составные контролы тоже наследуют коробки, но пустыми контейнерами не являются.</summary>
+		private static string Kind(string type)
+		{
+			if(type.StartsWith("Gtk."))
+				return type.Substring(4);
+			return type.StartsWith("Sample.Widgets.x") ? type.Substring("Sample.Widgets.x".Length) : "";
+		}
+
+		internal static bool IsTable(XmlElement container) => Kind(container.Class()) == "Table";
+
+		private static int Number(XmlElement owner, string name, int other) =>
+			int.TryParse(owner?.Value(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : other;
+
+		private static List<EmptySlot> Cells(XmlElement table)
+		{
+			int rows = Math.Min(200, Number(table, "NRows", 1)), columns = Math.Min(200, Number(table, "NColumns", 1));
+			var used = Children(table).Where(c => c["widget"] != null).Select(c => c["packing"])
+				.Select(p => new[] { Number(p, "TopAttach", 0), Number(p, "BottomAttach", 1), Number(p, "LeftAttach", 0), Number(p, "RightAttach", 1) }).ToList();
+			var result = new List<EmptySlot>();
+			for(int row = 0; row < rows; row++)
+				for(int column = 0; column < columns; column++)
+					if(used.All(c => row < c[0] || row >= c[1] || column < c[2] || column >= c[3]))
+						result.Add(new EmptySlot { Id = table.Id() + "/" + row + "," + column, Row = row, Column = column });
+			return result;
+		}
+	}
+}

@@ -190,6 +190,40 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public async Task EmptyPlacesAreDrawnSelectedAndFilled()
+		{
+			await Add("Gtk.HBox");
+			string row = model.Selected.Id, slot = row + "/1";
+			var bounds = model.Picture.Elements.Single(e => e.Id == slot);
+			Assert.That(bounds.Width, Is.GreaterThanOrEqualTo(20));
+			Assert.That(model.Picture.ElementAt(bounds.X + 3, bounds.Y + 3), Is.EqualTo(slot));
+			Assert.That(model.DropTarget(bounds.X + 3, bounds.Y + 3), Is.EqualTo(Tuple.Create(slot, Place.Inside)));
+			await model.SelectAsync(slot);
+			Assert.That(model.Selected.IsEmpty && model.CanDeleteSelected && !model.CanEditSelected && model.IsSelectedInBox);
+			Assert.That(model.Details.Select(r => r.Value), Is.EqualTo(new[] { "пусто", row }));
+
+			await model.EditAsync(e => e.Add("Gtk.Entry", slot));
+			Assert.That(model.Root.All().Single(n => n.Id == row).Children.Select(n => n.Id), Is.EqualTo(new[] { row + "/0", "entry1", row + "/2" }));
+			await model.SelectAsync(row + "/2");
+			await model.DeleteAsync();
+			Assert.That(model.Selected.Id, Is.EqualTo(row));
+			await model.SelectAsync(row + "/0");
+			await model.SetShowEmptyAsync(false);
+			Assert.That(model.Selected.Id, Is.EqualTo(row));
+			Assert.That(model.Root.All().Any(n => n.IsEmpty) || model.Picture.Elements.Any(e => EmptySlot.IsSlot(e.Id)), Is.False);
+		}
+
+		[Test]
+		public async Task TableCellsAreEmptyPlaces()
+		{
+			await Add("Gtk.Table");
+			string table = model.Selected.Id;
+			await model.SelectAsync(table + "/1,0");
+			Assert.That(model.SelectedCell, Is.EqualTo(Tuple.Create(table, 1, 0)));
+			Assert.That(model.Picture.Elements.Count(e => EmptySlot.IsSlot(e.Id) && e.Id.StartsWith(table)), Is.EqualTo(4));
+		}
+
+		[Test]
 		public void PaletteOffersControlsAndViews()
 		{
 			Assert.That(model.Palette.Select(p => p.Type), Does.Contain("Gtk.Entry").And.Contain(Other).And.Not.Contain("Gtk.Bin"));

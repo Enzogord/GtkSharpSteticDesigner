@@ -24,6 +24,9 @@ namespace SteticDesigner.Core
 		private static readonly string[] singleChild = { "Gtk.Frame", "Gtk.Alignment", "Gtk.ScrolledWindow", "Gtk.Viewport", "Gtk.Expander", "Gtk.EventBox", "Gtk.Bin" };
 		private static readonly string[] scrollable = { "Gtk.TreeView", "Gtk.TextView", "Gtk.IconView", "Gtk.Viewport", "Gtk.Layout" };
 
+		/// <summary>Столько мест в новой коробке создавал MonoDevelop.</summary>
+		private const int NewBoxSlots = 3;
+
 		private readonly SteticView view;
 		private readonly SteticDocument document;
 		private readonly TypeCatalog catalog;
@@ -116,6 +119,8 @@ namespace SteticDesigner.Core
 				return;
 			}
 			Write(widget, name, value);
+			if(name == "NRows" || name == "NColumns")
+				SyncCells(widget);
 			if(button && name == "Icon" && widget.Value("Type") != "TextAndIcon")
 				ButtonKind(widget, "TextAndIcon");
 			if(button && name == "StockId" && widget.Value("Type") != "StockItem")
@@ -144,7 +149,12 @@ namespace SteticDesigner.Core
 		}
 
 		/// <summary>Убирает свойство из разметки, у контрола остаётся его собственное значение.</summary>
-		public void ResetProperty(string id, string name) => Change(() => Erase(Find(id), name));
+		public void ResetProperty(string id, string name) => Change(() => {
+			var widget = Find(id);
+			Erase(widget, name);
+			if(name == "NRows" || name == "NColumns")
+				SyncCells(widget);
+		});
 
 		public void SetPacking(string id, string name, string value) => Change(() => {
 			var child = ChildOf(Find(id));
@@ -163,8 +173,10 @@ namespace SteticDesigner.Core
 			if(name.EndsWith("Attach") && (!uint.TryParse(value, out uint attach) || attach > 200))
 				throw new EditException("Ячейка таблицы задаётся целым числом");
 			Write(packing, name, value);
-			if(name.EndsWith("Attach"))
+			if(name.EndsWith("Attach")) {
 				CheckCell(parent, packing);
+				SyncCells(parent);
+			}
 			if(name == "XOptions" || name == "YOptions")
 				SyncOptions(packing, name.Substring(0, 1));
 			// Stetic сам подбирает размещение, пока AutoSize включён
@@ -179,8 +191,10 @@ namespace SteticDesigner.Core
 				Erase(packing, name);
 				if(name == "XOptions" || name == "YOptions")
 					SyncOptions(packing, name.Substring(0, 1));
-				if(name.EndsWith("Attach"))
+				if(name.EndsWith("Attach")) {
 					CheckCell((XmlElement)packing.ParentNode.ParentNode, packing);
+					SyncCells((XmlElement)packing.ParentNode.ParentNode);
+				}
 			}
 		});
 
@@ -275,7 +289,7 @@ namespace SteticDesigner.Core
 
 		/// <summary>Содержимое контейнера, без подписей и внутренних частей.</summary>
 		private static List<XmlElement> Slots(XmlElement container) =>
-			container.Elements("child").Where(c => !c.HasAttribute("internal-child") && Role(c) == null).ToList();
+			EmptySlot.Children(container);
 
 		/// <summary>Может ли контейнер принять ещё один элемент.</summary>
 		public bool Accepts(XmlElement container)
@@ -301,7 +315,8 @@ namespace SteticDesigner.Core
 			CheckNesting(type);
 			var widget = Create(type);
 			var content = widget;
-			if(scrollable.Any(t => t != "Gtk.Viewport" && catalog.Is(type, t)) && !Is(Destination(targetId, ref place), "Gtk.ScrolledWindow")) {
+			var slot = Slot(targetId);
+			if(scrollable.Any(t => t != "Gtk.Viewport" && catalog.Is(type, t)) && !Is(slot?.Item1 ?? Destination(targetId, ref place), "Gtk.ScrolledWindow")) {
 				widget = Markup.New(Root, "widget", "class", "Gtk.ScrolledWindow", "id", UniqueId("GtkScrolledWindow", false));
 				widget.AppendChild(Markup.NewProperty(widget, "MemberName", ""));
 				widget.AppendChild(Markup.NewProperty(widget, "ShadowType", "In"));
@@ -311,7 +326,7 @@ namespace SteticDesigner.Core
 			}
 			var child = Markup.New(Root, "child");
 			child.AppendChild(widget);
-			Attach(child, targetId, place);
+			Attach(child, targetId, place, slot);
 			return content.Id();
 		});
 
@@ -356,8 +371,11 @@ namespace SteticDesigner.Core
 				Set("NColumns", "2");
 				Set("RowSpacing", "6");
 				Set("ColumnSpacing", "6");
+				SyncCells(widget);
 			} else if(type == "Gtk.VBox" || type == "Gtk.HBox" || type == "Sample.Widgets.xVBox" || type == "Sample.Widgets.xHBox") {
 				Set("Spacing", "6");
+				for(int i = 0; i < NewBoxSlots; i++)
+					widget.AppendChild(NewEmpty());
 			} else if(type == "Gtk.Frame" || type == "Gtk.Expander") {
 				var label = Label("GtkLabel", id, "label_item");
 				widget.AppendChild(label);
@@ -391,6 +409,35 @@ namespace SteticDesigner.Core
 			return prefix + number;
 		}
 
+		/// <summary>Контейнер и пустое место по имени места, null для обычного элемента.</summary>
+		private Tuple<XmlElement, EmptySlot> Slot(string id)
+		{
+			if(!EmptySlot.IsSlot(id))
+				return null;
+			var container = Find(EmptySlot.ContainerOf(id));
+			return Tuple.Create(container, EmptySlot.Of(container).FirstOrDefault(s => s.Id == id) ?? throw new EditException("Это место уже занято"));
+		}
+
+		private XmlElement NewEmpty()
+		{
+			var child = Markup.New(Root, "child");
+			child.AppendChild(Markup.New(Root, "placeholder"));
+			return child;
+		}
+
+		/// <summary>Stetic записывает в таблицу по одному placeholder на свободную ячейку.</summary>
+		private void SyncCells(XmlElement table)
+		{
+			if(!EmptySlot.IsTable(table))
+				return;
+			var empty = Slots(table).Where(c => c["widget"] == null).ToList();
+			int free = EmptySlot.Of(table).Count;
+			foreach(var extra in empty.Skip(free))
+				Markup.Remove(extra);
+			for(int i = empty.Count; i < free; i++)
+				Markup.Insert(table, NewEmpty(), table.Elements("child").FirstOrDefault());
+		}
+
 		private XmlElement Destination(string targetId, ref Place place)
 		{
 			var target = Find(targetId);
@@ -399,9 +446,11 @@ namespace SteticDesigner.Core
 			return place == Place.Inside ? target : (XmlElement)ChildOf(target).ParentNode;
 		}
 
-		private void Attach(XmlElement child, string targetId, Place place)
+		private void Attach(XmlElement child, string targetId, Place place, Tuple<XmlElement, EmptySlot> target = null)
 		{
-			var container = Destination(targetId, ref place);
+			if(target != null)
+				place = Place.Inside;
+			var container = target?.Item1 ?? Destination(targetId, ref place);
 			if(!Accepts(container))
 				throw new EditException(Slots(container).Any(c => c["widget"] != null)
 					? "В " + container.Id() + " уже есть содержимое. Добавьте сначала коробку или таблицу"
@@ -426,11 +475,19 @@ namespace SteticDesigner.Core
 				widget = viewport;
 			}
 
-			foreach(var empty in EmptySlotsToReplace(container))
-				Markup.Remove(empty);
-			SetPacking(child, container);
+			// Без точного указания занимаем первое пустое место. Новая вкладка всегда добавляется в конец
+			var slot = target?.Item2;
+			if(slot == null && (place == Place.Inside && !Is(container, "Gtk.Notebook") || Is(container, "Gtk.Paned")))
+				slot = EmptySlot.Of(container).FirstOrDefault();
+			SetPacking(child, container, slot);
 
-			if(Is(container, "Gtk.Notebook")) {
+			if(slot?.Child != null) {
+				var title = Is(container, "Gtk.Notebook") && TabOf(slot.Child) == null ? Label("label", widget.Id(), "tab") : null;
+				Markup.Insert(container, child, slot.Child);
+				Markup.Remove(slot.Child);
+				if(title != null)
+					Markup.InsertAfter(container, title, child);
+			} else if(Is(container, "Gtk.Notebook")) {
 				var after = place == Place.Before ? Slots(container).TakeWhile(c => c != next).LastOrDefault() : place == Place.After ? next : null;
 				var tab = Label("label", widget.Id(), "tab");
 				var last = after == null ? null : TabOf(after) ?? after;
@@ -438,8 +495,7 @@ namespace SteticDesigner.Core
 					Markup.Insert(container, child, null);
 				else
 					Markup.InsertAfter(container, child, last ?? container.ChildNodes.OfType<XmlElement>().LastOrDefault(e => e.LocalName != "child"));
-				if(tab != null)
-					Markup.InsertAfter(container, tab, child);
+				Markup.InsertAfter(container, tab, child);
 			} else if(place == Place.Before) {
 				Markup.Insert(container, child, next);
 			} else if(place == Place.After) {
@@ -447,20 +503,14 @@ namespace SteticDesigner.Core
 			} else {
 				Markup.Insert(container, child, container.Elements("child").FirstOrDefault(c => c.HasAttribute("internal-child")));
 			}
+			SyncCells(container);
 			Renumber(container);
-		}
-
-		/// <summary>Пустые места, на которые встаёт новый элемент. В коробке они остаются: их расставляли намеренно.</summary>
-		private IEnumerable<XmlElement> EmptySlotsToReplace(XmlElement container)
-		{
-			var empty = Slots(container).Where(c => c["widget"] == null);
-			return Is(container, "Gtk.Box") || Is(container, "Gtk.Notebook") ? new List<XmlElement>() : empty.Take(1).ToList();
 		}
 
 		private static XmlElement TabOf(XmlElement page) =>
 			((XmlElement)page.ParentNode).Elements("child").SkipWhile(c => c != page).Skip(1).FirstOrDefault() is XmlElement next && Role(next) == "tab" ? next : null;
 
-		private void SetPacking(XmlElement child, XmlElement container)
+		private void SetPacking(XmlElement child, XmlElement container, EmptySlot slot)
 		{
 			var old = child["packing"];
 			var type = child["widget"].Class();
@@ -485,7 +535,7 @@ namespace SteticDesigner.Core
 					}
 				}
 			} else if(Is(container, "Gtk.Table")) {
-				var cell = FreeCell(container);
+				var cell = slot?.IsCell == true ? Tuple.Create(slot.Row, slot.Column) : FreeCell(container);
 				if(cell.Item1 > 0) {
 					Add("TopAttach", cell.Item1.ToString());
 					Add("BottomAttach", (cell.Item1 + 1).ToString());
@@ -549,6 +599,7 @@ namespace SteticDesigner.Core
 			var cell = Cell(child["packing"]);
 			SetCell(child, row, row + cell[1] - cell[0], column, column + cell[3] - cell[2]);
 			CheckCell((XmlElement)child.ParentNode, child["packing"]);
+			SyncCells((XmlElement)child.ParentNode);
 		});
 
 		private void SetCell(XmlElement child, int top, int bottom, int left, int right)
@@ -583,6 +634,7 @@ namespace SteticDesigner.Core
 			}
 			string size = column ? "NColumns" : "NRows";
 			Write(table, size, (Number(table, size, 1) + 1).ToString());
+			SyncCells(table);
 		});
 
 		/// <summary>Удаляет пустую строку или столбец.</summary>
@@ -604,6 +656,7 @@ namespace SteticDesigner.Core
 				SetCell(child, cell[0], cell[1], cell[2], cell[3]);
 			}
 			Write(table, size, (count - 1).ToString());
+			SyncCells(table);
 		});
 
 		private XmlElement Table(string id, bool column, int index, int extra)
@@ -669,11 +722,16 @@ namespace SteticDesigner.Core
 
 		public string Move(string id, string targetId, Place place = Place.Auto) => Change(() => {
 			var widget = Find(id);
-			if(Markup.Widgets(widget).Any(w => w.Id() == targetId))
+			var slot = Slot(targetId);
+			if(Markup.Widgets(widget).Any(w => w.Id() == (slot?.Item1.Id() ?? targetId)))
 				throw new EditException("Элемент нельзя перенести внутрь него самого");
 			var child = ChildOf(widget);
-			var destination = Destination(targetId, ref place);
-			if(destination == child.ParentNode && place != Place.Inside && Role(child) == null && (Is(destination, "Gtk.Box") || Is(destination, "Gtk.Notebook"))) {
+			if(slot != null && slot.Item1 == child.ParentNode && slot.Item2.IsCell) {
+				MoveInTable(child, slot.Item2);
+				return id;
+			}
+			var destination = slot?.Item1 ?? Destination(targetId, ref place);
+			if(slot == null && destination == child.ParentNode && place != Place.Inside && Role(child) == null && (Is(destination, "Gtk.Box") || Is(destination, "Gtk.Notebook"))) {
 				var slots = Slots(destination);
 				int from = slots.IndexOf(child), to = slots.IndexOf(ChildOf(Find(targetId)));
 				if(to >= 0) {
@@ -681,16 +739,29 @@ namespace SteticDesigner.Core
 					return id;
 				}
 			}
-			if(destination == child.ParentNode && (Is(destination, "Gtk.Table") || place == Place.Inside))
+			if(slot == null && destination == child.ParentNode && (Is(destination, "Gtk.Table") || place == Place.Inside))
 				return id;
 			Detach(child);
 			var moved = Markup.New(Root, "child");
 			if(child["packing"] is XmlElement packing && Role(child) == null)
 				moved.AppendChild(packing);
 			moved.PrependChild(widget);
-			Attach(moved, targetId, place);
+			Attach(moved, targetId, place, slot);
 			return id;
 		});
+
+		/// <summary>Размер сохраняется, если на новом месте свободны все нужные ячейки.</summary>
+		private void MoveInTable(XmlElement child, EmptySlot slot)
+		{
+			var table = (XmlElement)child.ParentNode;
+			var cell = Cell(child["packing"]);
+			int height = cell[1] - cell[0], width = cell[3] - cell[2];
+			var free = new HashSet<Tuple<int, int>>(EmptySlot.Of(table).Select(s => Tuple.Create(s.Row, s.Column))
+				.Concat(from row in Enumerable.Range(cell[0], height) from column in Enumerable.Range(cell[2], width) select Tuple.Create(row, column)));
+			bool fits = (from row in Enumerable.Range(slot.Row, height) from column in Enumerable.Range(slot.Column, width) select Tuple.Create(row, column)).All(free.Contains);
+			SetCell(child, slot.Row, slot.Row + (fits ? height : 1), slot.Column, slot.Column + (fits ? width : 1));
+			SyncCells(table);
+		}
 
 		/// <summary>Вынимает элемент вместе с тем, что без него не нужно: вкладкой или служебной прокладкой.</summary>
 		private void Detach(XmlElement child)
@@ -703,10 +774,48 @@ namespace SteticDesigner.Core
 			Markup.Remove(child);
 			if(container.Class() == "Gtk.Viewport" && container != Root && container.ParentNode.ParentNode is XmlElement scroll && Is(scroll, "Gtk.ScrolledWindow"))
 				Markup.Remove((XmlElement)container.ParentNode);
+			SyncCells(container);
 			Renumber(container);
 		}
 
+		/// <summary>Добавляет пустое место рядом с элементом коробки или другим пустым местом.</summary>
+		public string InsertEmpty(string targetId, bool after) => Change(() => {
+			var slot = Slot(targetId);
+			var container = slot?.Item1 ?? (XmlElement)ChildOf(Find(targetId)).ParentNode;
+			if(!Is(container, "Gtk.Box"))
+				throw new EditException("Пустое место можно добавить только в коробку. В таблицу добавьте строку или столбец");
+			var neighbour = slot == null ? ChildOf(Find(targetId)) : slot.Item2.Child;
+			var empty = NewEmpty();
+			if(neighbour == null) {
+				// Коробка без детей и так показана с одним местом
+				Markup.Insert(container, NewEmpty(), container.Elements("child").FirstOrDefault());
+				Markup.Insert(container, empty, container.Elements("child").FirstOrDefault());
+			} else if(after) {
+				Markup.InsertAfter(container, empty, neighbour);
+			} else {
+				Markup.Insert(container, empty, neighbour);
+			}
+			Renumber(container);
+			return EmptySlot.Of(container).First(s => s.Child == empty).Id;
+		});
+
+		private void DeleteEmpty(Tuple<XmlElement, EmptySlot> slot)
+		{
+			if(slot.Item2.IsCell)
+				throw new EditException("Ячейку таблицы можно убрать только вместе со строкой или столбцом");
+			if(slot.Item2.Child == null)
+				throw new EditException("Контейнер пуст. Удалите его целиком или добавьте содержимое");
+			if(Is(slot.Item1, "Gtk.Notebook") && TabOf(slot.Item2.Child) is XmlElement tab)
+				Markup.Remove(tab);
+			Markup.Remove(slot.Item2.Child);
+			Renumber(slot.Item1);
+		}
+
 		public void Delete(string id) => Change(() => {
+			if(Slot(id) is Tuple<XmlElement, EmptySlot> slot) {
+				DeleteEmpty(slot);
+				return;
+			}
 			var child = ChildOf(Find(id));
 			var removed = new HashSet<string>(Markup.Widgets(child["widget"]).Select(w => w.Id()));
 			Detach(child);
@@ -751,7 +860,7 @@ namespace SteticDesigner.Core
 			}
 			var child = Markup.New(Root, "child");
 			child.AppendChild(widget);
-			Attach(child, targetId, place);
+			Attach(child, targetId, place, Slot(targetId));
 			return widget.Id();
 		});
 

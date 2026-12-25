@@ -15,6 +15,8 @@ namespace SteticDesigner.Core
 		/// <summary>Элемент, который нужно показать: ради него открываются вкладки и раскрываются панели.</summary>
 		public string Reveal = "";
 		public bool ShowHidden;
+		/// <summary>Рисовать пустые места контейнеров. В работающей программе их нет.</summary>
+		public bool ShowEmpty;
 		/// <summary>Класс контрола, собственные значения свойств которого нужны. Вид при этом не рисуется.</summary>
 		public string Describe = "";
 
@@ -25,12 +27,13 @@ namespace SteticDesigner.Core
 			writer.Write(Markup);
 			writer.Write(Reveal);
 			writer.Write(ShowHidden);
+			writer.Write(ShowEmpty);
 			writer.Write(Describe);
 			writer.Flush();
 		}
 
 		public static RenderRequest Read(BinaryReader reader) => new RenderRequest {
-			SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean(),
+			SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean(), ShowEmpty = reader.ReadBoolean(),
 			Describe = reader.ReadString()
 		};
 	}

@@ -200,6 +200,7 @@ namespace SteticDesigner.App
 				await model.SelectAsync(id);
 		}
 
+		private async void OnEmptyClick(object sender, RoutedEventArgs e) => await model.SetShowEmptyAsync(EmptyBox.IsChecked == true);
 		private async void OnHiddenClick(object sender, RoutedEventArgs e) => await model.SetShowHiddenAsync(HiddenBox.IsChecked == true);
 
 		private async void OnRefresh(object sender, ExecutedRoutedEventArgs e) => await model.ReloadLibrariesAsync();

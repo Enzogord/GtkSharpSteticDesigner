@@ -15,6 +15,9 @@
       <MenuItem Command="ComponentCommands.MoveUp" Header="Передвинуть назад" InputGestureText="Alt+Вверх" />
       <MenuItem Command="ComponentCommands.MoveDown" Header="Передвинуть вперёд" InputGestureText="Alt+Вниз" />
       <Separator />
+      <MenuItem Header="Пустое место перед" Tag="empty 0" Click="OnInsertEmpty" />
+      <MenuItem Header="Пустое место после" Tag="empty 1" Click="OnInsertEmpty" />
+      <Separator />
       <MenuItem Header="Строка выше" Tag="row 0" Click="OnTableLine" />
       <MenuItem Header="Строка ниже" Tag="row 1" Click="OnTableLine" />
       <MenuItem Header="Столбец слева" Tag="column 0" Click="OnTableLine" />
@@ -58,7 +61,7 @@
     <CommandBinding Command="Save" CanExecute="CanSave" Executed="OnSave" />
     <CommandBinding Command="Undo" CanExecute="CanUndo" Executed="OnUndo" />
     <CommandBinding Command="Redo" CanExecute="CanRedo" Executed="OnRedo" />
-    <CommandBinding Command="Delete" CanExecute="CanEdit" Executed="OnDelete" />
+    <CommandBinding Command="Delete" CanExecute="CanDelete" Executed="OnDelete" />
     <CommandBinding Command="Cut" CanExecute="CanEdit" Executed="OnCut" />
     <CommandBinding Command="Copy" CanExecute="CanEdit" Executed="OnCopy" />
     <CommandBinding Command="Paste" CanExecute="CanPaste" Executed="OnPaste" />
@@ -73,6 +76,7 @@
       <Button Command="Redo" Content="Повторить" ToolTip="Ctrl+Y" />
       <Button Command="Refresh" Content="Обновить" ToolTip="F5. Перечитать разметку и библиотеки после сборки проекта" />
       <CheckBox x:Name="HiddenBox" Content="Показывать скрытые элементы" VerticalAlignment="Center" Margin="6,0" Click="OnHiddenClick" />
+      <CheckBox x:Name="EmptyBox" Content="Показывать пустые места" IsChecked="True" VerticalAlignment="Center" Margin="6,0" Click="OnEmptyClick" ToolTip="Места контейнеров, в которых ещё ничего нет. В программе их не видно" />
       <TextBlock Text="{Binding CodeStatus}" VerticalAlignment="Center" HorizontalAlignment="Right" />
     </DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">
@@ -139,10 +143,13 @@
           <TreeView.ItemTemplate>
             <HierarchicalDataTemplate ItemsSource="{Binding Children}">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding Id}" />
+                <TextBlock x:Name="NodeName" Text="{Binding Caption}" />
                 <TextBlock Text="{Binding ShortType}" Foreground="#5F6B76" Margin="6,0,0,0" />
                 <TextBlock Text="скрыт" Foreground="#8A5200" Margin="6,0,0,0" Visibility="{Binding IsHidden, Converter={StaticResource Visible}}" />
               </StackPanel>
+              <HierarchicalDataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter TargetName="NodeName" Property="Foreground" Value="#5F6B76" /><Setter TargetName="NodeName" Property="FontStyle" Value="Italic" /></DataTrigger>
+              </HierarchicalDataTemplate.Triggers>
             </HierarchicalDataTemplate>
           </TreeView.ItemTemplate>
         </TreeView>

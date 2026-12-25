@@ -244,13 +244,89 @@ namespace SteticDesigner.Tests
 		public void AddToTableTakesFreeCellsThenGrows()
 		{
 			string first = editor.Add("Gtk.Label", "table");
-			Assert.That(Children("table"), Is.EqualTo("cell " + first), "заглушка занята новым элементом");
+			Assert.That(Children("table"), Is.EqualTo("_ _ cell " + first), "осталось две свободных ячейки, по заглушке на каждую");
 			Assert.That(new[] { Pack(first, "TopAttach"), Pack(first, "LeftAttach") }, Is.EqualTo(new string[] { null, null }));
 			editor.Add("Gtk.Label", "table");
 			editor.Add("Gtk.Label", "table");
 			string fifth = editor.Add("Gtk.Label", "cell");
 			Assert.That(editor.Find("table").Value("NRows"), Is.EqualTo("3"));
 			Assert.That(new[] { Pack(fifth, "TopAttach"), Pack(fifth, "BottomAttach") }, Is.EqualTo(new[] { "2", "3" }));
+		}
+
+		private string Empty(string id) => string.Join(" ", EmptySlot.Of(editor.Find(id)).Select(s => s.Id));
+
+		[Test]
+		public void EmptyCellsAreFilledByName()
+		{
+			Assert.That(Empty("table"), Is.EqualTo("table/0,0 table/0,1 table/1,1"));
+			string id = editor.Add("Gtk.Label", "table/1,1");
+			Assert.That(new[] { Pack(id, "TopAttach"), Pack(id, "LeftAttach") }, Is.EqualTo(new[] { "1", "1" }));
+			Assert.That(Empty("table"), Is.EqualTo("table/0,0 table/0,1"));
+			editor.Move("a", "table/0,1");
+			Assert.That(new[] { Pack("a", "TopAttach"), Pack("a", "LeftAttach") }, Is.EqualTo(new[] { null, "1" }));
+			editor.Move(id, "table/0,0");
+			Assert.That(Empty("table"), Is.EqualTo("table/1,1"));
+			editor.Delete("cell");
+			Assert.That(Children("table").Count(c => c == '_'), Is.EqualTo(2), "заглушек столько же, сколько свободных ячеек");
+			Fails(() => editor.Add("Gtk.Label", "table/0,0"), "уже занято");
+			Fails(() => editor.Delete("table/1,1"), "вместе со строкой");
+		}
+
+		[Test]
+		public void WideElementKeepsSizeOnlyWhereItFits()
+		{
+			editor.SetPacking("cell", "RightAttach", "2");
+			editor.Move("cell", "table/0,0");
+			Assert.That(new[] { Pack("cell", "TopAttach"), Pack("cell", "RightAttach") }, Is.EqualTo(new[] { null, "2" }));
+			editor.Move("cell", "table/1,1");
+			Assert.That(new[] { Pack("cell", "LeftAttach"), Pack("cell", "RightAttach") }, Is.EqualTo(new[] { "1", "2" }));
+		}
+
+		[Test]
+		public void NewBoxHasEmptyPlaces()
+		{
+			string box = editor.Add("Gtk.HBox", "a");
+			Assert.That(Children(box), Is.EqualTo("_ _ _"));
+			string last = editor.Add("Gtk.Entry", box + "/2");
+			Assert.That(Children(box), Is.EqualTo("_ _ " + last));
+			Assert.That(Pack(last, "Position"), Is.EqualTo("2"));
+			string first = editor.Add("Gtk.Entry", box);
+			Assert.That(Children(box), Is.EqualTo(first + " _ " + last));
+			editor.Move(first, box + "/1");
+			Assert.That(Children(box), Is.EqualTo(first + " " + last), "место, откуда ушёл элемент, исчезает");
+			Assert.That(Pack(last, "Position"), Is.EqualTo("1"));
+		}
+
+		[Test]
+		public void EmptyPlaceIsInsertedAndDeleted()
+		{
+			Assert.That(editor.InsertEmpty("b", false), Is.EqualTo("box/1"));
+			Assert.That(Children("box"), Is.EqualTo("a _ b table tabs"));
+			Assert.That(Pack("b", "Position"), Is.EqualTo("2"));
+			Assert.That(editor.InsertEmpty("box/1", true), Is.EqualTo("box/2"));
+			editor.Delete("box/1");
+			editor.Delete("box/1");
+			Assert.That(Children("box"), Is.EqualTo("a b table tabs"));
+			Assert.That(Pack("b", "Position"), Is.EqualTo("1"));
+			Assert.That(editor.InsertEmpty("page1/0", true), Is.EqualTo("page1/0"));
+			Assert.That(Children("page1"), Is.EqualTo("_ _"));
+			Fails(() => editor.InsertEmpty("cell", true), "только в коробку");
+		}
+
+		[Test]
+		public void PlacesOfOtherContainers()
+		{
+			editor.Add("Gtk.HPaned", "page1/0");
+			Assert.That(Empty("hpaned1"), Is.EqualTo("hpaned1/0 hpaned1/1"));
+			editor.Add("Gtk.Frame", "hpaned1/0");
+			Assert.That(Empty("frame1"), Is.EqualTo("frame1/0"));
+			editor.Add("Gtk.ScrolledWindow", "frame1/0");
+			string label = editor.Add("Gtk.Label", "scrolledwindow1/0");
+			Assert.That(Children("scrolledwindow1") + " " + Children("GtkViewport"), Is.EqualTo("GtkViewport " + label));
+			Assert.That(Empty("scrolledwindow1") + Empty("frame1") + Empty("a"), Is.Empty);
+			Fails(() => editor.Move("hpaned1", "frame1"), "внутрь него самого");
+			editor.Delete("frame1");
+			Fails(() => editor.Delete("hpaned1/0"), "Контейнер пуст");
 		}
 
 		[Test]

@@ -34,7 +34,7 @@ namespace SteticDesigner.Render
 		private Dictionary<string, Gtk.RadioButton> radioGroups;
 		private Dictionary<Gtk.Widget, Gtk.Widget> tabPages;
 		private Gtk.UIManager uiManager;
-		private bool iconsAdded;
+		private bool iconsAdded, showEmpty;
 
 		public ViewRenderer(ControlLibrary library)
 		{
@@ -55,6 +55,7 @@ namespace SteticDesigner.Render
 			radioGroups = new Dictionary<string, Gtk.RadioButton>();
 			tabPages = new Dictionary<Gtk.Widget, Gtk.Widget>();
 			uiManager = null;
+			showEmpty = request.ShowEmpty;
 			AddProjectIcons();
 
 			var view = request.Markup.Length > 0 ? Parse(request.Markup) : Document.FindView(request.View)?.Element;
@@ -201,6 +202,9 @@ namespace SteticDesigner.Render
 				box.BorderWidth = border;
 			foreach(var child in Children(view, "child").Where(c => c["widget"] != null))
 				box.PackStart(Create(child["widget"], depth), true, true, 0);
+			if(showEmpty && depth == 0)
+				foreach(var slot in EmptySlot.Of(view))
+					box.PackStart(CreateEmpty(slot), true, true, 0);
 			return box;
 		}
 
@@ -324,15 +328,16 @@ namespace SteticDesigner.Render
 		private void AddChildren(Gtk.Container parent, XmlElement markup, int depth)
 		{
 			Gtk.Widget page = null;
+			var empty = showEmpty && depth == 0 ? EmptySlot.Of(markup) : new EmptySlot[0];
 			foreach(var child in Children(markup, "child")) {
 				var content = child["widget"];
 				if(content == null) {
-					page = null;
+					page = empty.FirstOrDefault(s => s.Child == child) is EmptySlot slot ? AddEmpty(parent, slot) : null;
 					continue;
 				}
 				var packing = child["packing"];
 				string role = packing == null ? null : Value(packing, "type");
-				if(content.GetAttribute("class") == "Gtk.Viewport" && parent is Gtk.ScrolledWindow && !Children(content, "child").Any(c => c["widget"] != null))
+				if(content.GetAttribute("class") == "Gtk.Viewport" && parent is Gtk.ScrolledWindow && !Children(content, "child").Any(c => c["widget"] != null) && !(showEmpty && depth == 0))
 					continue;
 				var widget = Create(content, depth);
 				try {
@@ -360,6 +365,58 @@ namespace SteticDesigner.Render
 				} catch(Exception ex) {
 					problems.Add(content.GetAttribute("id") + " не добавлен в " + markup.GetAttribute("id") + ": " + ex.GetBaseException().Message);
 				}
+			}
+			foreach(var slot in empty.Where(s => s.Child == null))
+				AddEmpty(parent, slot);
+			// Пустые места забирают лишнее место, только если больше некому: иначе макет разойдётся с программой
+			if(parent is Gtk.Box line && !(parent is Gtk.ButtonBox) && !line.Children.Any(c => !(c is EmptyArea) && ((Gtk.Box.BoxChild)line[c]).Expand))
+				foreach(var area in line.Children.OfType<EmptyArea>())
+					((Gtk.Box.BoxChild)line[area]).Expand = true;
+		}
+
+		private Gtk.Widget CreateEmpty(EmptySlot slot)
+		{
+			var area = new EmptyArea();
+			elements.Add(new KeyValuePair<string, Gtk.Widget>(slot.Id, area));
+			return area;
+		}
+
+		private Gtk.Widget AddEmpty(Gtk.Container parent, EmptySlot slot)
+		{
+			// У составного контрола место может быть занято его собственным содержимым
+			if(parent is Gtk.Bin bin && bin.Child != null)
+				return null;
+			var area = CreateEmpty(slot);
+			if(parent is Gtk.Table table)
+				table.Attach(area, (uint)slot.Column, (uint)slot.Column + 1, (uint)slot.Row, (uint)slot.Row + 1, Gtk.AttachOptions.Fill, Gtk.AttachOptions.Fill, 0, 0);
+			else if(parent is Gtk.ScrolledWindow scroll)
+				scroll.AddWithViewport(area);
+			else if(parent is Gtk.Box box)
+				box.PackStart(area, false, true, 0);
+			else
+				parent.Add(area);
+			return area;
+		}
+
+		/// <summary>Пустое место: светлая штриховка в пунктирной рамке.</summary>
+		private sealed class EmptyArea : Gtk.DrawingArea
+		{
+			public EmptyArea() => SetSizeRequest(20, 20);
+
+			protected override bool OnExposeEvent(Gdk.EventExpose e)
+			{
+				int width = Allocation.Width, height = Allocation.Height;
+				using(var gc = new Gdk.GC(e.Window)) {
+					gc.RgbFgColor = new Gdk.Color(0xF4, 0xF6, 0xF8);
+					e.Window.DrawRectangle(gc, true, 0, 0, width, height);
+					gc.RgbFgColor = new Gdk.Color(0xDC, 0xE2, 0xE8);
+					for(int x = -height; x < width; x += 8)
+						e.Window.DrawLine(gc, x, height, x + height, 0);
+					gc.RgbFgColor = new Gdk.Color(0x8A, 0x97, 0xA5);
+					gc.SetLineAttributes(1, Gdk.LineStyle.OnOffDash, Gdk.CapStyle.Butt, Gdk.JoinStyle.Miter);
+					e.Window.DrawRectangle(gc, false, 0, 0, width - 1, height - 1);
+				}
+				return true;
 			}
 		}
 

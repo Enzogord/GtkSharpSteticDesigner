@@ -18,14 +18,27 @@ namespace SteticDesigner.App
 		public bool IsExpanded { get; set; } = true;
 		public XmlElement Markup { get; set; }
 		public List<ElementNode> Children { get; } = new List<ElementNode>();
-		public string ShortType => Type.Substring(Type.LastIndexOf('.') + 1);
+		public bool IsEmpty => EmptySlot.IsSlot(Id);
+		public string Caption { get; private set; }
+		public string ShortType => IsEmpty ? "" : Type.Substring(Type.LastIndexOf('.') + 1);
 
-		public static ElementNode From(XmlElement widget)
+		public static ElementNode From(XmlElement widget, bool showEmpty)
 		{
-			var node = new ElementNode { Id = widget.Id(), Type = widget.Class(), Markup = widget, IsHidden = widget.Value("Visible") == "False" };
-			node.Children.AddRange(widget.Elements("child").Where(c => c["widget"] != null).Select(c => From(c["widget"])));
+			var node = new ElementNode { Id = widget.Id(), Caption = widget.Id(), Type = widget.Class(), Markup = widget, IsHidden = widget.Value("Visible") == "False" };
+			var empty = showEmpty ? EmptySlot.Of(widget) : new EmptySlot[0];
+			foreach(var child in widget.Elements("child")) {
+				if(child["widget"] != null)
+					node.Children.Add(From(child["widget"], showEmpty));
+				else if(empty.FirstOrDefault(s => s.Child == child) is EmptySlot slot)
+					node.Children.Add(Empty(slot));
+			}
+			node.Children.AddRange(empty.Where(s => s.Child == null).Select(Empty));
 			return node;
 		}
+
+		private static ElementNode Empty(EmptySlot slot) => new ElementNode {
+			Id = slot.Id, Type = "", Caption = slot.IsCell ? $"пусто: строка {slot.Row + 1}, столбец {slot.Column + 1}" : "пусто"
+		};
 
 		public IEnumerable<ElementNode> All() => new[] { this }.Concat(Children.SelectMany(c => c.All()));
 	}
@@ -116,7 +129,7 @@ namespace SteticDesigner.App
 		private Task<Tools> tools;
 		private Tools ready;
 		private string search = "", paletteSearch = "";
-		private bool showHidden, showAll;
+		private bool showHidden, showAll, showEmpty = true;
 		private int version;
 
 		public DesignerModel(RenderClient renderer, Func<string, TypeCatalog> openCatalog)
@@ -144,7 +157,8 @@ namespace SteticDesigner.App
 		public bool IsModified => ModifiedViews.Count > 0;
 		public bool CanUndo => CurrentEditor?.CanUndo == true;
 		public bool CanRedo => CurrentEditor?.CanRedo == true;
-		public bool CanEditSelected => Selected != null && Selected != Root;
+		public bool CanEditSelected => Selected != null && Selected != Root && !Selected.IsEmpty;
+		public bool CanDeleteSelected => Selected != null && Selected != Root;
 
 		public IReadOnlyList<string> Views => document == null ? new string[0] : (IReadOnlyList<string>)document.Views.Select(v => v.Id).Where(v => Matches(v, search)).OrderBy(i => i, StringComparer.OrdinalIgnoreCase).ToList();
 		public IReadOnlyList<string> Problems => Picture?.Problems ?? new List<string>();
@@ -184,6 +198,7 @@ namespace SteticDesigner.App
 		}
 
 		public bool ShowHidden => showHidden;
+		public bool ShowEmpty => showEmpty;
 
 		public bool ShowAllProperties
 		{
@@ -230,7 +245,7 @@ namespace SteticDesigner.App
 		public Task ShowAsync(string view)
 		{
 			CurrentView = view;
-			Root = ElementNode.From(document.FindView(view).Element);
+			Root = ElementNode.From(document.FindView(view).Element, showEmpty);
 			Selected = Root;
 			Picture = null;
 			Notify();
@@ -247,9 +262,9 @@ namespace SteticDesigner.App
 			Changed(nameof(CanEditSelected));
 			UpdateDetails();
 			Changed(nameof(SelectionBounds));
-			var known = LoadDefaultsAsync(node.Type);
+			var known = node.IsEmpty ? Task.CompletedTask : LoadDefaultsAsync(node.Type);
 			// Вкладку переключаем и тогда, когда выбран её заголовок: сам он виден всегда
-			if(SelectionBounds == null || (node.Markup.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
+			if(SelectionBounds == null || (node.Markup?.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
 				await DrawAsync(++version);
 			await known;
 		}
@@ -258,6 +273,17 @@ namespace SteticDesigner.App
 		{
 			showHidden = value;
 			return CurrentView == null ? Task.CompletedTask : DrawAsync(++version);
+		}
+
+		public Task SetShowEmptyAsync(bool value)
+		{
+			showEmpty = value;
+			if(CurrentView == null)
+				return Task.CompletedTask;
+			// Вместо исчезнувшего места выбираем его контейнер
+			RebuildTree(!value && Selected.IsEmpty ? EmptySlot.ContainerOf(Selected.Id) : Selected.Id);
+			Notify();
+			return DrawAsync(++version);
 		}
 
 		/// <summary>Файл на диске изменился: перечитываем, сохраняя открытый вид, выбор и свои правки.</summary>
@@ -351,7 +377,7 @@ namespace SteticDesigner.App
 			if(CurrentView == null)
 				return;
 			var collapsed = new HashSet<string>(Root?.All().Where(n => !n.IsExpanded).Select(n => n.Id) ?? new string[0]);
-			Root = ElementNode.From(document.FindView(CurrentView).Element);
+			Root = ElementNode.From(document.FindView(CurrentView).Element, showEmpty);
 			foreach(var node in Root.All())
 				node.IsExpanded = !collapsed.Contains(node.Id);
 			Selected = Root.All().FirstOrDefault(n => n.Id == selected) ?? Root;
@@ -370,7 +396,7 @@ namespace SteticDesigner.App
 		private async Task RefreshAsync()
 		{
 			int current = ++version;
-			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null ? Task.CompletedTask : LoadDefaultsAsync(Selected.Type));
+			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null || Selected.IsEmpty ? Task.CompletedTask : LoadDefaultsAsync(Selected.Type));
 		}
 
 		private async Task DrawAsync(int current)
@@ -379,7 +405,7 @@ namespace SteticDesigner.App
 			Changed(nameof(IsBusy));
 			var view = document.FindView(CurrentView);
 			var result = await renderer.RenderAsync(new RenderRequest {
-				SteticFile = SteticFile, View = CurrentView, Markup = view.IsModified ? view.Element.OuterXml : "", Reveal = Selected?.Id ?? "", ShowHidden = showHidden
+				SteticFile = SteticFile, View = CurrentView, Markup = view.IsModified ? view.Element.OuterXml : "", Reveal = Selected?.Id ?? "", ShowHidden = showHidden, ShowEmpty = showEmpty
 			});
 			if(current != version)
 				return;
@@ -575,6 +601,8 @@ namespace SteticDesigner.App
 			var node = Root?.All().FirstOrDefault(n => n.Id == id);
 			if(node == null || ready == null)
 				return null;
+			if(node.IsEmpty)
+				return Tuple.Create(id, Place.Inside);
 			var editor = new ViewEditor(document, document.FindView(CurrentView), ready.Catalog, ready.Conventions);
 			if(node == Root || editor.Accepts(node.Markup))
 				return Tuple.Create(id, Place.Inside);
@@ -590,6 +618,15 @@ namespace SteticDesigner.App
 			return parent != null && ready != null && (ready.Catalog.Is(parent.Type, "Gtk.HBox") || ready.Catalog.Is(parent.Type, "Gtk.HButtonBox"));
 		}
 
+		/// <summary>Выбранное лежит в коробке, рядом можно добавить пустое место.</summary>
+		public bool IsSelectedInBox
+		{
+			get {
+				var parent = Root?.All().FirstOrDefault(n => n.Children.Contains(Selected));
+				return parent != null && ready != null && ready.Catalog.Is(parent.Type, "Gtk.Box");
+			}
+		}
+
 		/// <summary>Ячейка выбранного элемента, если он лежит в таблице: таблица, строка, столбец.</summary>
 		public Tuple<string, int, int> SelectedCell
 		{
@@ -597,6 +634,10 @@ namespace SteticDesigner.App
 				var parent = Root?.All().FirstOrDefault(n => n.Children.Contains(Selected));
 				if(parent == null || ready == null || !ready.Catalog.Is(parent.Type, "Gtk.Table"))
 					return null;
+				if(Selected.IsEmpty) {
+					var slot = EmptySlot.Of(parent.Markup).First(s => s.Id == Selected.Id);
+					return Tuple.Create(parent.Id, slot.Row, slot.Column);
+				}
 				var packing = (Selected.Markup.ParentNode as XmlElement)?["packing"];
 				int Number(string name) => int.TryParse(packing?.Value(name), out int value) ? value : 0;
 				return Tuple.Create(parent.Id, Number("TopAttach"), Number("LeftAttach"));
@@ -606,7 +647,10 @@ namespace SteticDesigner.App
 		private void UpdateDetails()
 		{
 			var entries = new List<PropertyEntry>();
-			if(Selected != null && ready != null) {
+			if(Selected?.IsEmpty == true) {
+				entries.Add(new PropertyEntry { Name = "Пустое место", Value = Selected.Caption, IsReadOnly = true, IsSet = true });
+				entries.Add(new PropertyEntry { Name = "Контейнер", Value = EmptySlot.ContainerOf(Selected.Id), IsReadOnly = true, IsSet = true });
+			} else if(Selected != null && ready != null) {
 				defaults.TryGetValue(Selected.Type, out var known);
 				entries.AddRange(PropertyList.Describe(Selected.Markup, Selected == Root, ready.Catalog, ready.Conventions, known).Where(e => showAll || e.IsUsual));
 			} else if(Selected != null) {

@@ -24,6 +24,7 @@ namespace SteticDesigner.App
 		private void CanUndo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanUndo == true;
 		private void CanRedo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanRedo == true;
 		private void CanEdit(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanEditSelected == true;
+		private void CanDelete(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanDeleteSelected == true;
 		private void CanPaste(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.Selected != null;
 
 		private async void OnSave(object sender, ExecutedRoutedEventArgs e)
@@ -88,7 +89,14 @@ namespace SteticDesigner.App
 		{
 			bool inTable = model.SelectedCell != null;
 			foreach(var item in ((ContextMenu)sender).Items.OfType<MenuItem>().Where(i => i.Tag is string))
-				item.IsEnabled = inTable;
+				item.IsEnabled = ((string)item.Tag).StartsWith("empty") ? model.IsSelectedInBox : inTable;
+		}
+
+		private async void OnInsertEmpty(object sender, RoutedEventArgs e)
+		{
+			string id = model.Selected.Id;
+			bool after = (string)((MenuItem)sender).Tag == "empty 1";
+			await model.EditAsync(editor => editor.InsertEmpty(id, after));
 		}
 
 		private async void OnTableLine(object sender, RoutedEventArgs e)
@@ -182,7 +190,7 @@ namespace SteticDesigner.App
 
 		private void OnTreeDrag(object sender, MouseEventArgs e)
 		{
-			if(IsDragging(e) && DataUnder<ElementNode>(e.OriginalSource) is ElementNode node && node != model.Root)
+			if(IsDragging(e) && DataUnder<ElementNode>(e.OriginalSource) is ElementNode node && node != model.Root && !node.IsEmpty)
 				DragDrop.DoDragDrop(Tree, new DataObject(ElementFormat, node.Id), DragDropEffects.Move);
 		}
 
