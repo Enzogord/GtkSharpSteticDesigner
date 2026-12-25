@@ -242,6 +242,17 @@ namespace SteticDesigner.App
 		public bool HasAllOf(LibraryState old) => old.Names.All(n => Names.Contains(n, StringComparer.OrdinalIgnoreCase)) && !stamps.ContainsValue("");
 	}
 
+	/// <summary>New code for a view whose code file differs from the markup.</summary>
+	public sealed class CodeUpdate
+	{
+		internal OpenedProject Project;
+		internal SnapshotEntry Entry;
+		public string Id { get; internal set; }
+		public IReadOnlyList<string> Differences { get; internal set; } = new string[0];
+		/// <summary>Event handlers and elements that disappear from the code.</summary>
+		public IReadOnlyList<string> Losses { get; internal set; } = new string[0];
+	}
+
 	/// <summary>A view affected by a new version of a library.</summary>
 	public sealed class ImpactItem
 	{
@@ -1413,12 +1424,111 @@ namespace SteticDesigner.App
 					}
 					Changed(nameof(MismatchSummary));
 					Changed(nameof(HasMismatches));
+					Changed(nameof(CanUpdateCurrent));
 				} while(markAgain && !disposed);
 			} catch(Exception ex) when(IsFileProblem(ex) || ex is AggregateException && IsFileProblem(ex.GetBaseException())) {
 				// The files are being replaced right now, the next check will read them
 			} finally {
 				marking = false;
 			}
+		}
+
+		/// <summary>Views with unsaved edits are left out: their code is written when they are saved.</summary>
+		public static bool CanUpdateCode(ViewItem item) => item != null && item.IsMismatched && !item.IsModified;
+		public bool CanUpdateCurrent => CanUpdateCode(CurrentItem);
+
+		/// <summary>Compares the code files with the markup again and tells what writing them would change.</summary>
+		public async Task<IReadOnlyList<CodeUpdate>> PrepareUpdatesAsync(IEnumerable<ViewItem> items)
+		{
+			// The marks may be a few seconds old
+			while(marking)
+				await Task.Delay(20);
+			await RefreshMarksAsync();
+			var updates = items.Where(i => projects.Contains(i.Project) && !i.IsModified && i.Project.Current != null && i.Project.Current.TryGetValue(i.Id, out var entry) && entry.Problem.Length == 0)
+				.Select(i => new CodeUpdate { Project = i.Project, Id = i.Id, Entry = i.Project.Current[i.Id] }).ToList();
+			return await CompareAsync(updates);
+		}
+
+		public Task<IReadOnlyList<CodeUpdate>> PrepareImpactUpdatesAsync() =>
+			PrepareUpdatesAsync(Impacts.Where(i => i.CanUpdate).Select(i => i.Project.Items.FirstOrDefault(v => v.Id == i.Id)).Where(i => i != null).ToList());
+
+		private async Task<IReadOnlyList<CodeUpdate>> CompareAsync(List<CodeUpdate> updates)
+		{
+			try {
+				await Task.Run(() => {
+					foreach(var update in updates) {
+						string file = CodeFile(update.Project, update.Id);
+						if(!File.Exists(file)) {
+							update.Differences = new[] { "+the code file" };
+							continue;
+						}
+						update.Differences = CodeComparer.Differences(File.ReadAllText(file), update.Entry.Code);
+						update.Losses = CodeLosses.Find(update.Differences);
+					}
+				});
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				Fail("The code could not be compared: " + ex.Message);
+				return new CodeUpdate[0];
+			}
+			return updates.Where(u => u.Differences.Count > 0).ToList();
+		}
+
+		/// <summary>Writes the prepared code. The markup does not change.</summary>
+		public async Task<bool> UpdateCodeAsync(IEnumerable<CodeUpdate> updates)
+		{
+			try {
+				foreach(var update in updates) {
+					var opened = update.Project;
+					// The view may have been edited or reloaded while the question was open
+					if(!projects.Contains(opened) || opened.Modified.Contains(update.Id) || !opened.Current.TryGetValue(update.Id, out var entry) || entry != update.Entry)
+						continue;
+					SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), SteticProject.Compare(update.Id, CodeFile(opened, update.Id), entry.Code));
+					opened.Accepted[update.Id] = entry;
+				}
+				Fail("");
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				Fail("The code was not updated: " + ex.Message);
+				return false;
+			} finally {
+				ShowImpacts();
+			}
+			while(marking)
+				await Task.Delay(20);
+			await RefreshMarksAsync();
+			if(CurrentView != null)
+				await CheckCodeAsync(version);
+			return true;
+		}
+
+		/// <summary>
+		/// Handlers and elements that saving would remove from the code although the edits have nothing to do with them:
+		/// they were missing in the markup before.
+		/// </summary>
+		public async Task<IReadOnlyList<CodeUpdate>> FindLossesOnSaveAsync()
+		{
+			var result = new List<CodeUpdate>();
+			foreach(var opened in projects.Where(p => p.Modified.Count > 0).ToList()) {
+				try {
+					var types = (await ToolsAsync(opened)).Catalog;
+					var saved = SteticDocument.Parse(opened.Document.SavedBytes());
+					foreach(var id in opened.Modified) {
+						SteticView before = saved.FindView(id), now = opened.Document.FindView(id);
+						if(before == null || now == null || !File.Exists(CodeFile(opened, id)))
+							continue;
+						string code = File.ReadAllText(CodeFile(opened, id));
+						SnapshotEntry old = SnapshotEntry.Create(before, types), fresh = SnapshotEntry.Create(now, types);
+						if(old.Problem.Length > 0 || fresh.Problem.Length > 0)
+							continue;
+						var differences = CodeComparer.Differences(code, fresh.Code);
+						var losses = CodeLosses.Find(differences).Intersect(CodeLosses.Find(code, old.Code)).ToList();
+						if(losses.Count > 0)
+							result.Add(new CodeUpdate { Project = opened, Id = id, Entry = fresh, Differences = differences, Losses = losses });
+					}
+				} catch(Exception ex) when(IsFileProblem(ex)) {
+					// Saving reports it
+				}
+			}
+			return result;
 		}
 
 		private static string Describe(string file, SnapshotEntry entry)
@@ -1773,7 +1883,7 @@ namespace SteticDesigner.App
 		{
 			foreach(var opened in projects)
 				opened.UpdateModified();
-			foreach(var name in new[] { nameof(Error), nameof(Conflicts), nameof(ModifiedViews), nameof(IsModified), nameof(UnsavedProjects), nameof(CanUndo), nameof(CanRedo), nameof(CanGoBack), nameof(CanOpenControl) })
+			foreach(var name in new[] { nameof(Error), nameof(Conflicts), nameof(ModifiedViews), nameof(IsModified), nameof(UnsavedProjects), nameof(CanUndo), nameof(CanRedo), nameof(CanGoBack), nameof(CanOpenControl), nameof(CanUpdateCurrent) })
 				Changed(name);
 		}
 

@@ -574,10 +574,71 @@ namespace SteticDesigner.Tests
 				IEnumerable<DependencyObject> All(DependencyObject o) => new[] { o }.Concat(Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(o)).SelectMany(i => All(System.Windows.Media.VisualTreeHelper.GetChild(o, i))));
 				Assert.That(All(row).OfType<System.Windows.Shapes.Path>().Where(p => p.IsVisible).Select(p => p.Name), Is.EqualTo(new[] { "Edited", "Mismatch" }));
 				Assert.That(All(row).OfType<System.Windows.Controls.TextBlock>().First(t => t.Name == "Id").FontWeight, Is.EqualTo(FontWeights.Bold));
+
+				window.CenterTabs.SelectedIndex = 2;
+				WindowPicture.Wait(Task.Delay(400));
+				Assert.That(window.MismatchStrip.IsVisible);
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "outdated-code.png"));
+				window.SelectMismatchedItem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+				Assert.That(window.ViewList.SelectedItems.Cast<ViewItem>().Select(i => i.Id), Is.EquivalentTo(new[] { "App.Other", "Lib.Second" }));
+				Assert.That(opened.CurrentView, Is.EqualTo("Lib.Second"), "selecting several views does not open another one");
 			} finally {
 				window.Close();
 				Dispatcher.CurrentDispatcher.InvokeShutdown();
 			}
+		}
+
+		[Test]
+		public async Task OutdatedCodeIsUpdatedWithoutTouchingTheMarkup()
+		{
+			await CommitGeneratedCodeAsync();
+			string markup = File.ReadAllText(AppStetic), good = File.ReadAllText(AppCode("App.Other"));
+			File.WriteAllText(AppCode("App.Other"), good.Replace("\"Other\"", "\"By hand\""));
+			File.Delete(AppCode("App.Third"));
+			await model.ShowAsync("App.Other");
+			await model.PollAsync();
+			Assert.That(model.CanUpdateCurrent);
+			Assert.That(model.IsModified, Is.False);
+			var updates = await model.PrepareUpdatesAsync(model.ViewItems);
+			Assert.That(updates.Select(u => u.Id), Is.EqualTo(new[] { "App.Other", "App.Third" }));
+			Assert.That(updates.SelectMany(u => u.Losses), Is.Empty);
+			Assert.That(await model.UpdateCodeAsync(updates), model.Error);
+			Assert.That(Marks(), Is.Empty);
+			Assert.That(model.CanUpdateCurrent, Is.False);
+			Assert.That(model.CodeStatus, Is.EqualTo("The code matches the markup"));
+			Assert.That(File.ReadAllText(AppCode("App.Other")), Is.EqualTo(good));
+			Assert.That(File.Exists(AppCode("App.Third")));
+			Assert.That(File.ReadAllText(AppStetic), Is.EqualTo(markup));
+		}
+
+		[Test]
+		public async Task LostHandlersAreReportedBeforeWriting()
+		{
+			await CommitGeneratedCodeAsync();
+			string file = AppCode("App.Other"), code = File.ReadAllText(file);
+			int end = code.LastIndexOf("this.Hide");
+			if(end < 0)
+				end = code.LastIndexOf(";") + 1;
+			File.WriteAllText(file, code.Insert(end, "\n\t\t\tthis.label1.Shown += new global::System.EventHandler (this.OnLabelShown);\n\t\t\t").Replace("private global::Gtk.Label label1;", "private global::Gtk.Label label1;\n\t\tprivate global::Gtk.Button extra;"));
+			await model.ShowAsync("App.Other");
+			await model.PollAsync();
+			var expected = new[] { "Element: extra (Gtk.Button) is not in the markup", "Event handler: label1.Shown no longer calls OnLabelShown" };
+			Assert.That((await model.PrepareUpdatesAsync(new[] { model.CurrentItem })).Single().Losses, Is.EqualTo(expected));
+			Assert.That(await model.FindLossesOnSaveAsync(), Is.Empty, "nothing is being saved");
+			var prepared = await model.PrepareUpdatesAsync(new[] { model.CurrentItem });
+			await model.EditAsync(e => {
+				e.SetProperty("label1", "LabelProp", "New");
+				return null;
+			});
+			Assert.That(model.CanUpdateCurrent, Is.False, "saving writes the code");
+			Assert.That((await model.FindLossesOnSaveAsync()).Single().Losses, Is.EqualTo(expected));
+			await model.UpdateCodeAsync(prepared);
+			Assert.That(File.ReadAllText(file), Does.Contain("OnLabelShown"), "a view edited in the meantime is not written");
+			await model.EditAsync(e => {
+				e.SetSignal("label1", "Shown", "OnLabelShown");
+				return null;
+			});
+			Assert.That((await model.FindLossesOnSaveAsync()).Single().Losses, Is.EqualTo(expected.Take(1)), "the handler is in the markup now");
 		}
 
 		[TestCase(" M a", "Modified")]

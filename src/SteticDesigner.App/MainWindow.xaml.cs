@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -317,7 +318,57 @@ namespace SteticDesigner.App
 		}
 
 		private void OnIgnoreChanged(object sender, RoutedEventArgs e) => model.IgnoreChangedFiles();
-		private async void OnUpdateCode(object sender, RoutedEventArgs e) => await model.UpdateImpactsAsync();
+		private async void OnUpdateCode(object sender, RoutedEventArgs e)
+		{
+			var updates = await model.PrepareImpactUpdatesAsync();
+			if(updates.All(u => u.Losses.Count == 0))
+				await model.UpdateImpactsAsync();
+			else
+				await AskAndUpdateAsync(updates);
+		}
+
+		/// <summary>The tab itself shows the differences, so a question is asked only if something is lost.</summary>
+		private async void OnUpdateCurrent(object sender, RoutedEventArgs e)
+		{
+			if(!model.CanUpdateCurrent)
+				return;
+			var updates = await model.PrepareUpdatesAsync(new[] { model.CurrentItem });
+			if(updates.All(u => u.Losses.Count == 0))
+				await model.UpdateCodeAsync(updates);
+			else
+				await AskAndUpdateAsync(updates);
+		}
+
+		private async void OnUpdateSelected(object sender, RoutedEventArgs e) => await AskAndUpdateAsync(await model.PrepareUpdatesAsync(SelectedMismatches()));
+
+		private async Task AskAndUpdateAsync(IReadOnlyList<CodeUpdate> updates)
+		{
+			if(updates.Count == 0)
+				return;
+			var dialog = new CodeUpdateDialog(updates, false) { Owner = this };
+			if(dialog.ShowDialog() == true)
+				await model.UpdateCodeAsync(dialog.Chosen);
+		}
+
+		private List<ViewItem> SelectedMismatches() => ViewList.SelectedItems.OfType<ViewItem>().Where(DesignerModel.CanUpdateCode).ToList();
+
+		private void OnViewMenu(object sender, ContextMenuEventArgs e)
+		{
+			int count = SelectedMismatches().Count;
+			UpdateSelectedItem.Header = count == 0 ? "Update the code" : "Update the code (" + count + ")...";
+			UpdateSelectedItem.IsEnabled = count > 0;
+			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);
+		}
+
+		/// <summary>Only the views found by the search are selected. The open view stays open.</summary>
+		private void OnSelectMismatched(object sender, RoutedEventArgs e)
+		{
+			updating = true;
+			ViewList.UnselectAll();
+			foreach(var item in ViewList.Items.OfType<ViewItem>().Where(DesignerModel.CanUpdateCode).ToList())
+				ViewList.SelectedItems.Add(item);
+			updating = false;
+		}
 		private void OnDismissImpacts(object sender, RoutedEventArgs e) => model.DismissImpacts();
 
 		private async void OnImpactDoubleClick(object sender, MouseButtonEventArgs e)

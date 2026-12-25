@@ -174,7 +174,13 @@
                 <Path Style="{StaticResource StagedMark}" Margin="0,0,5,0" /><TextBlock Text="staged" />
               </WrapPanel>
             </StackPanel>
-            <ListBox x:Name="ViewList" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+              <ListBox.ContextMenu>
+                <ContextMenu>
+                  <MenuItem x:Name="UpdateSelectedItem" Header="Update the code" Click="OnUpdateSelected" ToolTip="Write the code files of the selected views again from the markup" />
+                  <MenuItem x:Name="SelectMismatchedItem" Header="Select all views with outdated code" Click="OnSelectMismatched" />
+                </ContextMenu>
+              </ListBox.ContextMenu>
               <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
               <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -295,7 +301,16 @@
           <local:CodeView x:Name="MarkupTab" />
         </TabItem>
         <TabItem Header="Code" ToolTip="The code generated from the current markup, written to the code file on saving. Read-only">
-          <local:CodeView x:Name="CodeTab" />
+          <DockPanel>
+            <Border x:Name="MismatchStrip" DockPanel.Dock="Top" Background="#F6ECFA" Padding="8,5" Visibility="{Binding CanUpdateCurrent, Converter={StaticResource Visible}}">
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Update the code" Click="OnUpdateCurrent" ToolTip="Write the code file again from the markup. The markup does not change" />
+                <Path Style="{StaticResource MismatchMark}" Margin="0,0,6,0" />
+                <TextBlock Text="The code file does not match the markup. The marked changes are not your unsaved edits: this is what an update writes." TextWrapping="Wrap" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+            <local:CodeView x:Name="CodeTab" />
+          </DockPanel>
         </TabItem>
       </TabControl>
       <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" />

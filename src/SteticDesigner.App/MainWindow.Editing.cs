@@ -31,7 +31,15 @@ namespace SteticDesigner.App
 		private async void OnSave(object sender, ExecutedRoutedEventArgs e)
 		{
 			CommitInput();
-			await model.SaveAsync();
+			await SaveAsync();
+		}
+
+		private async Task<bool> SaveAsync()
+		{
+			var losses = await model.FindLossesOnSaveAsync();
+			if(losses.Count > 0 && new CodeUpdateDialog(losses, true) { Owner = this }.ShowDialog() != true)
+				return false;
+			return await model.SaveAsync();
 		}
 
 		private async void OnUndo(object sender, ExecutedRoutedEventArgs e) => await model.UndoAsync();
@@ -361,7 +369,7 @@ namespace SteticDesigner.App
 			if(!model.IsModified)
 				return true;
 			var answer = MessageBox.Show(this, "Save the changes?\n\n" + string.Join("\n", model.ModifiedViews), "Stetic Designer", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-			return answer == MessageBoxResult.No || answer == MessageBoxResult.Yes && await model.SaveAsync();
+			return answer == MessageBoxResult.No || answer == MessageBoxResult.Yes && await SaveAsync();
 		}
 
 		private async void OnClosing(object sender, CancelEventArgs e)
