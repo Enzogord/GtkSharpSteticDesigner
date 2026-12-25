@@ -191,13 +191,16 @@
               <ListBox.ItemTemplate>
                 <DataTemplate>
                   <StackPanel Orientation="Horizontal" ToolTip="{Binding Description}">
-                    <Grid Width="14">
-                      <Path x:Name="Edited" Style="{StaticResource ModifiedMark}" Visibility="Collapsed" />
-                      <Path x:Name="Added" Style="{StaticResource AddedMark}" Visibility="Collapsed" />
-                      <Path x:Name="Deleted" Style="{StaticResource DeletedMark}" Visibility="Collapsed" />
+                    <!-- The marks stand together next to the name. There is room for two, a third one is rare -->
+                    <Grid MinWidth="30">
+                      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,2,0">
+                        <Path x:Name="Edited" Style="{StaticResource ModifiedMark}" Visibility="Collapsed" />
+                        <Path x:Name="Added" Style="{StaticResource AddedMark}" Visibility="Collapsed" />
+                        <Path x:Name="Deleted" Style="{StaticResource DeletedMark}" Visibility="Collapsed" />
+                        <Path x:Name="Staged" Style="{StaticResource StagedMark}" Visibility="Collapsed" />
+                        <Path x:Name="Mismatch" Style="{StaticResource MismatchMark}" Visibility="Collapsed" />
+                      </StackPanel>
                     </Grid>
-                    <Grid Width="14"><Path x:Name="Staged" Style="{StaticResource StagedMark}" Visibility="Collapsed" /></Grid>
-                    <Grid Width="16"><Path x:Name="Mismatch" Style="{StaticResource MismatchMark}" Visibility="Collapsed" /></Grid>
                     <TextBlock x:Name="Id"><Run Text="{Binding Id, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
                   </StackPanel>
                   <DataTemplate.Triggers>
