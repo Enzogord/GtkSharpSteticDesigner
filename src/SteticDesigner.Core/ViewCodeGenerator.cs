@@ -183,7 +183,7 @@ namespace SteticDesigner.Core
 			})) + ")";
 		}
 
-		private static string UiNode(XmlElement node, string rootId)
+		public static string UiNode(XmlElement node, string rootId)
 		{
 			string tag = node.GetAttribute("type").ToLowerInvariant();
 			string action = node.GetAttribute("action");

@@ -1,0 +1,466 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Xml;
+using SteticDesigner.Core;
+
+namespace SteticDesigner.Render
+{
+	/// <summary>Собирает вид из живых контролов GTK# в невидимом окне и снимает с него картинку.</summary>
+	public sealed class ViewRenderer
+	{
+		private const int MaxDepth = 12;
+		private const int MaxSize = 8000;
+
+		private static readonly HashSet<string> skipped = new HashSet<string> {
+			"MemberName", "Visible", "HasDefault", "MnemonicWidget", "Group", "Type", "Icon", "StockId", "ResponseId", "AutoSize", "type",
+			"Tooltip", "Events", "ExtensionEvents", "IsTextCombo", "Items", "NRows", "NColumns"
+		};
+
+		[DllImport("libgtk-win32-2.0-0.dll", CallingConvention = CallingConvention.Cdecl)]
+		private static extern IntPtr gtk_offscreen_window_new();
+
+		[DllImport("libgtk-win32-2.0-0.dll", CallingConvention = CallingConvention.Cdecl)]
+		private static extern IntPtr gtk_offscreen_window_get_pixbuf(IntPtr window);
+
+		private readonly ControlLibrary library;
+		private List<string> problems;
+		private List<KeyValuePair<string, Gtk.Widget>> elements;
+		private List<Gtk.Widget> hidden;
+		private Dictionary<string, Gtk.RadioButton> radioGroups;
+		private Dictionary<Gtk.Widget, Gtk.Widget> tabPages;
+		private Gtk.UIManager uiManager;
+		private bool iconsAdded;
+
+		public ViewRenderer(ControlLibrary library)
+		{
+			this.library = library;
+			GLib.ExceptionManager.UnhandledException += e => {
+				e.ExitApplication = false;
+				problems?.Add("Ошибка внутри контрола: " + ((Exception)e.ExceptionObject).GetBaseException().Message);
+			};
+		}
+
+		public SteticDocument Document { get; set; }
+
+		public RenderResult Render(RenderRequest request)
+		{
+			problems = new List<string>(library.Problems);
+			elements = new List<KeyValuePair<string, Gtk.Widget>>();
+			hidden = new List<Gtk.Widget>();
+			radioGroups = new Dictionary<string, Gtk.RadioButton>();
+			tabPages = new Dictionary<Gtk.Widget, Gtk.Widget>();
+			uiManager = null;
+			AddProjectIcons();
+
+			var view = request.Markup.Length > 0 ? Parse(request.Markup) : Document.FindView(request.View)?.Element;
+			if(view == null)
+				return new RenderResult { Error = "В gui.stetic нет вида " + request.View };
+
+			var window = new Gtk.Window(gtk_offscreen_window_new());
+			try {
+				var root = CreateRoot(view, 0);
+				window.Add(root);
+				window.ShowAll();
+				if(!request.ShowHidden)
+					foreach(var widget in hidden)
+						widget.Hide();
+				Reveal(request.Reveal);
+				var design = view.GetAttribute("design-size").Split(' ');
+				var natural = root.SizeRequest();
+				int width = Size(natural.Width, design, 0), height = Size(natural.Height, design, 1);
+				window.SetDefaultSize(width, height);
+				window.QueueResize();
+				Pump();
+				if(ScrollTo(request.Reveal))
+					Pump();
+				var handle = gtk_offscreen_window_get_pixbuf(window.Handle);
+				if(handle == IntPtr.Zero)
+					return new RenderResult { Error = "GTK не вернул картинку", Problems = problems };
+				using(var picture = new Gdk.Pixbuf(handle)) {
+					return new RenderResult {
+						Png = picture.SaveToBuffer("png"), Width = picture.Width, Height = picture.Height,
+						Elements = elements.Select(e => Bounds(e.Key, e.Value, window)).Where(b => b.Width > 0).ToList(),
+						Problems = problems.Distinct().ToList()
+					};
+				}
+			} finally {
+				window.Destroy();
+				Pump();
+			}
+		}
+
+		private static XmlElement Parse(string markup)
+		{
+			var document = new XmlDocument { PreserveWhitespace = true };
+			document.LoadXml(markup);
+			return document.DocumentElement;
+		}
+
+		private static int Size(int natural, string[] design, int index)
+		{
+			int wanted = design.Length == 2 && int.TryParse(design[index], out var value) ? value : 0;
+			return Math.Min(MaxSize, Math.Max(1, Math.Max(natural, wanted)));
+		}
+
+		private static void Pump()
+		{
+			// Анимации и таймеры могут подкидывать события бесконечно
+			for(int i = 0; i < 2000 && Gtk.Application.EventsPending(); i++)
+				Gtk.Application.RunIteration(false);
+		}
+
+		private static ElementBounds Bounds(string id, Gtk.Widget widget, Gtk.Widget window)
+		{
+			if(!widget.IsMapped || !widget.TranslateCoordinates(window, 0, 0, out int x, out int y))
+				return default;
+			var visible = new Gdk.Rectangle(x, y, widget.Allocation.Width, widget.Allocation.Height);
+			// Прокрученное содержимое видно не целиком, остальное не должно ловить щелчки
+			for(var parent = widget.Parent; parent != null; parent = parent.Parent) {
+				if(parent is Gtk.ScrolledWindow && parent.TranslateCoordinates(window, 0, 0, out int left, out int top))
+					visible = Gdk.Rectangle.Intersect(visible, new Gdk.Rectangle(left, top, parent.Allocation.Width, parent.Allocation.Height));
+			}
+			if(visible.Width <= 0 || visible.Height <= 0)
+				return default;
+			return new ElementBounds { Id = id, X = visible.X, Y = visible.Y, Width = visible.Width, Height = visible.Height };
+		}
+
+		private bool ScrollTo(string id)
+		{
+			var target = elements.FirstOrDefault(e => e.Key == id).Value;
+			bool scrolled = false;
+			for(var parent = target?.Parent; parent != null; parent = parent.Parent) {
+				if(!(parent is Gtk.ScrolledWindow window) || !(window.Child is Gtk.Viewport viewport) || !target.TranslateCoordinates(viewport.Child, 0, 0, out int x, out int y))
+					continue;
+				window.Hadjustment.ClampPage(x, x + target.Allocation.Width);
+				window.Vadjustment.ClampPage(y, y + target.Allocation.Height);
+				scrolled = true;
+			}
+			return scrolled;
+		}
+
+		private void Reveal(string id)
+		{
+			var target = elements.FirstOrDefault(e => e.Key == id).Value;
+			for(var widget = target; widget != null; widget = widget.Parent) {
+				if(widget is Gtk.Expander expander && widget != target)
+					expander.Expanded = true;
+				if(tabPages.TryGetValue(widget, out var page) && page.Parent is Gtk.Notebook tabs)
+					tabs.CurrentPage = tabs.PageNum(page);
+				else if(widget.Parent is Gtk.Notebook notebook && notebook.PageNum(widget) >= 0)
+					notebook.CurrentPage = notebook.PageNum(widget);
+			}
+		}
+
+		#region Создание контролов
+
+		private static IEnumerable<XmlElement> Children(XmlElement element, string name) => element.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == name);
+		private static string Value(XmlElement element, string name) => Children(element, "property").FirstOrDefault(p => p.GetAttribute("name") == name)?.InnerText;
+
+		/// <summary>Окна, диалоги и пустые Bin заменяются коробкой: внутрь другого окна их не вложить.</summary>
+		private Gtk.Widget CreateRoot(XmlElement view, int depth)
+		{
+			var type = library.Find(view.GetAttribute("class"));
+			if(depth == 0 && Children(view, "action-group").Any())
+				CreateActions(view);
+			var box = new Gtk.VBox();
+			Register(view, box, depth);
+			if(type != null && typeof(Gtk.Window).IsAssignableFrom(type) && uint.TryParse(Value(view, "BorderWidth"), out var border))
+				box.BorderWidth = border;
+			foreach(var child in Children(view, "child").Where(c => c["widget"] != null))
+				box.PackStart(Create(child["widget"], depth), true, true, 0);
+			return box;
+		}
+
+		private void Register(XmlElement markup, Gtk.Widget widget, int depth)
+		{
+			if(depth == 0)
+				elements.Add(new KeyValuePair<string, Gtk.Widget>(markup.GetAttribute("id"), widget));
+		}
+
+		private Gtk.Widget Create(XmlElement markup, int depth)
+		{
+			string name = markup.GetAttribute("class");
+			Gtk.Widget widget;
+			var view = Document.FindView(name);
+			if(view != null) {
+				widget = depth >= MaxDepth ? Placeholder(name, "слишком глубокая вложенность") : CreateRoot(view.Element, depth + 1);
+				Register(markup, widget, depth);
+				Hidden(markup, widget);
+				return widget;
+			}
+			var type = library.Find(name);
+			if(type == null)
+				widget = Placeholder(name, "класс не найден в библиотеках");
+			else if(library.IsOwn(type))
+				widget = Placeholder(name, "класс самого проекта без разметки");
+			else {
+				try {
+					widget = Instantiate(markup, type);
+				} catch(Exception ex) {
+					widget = Placeholder(name, ex.GetBaseException().Message);
+				}
+			}
+			Register(markup, widget, depth);
+			Hidden(markup, widget);
+			if(widget.GetType() == type || type != null && type.IsInstanceOfType(widget)) {
+				SetProperties(widget, markup);
+				if(widget is Gtk.Container container)
+					AddChildren(container, markup, depth);
+				Finish(widget, markup);
+			}
+			return widget;
+		}
+
+		private void Hidden(XmlElement markup, Gtk.Widget widget)
+		{
+			if(Value(markup, "Visible") == "False")
+				hidden.Add(widget);
+		}
+
+		private Gtk.Widget Placeholder(string type, string reason)
+		{
+			problems.Add("Вместо " + type + " показана заглушка: " + reason);
+			var frame = new Gtk.Frame();
+			frame.Add(new Gtk.Label(type.Substring(type.LastIndexOf('.') + 1)));
+			return frame;
+		}
+
+		private Gtk.Widget Instantiate(XmlElement markup, Type type)
+		{
+			if(Children(markup, "node").Any() && uiManager != null) {
+				var node = Children(markup, "node").First();
+				string id = markup.GetAttribute("id");
+				uiManager.AddUiFromString("<ui>" + ViewCodeGenerator.UiNode(node, id) + "</ui>");
+				return uiManager.GetWidget("/" + id);
+			}
+			double Number(string property, double other) => double.TryParse(Value(markup, property), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : other;
+			if(type == typeof(Gtk.Table))
+				return new Gtk.Table((uint)Number("NRows", 1), (uint)Number("NColumns", 1), false);
+			if(type == typeof(Gtk.Alignment))
+				return new Gtk.Alignment(0.5f, 0.5f, 1, 1);
+			if(type == typeof(Gtk.Arrow))
+				return new Gtk.Arrow(Gtk.ArrowType.Right, Gtk.ShadowType.Out);
+			if(type == typeof(Gtk.FileChooserButton))
+				return new Gtk.FileChooserButton("", Gtk.FileChooserAction.Open);
+			if(type == typeof(Gtk.ComboBox) && Value(markup, "IsTextCombo") == "True")
+				return Fill(Gtk.ComboBox.NewText(), markup);
+			if(type == typeof(Gtk.ComboBoxEntry) && Value(markup, "IsTextCombo") == "True")
+				return Fill(Gtk.ComboBoxEntry.NewText(), markup);
+
+			var constructor = type.GetConstructors().Where(c => c.GetParameters().All(p => p.IsOptional)).OrderBy(c => c.GetParameters().Length).FirstOrDefault();
+			if(constructor != null)
+				return (Gtk.Widget)constructor.Invoke(constructor.GetParameters().Select(p => p.DefaultValue).ToArray());
+			if(typeof(Gtk.SpinButton).IsAssignableFrom(type) || typeof(Gtk.Scale).IsAssignableFrom(type))
+				return (Gtk.Widget)Activator.CreateInstance(type, Number("Lower", 0), Number("Upper", 100), Number("StepIncrement", 1));
+			if(typeof(Gtk.RadioButton).IsAssignableFrom(type) || typeof(Gtk.Expander).IsAssignableFrom(type))
+				return (Gtk.Widget)Activator.CreateInstance(type, "");
+			throw new MissingMethodException("нет конструктора без аргументов");
+		}
+
+		private static Gtk.ComboBox Fill(Gtk.ComboBox combo, XmlElement markup)
+		{
+			foreach(var item in (Value(markup, "Items") ?? "").Split('\n').Where(i => i.Length > 0))
+				combo.AppendText(item);
+			return combo;
+		}
+
+		private void Finish(Gtk.Widget widget, XmlElement markup)
+		{
+			if(widget is Gtk.TextView text && Value(markup, "Text") != null)
+				text.Buffer.Text = Value(markup, "Text");
+			if(widget is Gtk.RadioButton radio && Value(markup, "Group") is string group) {
+				if(radioGroups.TryGetValue(group, out var first))
+					radio.Group = first.Group;
+				else
+					radioGroups[group] = radio;
+				if(Value(markup, "Active") == "True")
+					radio.Active = true;
+			}
+			if(!(widget is Gtk.Button button) || widget is Gtk.CheckButton)
+				return;
+			string kind = Value(markup, "Type");
+			if(kind == "StockItem" && Value(markup, "StockId") is string stock) {
+				button.UseStock = true;
+				button.UseUnderline = true;
+				button.Label = stock;
+			}
+			if(kind == "TextAndIcon" && LoadImage(Value(markup, "Icon")) is Gdk.Pixbuf icon)
+				button.Image = new Gtk.Image(icon);
+		}
+
+		private void AddChildren(Gtk.Container parent, XmlElement markup, int depth)
+		{
+			Gtk.Widget page = null;
+			foreach(var child in Children(markup, "child")) {
+				var content = child["widget"];
+				if(content == null) {
+					page = null;
+					continue;
+				}
+				var packing = child["packing"];
+				string role = packing == null ? null : Value(packing, "type");
+				if(content.GetAttribute("class") == "Gtk.Viewport" && parent is Gtk.ScrolledWindow && !Children(content, "child").Any(c => c["widget"] != null))
+					continue;
+				var widget = Create(content, depth);
+				try {
+					if(child.HasAttribute("internal-child") && parent is Gtk.Box box) {
+						// Кнопки диалога
+						box.PackEnd(widget, false, true, 0);
+					} else if(role == "tab" && parent is Gtk.Notebook notebook) {
+						if(page == null)
+							notebook.Add(page = new Gtk.Label());
+						notebook.SetTabLabel(page, widget);
+						tabPages[widget] = page;
+						page = null;
+					} else if(role == "label_item" && parent is Gtk.Frame frame) {
+						frame.LabelWidget = widget;
+					} else if(role == "label_item" && parent is Gtk.Expander expander) {
+						expander.LabelWidget = widget;
+					} else {
+						if(parent is Gtk.CheckButton check && check.Child != null)
+							check.Remove(check.Child);
+						parent.Add(widget);
+						page = widget;
+						if(packing != null)
+							SetProperties(parent[widget], packing);
+					}
+				} catch(Exception ex) {
+					problems.Add(content.GetAttribute("id") + " не добавлен в " + markup.GetAttribute("id") + ": " + ex.GetBaseException().Message);
+				}
+			}
+		}
+
+		#endregion
+
+		#region Свойства
+
+		private void SetProperties(object target, XmlElement markup)
+		{
+			var type = target.GetType();
+			foreach(var element in Children(markup, "property")) {
+				string name = element.GetAttribute("name");
+				if(skipped.Contains(name) && !(target is Gtk.Table && !(target.GetType() == typeof(Gtk.Table)) && name.StartsWith("N")))
+					continue;
+				if(name == "ButtonStyle" && target is Gtk.Toolbar)
+					name = "ToolbarStyle";
+				var property = Find(type, name);
+				try {
+					if(property == null) {
+						if(target is Gtk.SpinButton spin && Find(typeof(Gtk.Adjustment), name) is PropertyInfo limit)
+							limit.SetValue(spin.Adjustment, double.Parse(element.InnerText, CultureInfo.InvariantCulture), null);
+						continue;
+					}
+					if(property.GetSetMethod() == null)
+						continue;
+					object value = Convert(element.InnerText, property.PropertyType);
+					if(value != null)
+						property.SetValue(target, value, null);
+				} catch(Exception ex) {
+					problems.Add("Свойство " + type.Name + "." + name + " не применено: " + ex.GetBaseException().Message);
+				}
+			}
+		}
+
+		/// <summary>Свойства ищутся от потомка к предку: у контролов бывают свойства, скрывающие базовые.</summary>
+		private static PropertyInfo Find(Type type, string name)
+		{
+			for(; type != null; type = type.BaseType) {
+				var property = type.GetProperty(name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+				if(property != null)
+					return property;
+			}
+			return null;
+		}
+
+		private object Convert(string text, Type type)
+		{
+			var culture = CultureInfo.InvariantCulture;
+			if(type.IsEnum)
+				return Enum.ToObject(type, text.Split('|', ',').Select(p => p.Trim()).Where(p => p.Length > 0)
+					.Aggregate(0L, (sum, p) => sum | System.Convert.ToInt64(Enum.Parse(type, p))));
+			if(type == typeof(DateTime))
+				return new DateTime(long.Parse(text, culture));
+			if(type == typeof(TimeSpan))
+				return new TimeSpan(long.Parse(text, culture));
+			if(type == typeof(string[]))
+				return text.Split('\n');
+			if(type == typeof(Gdk.Pixbuf))
+				return LoadImage(text);
+			return System.Convert.ChangeType(text, type, culture);
+		}
+
+		private Gdk.Pixbuf LoadImage(string source)
+		{
+			if(string.IsNullOrEmpty(source))
+				return null;
+			int colon = source.IndexOf(':');
+			string kind = colon < 0 ? "" : source.Substring(0, colon);
+			string name = source.Substring(colon + 1);
+			try {
+				if(kind == "resource") {
+					using(var stream = library.OpenResource(name)) {
+						if(stream != null)
+							return new Gdk.Pixbuf(stream);
+					}
+				} else if(kind == "file") {
+					string root = Document.Xml.SelectSingleNode("/stetic-interface/configuration/images-root-path")?.InnerText ?? "..";
+					return new Gdk.Pixbuf(Path.GetFullPath(Path.Combine(library.SteticFolder, root, name)));
+				} else if(name.LastIndexOf(' ') is int space && space > 0) {
+					var size = (Gtk.IconSize)Enum.Parse(typeof(Gtk.IconSize), name.Substring(space + 1));
+					string id = name.Substring(0, space);
+					var icon = new Gtk.Invisible().RenderIcon(id, size, null);
+					if(icon != null)
+						return icon;
+					Gtk.Icon.SizeLookup(size, out int width, out int _);
+					return Gtk.IconTheme.Default.LoadIcon(id, width, 0);
+				}
+			} catch(Exception ex) when(ex is GLib.GException || ex is IOException || ex is ArgumentException) {
+			}
+			problems.Add("Не найдена картинка " + source);
+			return null;
+		}
+
+		private void AddProjectIcons()
+		{
+			if(iconsAdded)
+				return;
+			iconsAdded = true;
+			var factory = new Gtk.IconFactory();
+			foreach(var icon in Document.Xml.SelectNodes("/stetic-interface/icon-factory/icon-set").OfType<XmlElement>()) {
+				var source = icon["source"];
+				if(source != null && LoadImage(Value(source, "Image")) is Gdk.Pixbuf image)
+					factory.Add(icon.GetAttribute("id"), new Gtk.IconSet(image));
+			}
+			factory.AddDefault();
+		}
+
+		private void CreateActions(XmlElement view)
+		{
+			uiManager = new Gtk.UIManager();
+			int index = 0;
+			foreach(var markup in Children(view, "action-group")) {
+				var group = new Gtk.ActionGroup(markup.GetAttribute("name"));
+				foreach(var action in Children(markup, "action")) {
+					string id = action.GetAttribute("id"), label = Value(action, "Label"), tooltip = Value(action, "Tooltip"), stock = Value(action, "StockId");
+					Gtk.Action created;
+					switch(Value(action, "Type")) {
+						case "Radio": created = new Gtk.RadioAction(id, label, tooltip, stock, 0); break;
+						case "Toggle": created = new Gtk.ToggleAction(id, label, tooltip, stock); break;
+						default: created = new Gtk.Action(id, label, tooltip, stock); break;
+					}
+					if(Value(action, "ShortLabel") is string shortLabel)
+						created.ShortLabel = shortLabel;
+					group.Add(created);
+				}
+				uiManager.InsertActionGroup(group, index++);
+			}
+		}
+
+		#endregion
+	}
+}

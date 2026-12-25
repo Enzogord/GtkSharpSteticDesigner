@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace SteticDesigner.Core
@@ -74,7 +75,7 @@ namespace SteticDesigner.Core
 			throw new FileNotFoundException("Не найден gui.stetic для " + path);
 		}
 
-		private static List<string> FindLibraries(string file, SteticDocument document, List<string> problems)
+		public static List<string> FindLibraries(string file, SteticDocument document, List<string> problems)
 		{
 			var result = new List<string>();
 			foreach(var element in SteticDocument.Children(document.Xml.DocumentElement, "import").SelectMany(i => SteticDocument.Children(i, "widget-library"))) {
@@ -103,7 +104,7 @@ namespace SteticDesigner.Core
 				.OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
 		}
 
-		private static string FindGtk()
+		public static string FindGtk()
 		{
 			using(var hive = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
 			using(var key = hive.OpenSubKey(@"SOFTWARE\Xamarin\GtkSharp\InstallFolder")) {
@@ -114,6 +115,20 @@ namespace SteticDesigner.Core
 					throw new DirectoryNotFoundException("Не найден GTK# 2.12: " + result);
 				return result;
 			}
+		}
+
+		/// <summary>Вид, к которому относится файл: сам код из gtk-gui или вторая половина класса рядом с проектом.</summary>
+		public static string FindViewForFile(SteticDocument document, string file)
+		{
+			string name = Path.GetFileNameWithoutExtension(file);
+			if(document.FindView(name) != null)
+				return name;
+			if(!File.Exists(file) || !file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+				return null;
+			string code = File.ReadAllText(file);
+			string space = Regex.Match(code, @"^\s*namespace\s+([\w.]+)", RegexOptions.Multiline).Groups[1].Value;
+			return Regex.Matches(code, @"\bclass\s+(\w+)").Cast<Match>().Select(m => (space.Length > 0 ? space + "." : "") + m.Groups[1].Value)
+				.FirstOrDefault(id => document.FindView(id) != null);
 		}
 
 		public string CodeFile(string view) => Path.Combine(Directory, view + ".cs");
@@ -128,7 +143,7 @@ namespace SteticDesigner.Core
 
 		public ViewCheck CheckShared() => Compare(SharedFile, Path.Combine(Directory, SharedFile), SharedCodeGenerator.Generate(Document));
 
-		private static ViewCheck Compare(string id, string file, string code)
+		public static ViewCheck Compare(string id, string file, string code)
 		{
 			var result = new ViewCheck { Id = id, Code = code, State = CodeState.Missing };
 			if(File.Exists(file)) {

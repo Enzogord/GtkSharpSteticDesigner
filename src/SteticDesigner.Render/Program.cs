@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using SteticDesigner.Core;
+
+namespace SteticDesigner.Render
+{
+	/// <summary>Читает запросы из стандартного ввода и отвечает картинками в стандартный вывод.</summary>
+	public static class Program
+	{
+		[STAThread]
+		public static int Main()
+		{
+			if(!AppDomain.CurrentDomain.IsDefaultAppDomain())
+				return Serve();
+			// Теневая копия: библиотеки проекта не блокируются, и его можно пересобирать при открытом дизайнере
+			var setup = new AppDomainSetup {
+				ApplicationBase = AppDomain.CurrentDomain.BaseDirectory,
+				ConfigurationFile = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile,
+				ShadowCopyFiles = "true"
+			};
+			return AppDomain.CreateDomain("render", null, setup).ExecuteAssembly(typeof(Program).Assembly.Location);
+		}
+
+		private static int Serve()
+		{
+			var input = new BinaryReader(Console.OpenStandardInput());
+			var output = new BinaryWriter(Console.OpenStandardOutput());
+			// Контролы могут писать в консоль, это не должно попасть в ответ
+			Console.SetOut(TextWriter.Null);
+			Gtk.Application.Init();
+			ViewRenderer renderer = null;
+			string file = null;
+			DateTime stamp = default;
+			while(true) {
+				RenderRequest request;
+				try {
+					request = RenderRequest.Read(input);
+				} catch(EndOfStreamException) {
+					return 0;
+				}
+				RenderResult result;
+				try {
+					var current = File.GetLastWriteTimeUtc(request.SteticFile);
+					if(renderer == null || file != request.SteticFile || stamp != current) {
+						var document = SteticDocument.Load(request.SteticFile);
+						if(renderer == null || file != request.SteticFile)
+							renderer = new ViewRenderer(new ControlLibrary(request.SteticFile, document));
+						renderer.Document = document;
+						file = request.SteticFile;
+						stamp = current;
+					}
+					result = renderer.Render(request);
+				} catch(Exception ex) {
+					result = new RenderResult { Error = (ex.GetBaseException()).Message };
+				}
+				result.Write(output);
+			}
+		}
+	}
+
+	/// <summary>Библиотеки контролов проекта.</summary>
+	public sealed class ControlLibrary
+	{
+		private readonly List<Assembly> assemblies = new List<Assembly> { typeof(Gtk.Widget).Assembly };
+		private readonly HashSet<Assembly> own = new HashSet<Assembly>();
+		private readonly List<string> directories = new List<string>();
+		private readonly Dictionary<string, Type> types = new Dictionary<string, Type>();
+
+		public ControlLibrary(string steticFile, SteticDocument document)
+		{
+			SteticFolder = Path.GetDirectoryName(steticFile);
+			var problems = new List<string>();
+			var files = SteticProject.FindLibraries(steticFile, document, problems);
+			directories.AddRange(files.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase));
+			#pragma warning disable 618 // Замены для добавления каталогов на ходу в .NET Framework нет
+			AppDomain.CurrentDomain.SetShadowCopyPath(string.Join(";", directories));
+			#pragma warning restore 618
+			AppDomain.CurrentDomain.AssemblyResolve += (s, e) => Resolve(new AssemblyName(e.Name).Name);
+			var internalNames = new HashSet<string>(document.Xml.SelectNodes("//widget-library[@internal='true']").OfType<System.Xml.XmlElement>()
+				.Select(e => Path.GetFileName(e.GetAttribute("name").Replace('/', '\\'))), StringComparer.OrdinalIgnoreCase);
+			foreach(var path in files) {
+				try {
+					var assembly = Assembly.LoadFrom(path);
+					assemblies.Add(assembly);
+					if(internalNames.Contains(Path.GetFileName(path)))
+						own.Add(assembly);
+				} catch(Exception ex) when(ex is IOException || ex is BadImageFormatException) {
+					problems.Add("Не загружена библиотека " + path + ": " + ex.Message);
+				}
+			}
+			Problems = problems;
+		}
+
+		public string SteticFolder { get; }
+		public IReadOnlyList<string> Problems { get; }
+
+		private Assembly Resolve(string name)
+		{
+			var loaded = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+			if(loaded != null)
+				return loaded;
+			var path = directories.SelectMany(d => new[] { ".dll", ".exe" }.Select(e => Path.Combine(d, name + e))).FirstOrDefault(File.Exists);
+			return path == null ? null : Assembly.LoadFrom(path);
+		}
+
+		public Type Find(string name)
+		{
+			if(!types.TryGetValue(name, out var type))
+				types[name] = type = assemblies.Select(a => a.GetType(name, false)).FirstOrDefault(t => t != null);
+			return type;
+		}
+
+		/// <summary>Классы самого проекта не создаются: их конструкторы ждут базу данных и сервисы.</summary>
+		public bool IsOwn(Type type) => own.Contains(type.Assembly);
+
+		public Stream OpenResource(string name) => assemblies.Skip(1).Select(a => a.GetManifestResourceStream(name)).FirstOrDefault(s => s != null);
+	}
+}
