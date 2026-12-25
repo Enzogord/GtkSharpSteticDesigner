@@ -13,8 +13,10 @@ using SteticDesigner.Core;
 
 namespace SteticDesigner.App
 {
-	public sealed class ElementNode
+	public sealed class ElementNode : INotifyPropertyChanged
 	{
+		public event PropertyChangedEventHandler PropertyChanged;
+
 		public string Id { get; set; }
 		public string Type { get; set; }
 		public bool IsHidden { get; set; }
@@ -42,6 +44,20 @@ namespace SteticDesigner.App
 		private static ElementNode Empty(EmptySlot slot) => new ElementNode {
 			Id = slot.Id, Type = "", Caption = slot.IsCell ? $"empty: row {slot.Row + 1}, column {slot.Column + 1}" : "empty"
 		};
+
+		/// <summary>The picture file from the control library.</summary>
+		public byte[] Icon { get; private set; }
+		/// <summary>An outline shown instead of a picture. Neither is known until the libraries are read.</summary>
+		public string Shape { get; private set; }
+
+		internal void SetIcon(byte[] icon, string shape)
+		{
+			if(Icon == icon && Shape == shape)
+				return;
+			Icon = icon;
+			Shape = shape;
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+		}
 
 		public IEnumerable<ElementNode> All() => new[] { this }.Concat(Children.SelectMany(c => c.All()));
 	}
@@ -388,7 +404,9 @@ namespace SteticDesigner.App
 			["Gtk.Calendar"] = "M1.5,3 H14.5 V14 H1.5 Z M1.5,6 H14.5 M5.8,6 V14 M10.2,6 V14 M1.5,10 H14.5"
 		};
 		private const string ViewShape = "M1.5,2.5 H14.5 V13.5 H1.5 Z M1.5,5.5 H14.5";
-		private const string ControlShape = "M3.5,3.5 H12.5 V12.5 H3.5 Z";
+		/// <summary>A cube for GTK controls that have no icon of their own.</summary>
+		private const string ControlShape = "M8,1.5 L14,4.8 V11.2 L8,14.5 L2,11.2 V4.8 Z M2,4.8 L8,8 L14,4.8 M8,8 V14.5";
+		private const string EmptyShape = "M2.5,2.5 H13.5 V13.5 H2.5 Z";
 
 		private readonly Dictionary<string, PaletteGroup> paletteGroups = new Dictionary<string, PaletteGroup>();
 		private Dictionary<PaletteGroup, bool> expandedBeforeSearch;
@@ -547,10 +565,23 @@ namespace SteticDesigner.App
 		{
 			var item = new PaletteItem { Type = type, ShowNamespace = !groupByNamespace, Icon = ready.Catalog.Icon(type) };
 			if(item.Icon == null)
-				item.Shape = shapes.TryGetValue(type, out var shape) ? shape : isView ? ViewShape : ControlShape;
+				item.Shape = ShapeOf(type, isView);
 			// There are hundreds of views, so their groups are collapsed at first
 			item.Group = groupByNamespace ? Group(item.Namespace.Length > 0 ? item.Namespace : "No namespace", !crowded.Contains(item.Namespace)) : Group(Category(type, isView), !isView);
 			return item;
+		}
+
+		private static string ShapeOf(string type, bool isView) => shapes.TryGetValue(type, out var shape) ? shape : isView ? ViewShape : ControlShape;
+
+		/// <summary>Gives the elements of the tree the same icons as in the list of controls.</summary>
+		private void ShowIcons()
+		{
+			if(Root == null || ready == null)
+				return;
+			foreach(var node in Root.All()) {
+				var icon = node.IsEmpty ? null : ready.Catalog.Icon(node.Type);
+				node.SetIcon(icon, icon != null ? null : node.IsEmpty ? EmptyShape : ShapeOf(node.Type, node == Root || FindProject(node.Type) != null));
+			}
 		}
 
 		/// <summary>The category from the class attribute, as in the MonoDevelop palette. For GTK# controls Stetic itself defines it.</summary>
@@ -696,6 +727,7 @@ namespace SteticDesigner.App
 			target.Group.IsExpanded = true;
 			CurrentView = view;
 			Root = ElementNode.From(document.FindView(view).Element, showEmpty);
+			ShowIcons();
 			Selected = Root;
 			Picture = null;
 			if(switched)
@@ -864,6 +896,7 @@ namespace SteticDesigner.App
 				return;
 			var collapsed = new HashSet<string>(Root?.All().Where(n => !n.IsExpanded).Select(n => n.Id) ?? new string[0]);
 			Root = ElementNode.From(document.FindView(CurrentView).Element, showEmpty);
+			ShowIcons();
 			foreach(var node in Root.All())
 				node.IsExpanded = !collapsed.Contains(node.Id);
 			Selected = Root.All().FirstOrDefault(n => n.Id == selected) ?? Root;
@@ -1058,13 +1091,15 @@ namespace SteticDesigner.App
 			}
 		}
 
-		private static void UseTools(OpenedProject opened, Tools loaded)
+		private void UseTools(OpenedProject opened, Tools loaded)
 		{
 			if(opened.Ready == loaded)
 				return;
 			opened.Ready = loaded;
 			foreach(var id in opened.Editors.Keys.ToList())
 				opened.Editors[id] = new ViewEditor(opened.Editors[id], opened.Document, opened.Document.FindView(id), loaded.Catalog, loaded.Conventions);
+			if(opened == project)
+				ShowIcons();
 		}
 
 		private async Task LoadDefaultsAsync(string type)

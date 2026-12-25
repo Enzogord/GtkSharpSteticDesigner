@@ -354,6 +354,11 @@ namespace SteticDesigner.Tests
 			Assert.That(model.Palette.All(p => p.Icon != null || p.Shape != null));
 			foreach(var shape in model.Palette.Select(p => p.Shape).Where(s => s != null).Distinct())
 				Assert.DoesNotThrow(() => Geometry.Parse(shape), shape);
+			foreach(var node in model.Root.All()) {
+				Assert.That(node.Icon != null ^ node.Shape != null, node.Id);
+				if(model.Palette.FirstOrDefault(p => p.Type == node.Type) is PaletteItem item)
+					Assert.That(new object[] { node.Icon, node.Shape }, Is.EqualTo(new object[] { item.Icon, item.Shape }), node.Id);
+			}
 		}
 
 		[Test]
