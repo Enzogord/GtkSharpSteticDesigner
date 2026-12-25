@@ -167,6 +167,39 @@ namespace SteticDesigner.App
 		public string Id { get; }
 		public PaletteGroup Group => Project.Group;
 
+		/// <summary>The state of the code file in git.</summary>
+		public GitState Git { get; private set; }
+		/// <summary>How the code differs from the saved markup, empty if it does not.</summary>
+		public string Mismatch { get; private set; } = "";
+
+		public bool IsGitModified => Git.HasFlag(GitState.Modified);
+		public bool IsAdded => Git.HasFlag(GitState.Added);
+		public bool IsDeleted => Git.HasFlag(GitState.Deleted);
+		public bool IsStaged => Git.HasFlag(GitState.Staged);
+		public bool IsMismatched => Mismatch.Length > 0;
+		public bool IsMarked => Git != GitState.None || IsMismatched;
+
+		public string Description
+		{
+			get {
+				var lines = new List<string> { Id };
+				if(Git != GitState.None)
+					lines.Add("The code file in git: " + Git.ToString().ToLowerInvariant());
+				if(IsMismatched)
+					lines.Add(Mismatch);
+				return string.Join("\n", lines);
+			}
+		}
+
+		internal void Mark(GitState git, string mismatch)
+		{
+			if(git == Git && mismatch == Mismatch)
+				return;
+			Git = git;
+			Mismatch = mismatch;
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
+		}
+
 		public bool IsModified
 		{
 			get => isModified;
@@ -250,13 +283,24 @@ namespace SteticDesigner.App
 		public LibraryState Libraries;
 		/// <summary>The code of the views with the libraries the user has already seen, and with the newest ones.</summary>
 		public Dictionary<string, SnapshotEntry> Accepted, Current;
+		/// <summary>Views whose saved markup may no longer be the one in Current.</summary>
+		public readonly HashSet<string> Stale = new HashSet<string>();
+		/// <summary>The result of the last comparison of a code file: what was compared, and the difference.</summary>
+		public Dictionary<string, Tuple<string, SnapshotEntry, string>> Compared = new Dictionary<string, Tuple<string, SnapshotEntry, string>>();
 
 		public SteticDocument Document
 		{
 			get => document;
 			set {
+				if(document != null)
+					Stale.UnionWith(value.Views.Select(v => v.Id));
 				document = value;
+				var old = items;
 				items = null;
+				// The marks stay until they are read again
+				if(old != null)
+					foreach(var pair in old.Join(Items, o => o.Id, n => n.Id, Tuple.Create))
+						pair.Item2.Mark(pair.Item1.Git, pair.Item1.Mismatch);
 			}
 		}
 
@@ -264,7 +308,9 @@ namespace SteticDesigner.App
 
 		public void UpdateModified()
 		{
+			var before = Modified;
 			Modified = document.Views.Where(v => v.IsModified).Select(v => v.Id).Concat(PendingCode).Distinct().ToArray();
+			Stale.UnionWith(before.Except(Modified));
 			foreach(var item in Items)
 				item.IsModified = Modified.Contains(item.Id);
 			var notes = new List<string>();
@@ -560,6 +606,8 @@ namespace SteticDesigner.App
 			Changed(nameof(Views));
 			Changed(nameof(Palette));
 			Changed(nameof(ChangedOnDisk));
+			Changed(nameof(MismatchSummary));
+			Changed(nameof(HasMismatches));
 			ShowImpacts();
 			Notify();
 			var target = Find(path) ?? project;
@@ -1097,6 +1145,7 @@ namespace SteticDesigner.App
 				pendingLibraries = libraries;
 				if(stable)
 					await UpdateLibrariesAsync(false);
+				await RefreshMarksAsync();
 			} catch(Exception ex) when(IsFileProblem(ex)) {
 				// The files are being replaced right now, the next call will see the result
 			} finally {
@@ -1281,6 +1330,8 @@ namespace SteticDesigner.App
 			} finally {
 				librariesGate.Release();
 			}
+			foreach(var opened in projects)
+				opened.Stale.UnionWith(opened.Modified);
 			ShowImpacts();
 			Changed(nameof(Palette));
 			Notify();
@@ -1300,6 +1351,95 @@ namespace SteticDesigner.App
 			if(Impacts.Count == 0)
 				UpdatedLibraries = "";
 			Changed(nameof(Impacts));
+		}
+
+		/// <summary>Views whose code file does not match the saved markup, in all projects.</summary>
+		public string MismatchSummary
+		{
+			get {
+				int count = projects.Sum(p => p.Items.Count(i => i.IsMismatched));
+				return project == null ? "" : projects.Any(p => p.Current == null) ? "Comparing the code with the markup..."
+					: count == 0 ? "The code matches the markup in all views" : "The code differs from the markup: " + count + (count == 1 ? " view" : " views");
+			}
+		}
+
+		public bool HasMismatches => projects.Any(p => p.Items.Any(i => i.IsMismatched));
+
+		private bool marking, markAgain;
+		private string gitStamp;
+		private Dictionary<string, GitState> gitStates = new Dictionary<string, GitState>();
+
+		/// <summary>Reads the state of the code files in git and compares them with the markup. Only what has changed is read again.</summary>
+		public async Task RefreshMarksAsync()
+		{
+			if(marking) {
+				markAgain = true;
+				return;
+			}
+			marking = true;
+			try {
+				do {
+					markAgain = false;
+					var list = projects;
+					foreach(var opened in list.Where(p => p.Current != null && p.Stale.Count > 0).ToList())
+						await RegenerateAsync(opened);
+					var sources = list.Select(p => new { Project = p, Folder = Path.GetDirectoryName(p.SteticFile), Ids = p.Items.Select(i => i.Id).ToList(), Current = p.Current == null ? null : new Dictionary<string, SnapshotEntry>(p.Current), Old = p.Compared }).ToList();
+					string oldStamp = gitStamp, stamp = null;
+					var oldStates = gitStates;
+					var result = await Task.Run(() => {
+						var folders = sources.Select(s => s.Folder).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+						var files = folders.ToDictionary(f => f, f => new DirectoryInfo(f).GetFiles("*.cs").ToDictionary(i => i.Name, i => i.LastWriteTimeUtc.Ticks + " " + i.Length, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+						stamp = GitFiles.Stamp(folders) + "\n" + string.Join("\n", files.Select(f => f.Key + string.Join("|", f.Value.Select(v => v.Key + v.Value))));
+						var states = stamp == oldStamp ? oldStates : GitFiles.Read(folders);
+						var compared = sources.Select(s => s.Current == null ? s.Old : s.Ids.Where(s.Current.ContainsKey).AsParallel().Select(id => {
+							files[s.Folder].TryGetValue(id + ".cs", out var file);
+							var entry = s.Current[id];
+							return s.Old.TryGetValue(id, out var old) && old.Item1 == file && old.Item2 == entry ? Tuple.Create(id, old)
+								: Tuple.Create(id, Tuple.Create(file, entry, Describe(Path.Combine(s.Folder, id + ".cs"), entry)));
+						}).ToDictionary(p => p.Item1, p => p.Item2)).ToList();
+						return Tuple.Create(states, compared);
+					});
+					if(list != projects || disposed)
+						continue;
+					gitStamp = stamp;
+					gitStates = result.Item1;
+					for(int i = 0; i < sources.Count; i++) {
+						var opened = sources[i].Project;
+						opened.Compared = result.Item2[i];
+						foreach(var item in opened.Items) {
+							gitStates.TryGetValue(Path.GetFullPath(CodeFile(opened, item.Id)), out var git);
+							item.Mark(git, opened.Compared.TryGetValue(item.Id, out var compared) ? compared.Item3 : "");
+						}
+					}
+					Changed(nameof(MismatchSummary));
+					Changed(nameof(HasMismatches));
+				} while(markAgain && !disposed);
+			} catch(Exception ex) when(IsFileProblem(ex) || ex is AggregateException && IsFileProblem(ex.GetBaseException())) {
+				// The files are being replaced right now, the next check will read them
+			} finally {
+				marking = false;
+			}
+		}
+
+		private static string Describe(string file, SnapshotEntry entry)
+		{
+			if(entry.Problem.Length > 0)
+				return "The code cannot be generated: " + entry.Problem;
+			var check = SteticProject.Compare("", file, entry.Code);
+			return check.State == CodeState.Missing ? "There is no code file" : check.State == CodeState.Same ? "" : "Differences between the code and the markup: " + check.Differences.Count;
+		}
+
+		/// <summary>Generates the code of the views whose saved markup has changed. Unsaved edits wait until they are saved or undone.</summary>
+		private async Task RegenerateAsync(OpenedProject opened)
+		{
+			var types = (await ToolsAsync(opened)).Catalog;
+			foreach(var id in opened.Stale.Except(opened.Modified).ToList()) {
+				opened.Stale.Remove(id);
+				var view = opened.Document.FindView(id);
+				if(view == null || opened.Current.TryGetValue(id, out var entry) && entry.Markup == SnapshotEntry.MarkupKey(view.Element.OuterXml))
+					continue;
+				opened.Accepted[id] = opened.Current[id] = SnapshotEntry.Create(view, types);
+			}
 		}
 
 		public Task ShowAsync(ImpactItem item) => projects.Contains(item.Project) && item.Project.Document.FindView(item.Id) != null ? ShowAsync(item.Project, item.Id) : Task.CompletedTask;
@@ -1333,6 +1473,7 @@ namespace SteticDesigner.App
 			} finally {
 				ShowImpacts();
 			}
+			await RefreshMarksAsync();
 			if(CurrentView != null)
 				await CheckCodeAsync(version);
 			return true;
@@ -1592,6 +1733,7 @@ namespace SteticDesigner.App
 			}
 			NotifyState();
 			ShowImpacts();
+			await RefreshMarksAsync();
 			if(CurrentView != null)
 				await CheckCodeAsync(version);
 			return true;

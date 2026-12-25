@@ -28,6 +28,7 @@ Every two seconds the designer checks the opened files on disk:
 
 A solution opens all its projects that have `gui.stetic`:
 - Views are listed by project, and the search covers all of them. The header of a project shows its unsaved views and the git submodule it is in
+- Icons before a view show the state of its code file in git: modified, added (also untracked), deleted, staged. "≠" marks a view whose code file does not match the saved markup, and the number of such views in all projects is under the list. Marked views are bold, and the tooltip gives the details. Git is only read, and submodules are included
 - F12, or a double click on a control in the picture or in the tree, opens the view of that control, also from another project. Alt+Left returns
 - Libraries are found through the project references, and the last build of each one is used, so outdated paths in `gui.stetic` do not matter. The file itself is not changed
 - A library view that differs from the built library is drawn from its current markup, so an edit is visible at once wherever the control is used. What the control adds in its own code is not visible until the library is built; the Notes tab lists such controls

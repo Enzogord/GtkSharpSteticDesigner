@@ -428,7 +428,8 @@ namespace SteticDesigner.Tests
 			Assert.That(new[] { model.Error, model.ChangedOnDisk }, Is.All.Empty);
 		}
 
-		[Test]
+		/// <summary>The window shuts down the dispatcher of its thread, so the thread is not shared with other tests.</summary>
+		[Test, RequiresThread(ApartmentState.STA)]
 		public void WindowOffersReloadAndCodeUpdate()
 		{
 			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
@@ -458,6 +459,138 @@ namespace SteticDesigner.Tests
 				Dispatcher.CurrentDispatcher.InvokeShutdown();
 			}
 		}
+
+		private static void Git(string folder, string arguments)
+		{
+			var info = new ProcessStartInfo("git", "-c user.name=Test -c user.email=test@example.com -c core.autocrlf=false " + arguments) { WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+			using(var process = Process.Start(info)) {
+				string output = process.StandardOutput.ReadToEndAsync().Result + process.StandardError.ReadToEnd();
+				process.WaitForExit();
+				Assert.That(process.ExitCode, Is.Zero, output);
+			}
+		}
+
+		private string Marks() => string.Join("; ", model.ViewItems.Where(i => i.IsMarked).Select(i => i.Id + ": " + i.Git + (i.IsMismatched ? " " + i.Mismatch : "")));
+		private string AppCode(string view) => Path.Combine(Path.GetDirectoryName(AppStetic), view + ".cs");
+
+		/// <summary>Generates the code of all views and commits it to two real repositories, one inside the other.</summary>
+		private async Task CommitGeneratedCodeAsync()
+		{
+			await OpenWithCaptionAsync();
+			foreach(var item in new[] { SteticProject.Open(LibStetic, SteticSolution.Load(Solution)), SteticProject.Open(AppStetic, SteticSolution.Load(Solution)) })
+				foreach(var check in item.Document.Views.Select(item.Check).Concat(new[] { item.CheckShared() }))
+					item.Write(check);
+			Directory.Delete(Path.Combine(temp.Root, ".git"));
+			File.Delete(Path.Combine(temp.Root, @"Sub\.git"));
+			foreach(var folder in new[] { Path.Combine(temp.Root, "Sub"), temp.Root }) {
+				Git(folder, "init -q");
+				File.WriteAllText(Path.Combine(folder, ".git", "info", "exclude"), folder == temp.Root ? "Sub/\nbin/\n" : "bin/\n");
+				Git(folder, "add -A");
+				Git(folder, "commit -q -m Start");
+			}
+			await model.RefreshMarksAsync();
+			Assert.That(Marks(), Is.Empty);
+			Assert.That(model.MismatchSummary, Is.EqualTo("The code matches the markup in all views"));
+		}
+
+		[Test]
+		public async Task ViewsShowTheStateOfTheirCodeInGit()
+		{
+			await CommitGeneratedCodeAsync();
+			// A comment does not make the code different from the markup
+			File.AppendAllText(AppCode("App.First"), "// comment\n");
+			File.AppendAllText(Path.Combine(Path.GetDirectoryName(LibStetic), "Lib.Second.cs"), "// comment\n");
+			File.Delete(AppCode("App.Other"));
+			await model.PollAsync();
+			Assert.That(Marks(), Is.EqualTo("App.First: Modified; App.Other: Deleted There is no code file; Lib.Second: Modified"));
+			Assert.That(model.MismatchSummary, Is.EqualTo("The code differs from the markup: 1 view"));
+			Git(temp.Root, "add -A");
+			Git(temp.Root, "rm -q --cached -- App/gtk-gui/App.Third.cs");
+			await model.PollAsync();
+			Assert.That(Marks(), Is.EqualTo("App.First: Modified, Staged; App.Other: Deleted, Staged There is no code file; App.Third: Added, Deleted, Staged; Lib.Second: Modified"));
+			Assert.That(model.ViewItems[0].Description, Is.EqualTo("App.First\nThe code file in git: modified, staged"));
+			Git(temp.Root, "commit -q -m Next");
+			Git(Path.Combine(temp.Root, "Sub"), "checkout -q -- .");
+			await model.PollAsync();
+			Assert.That(Marks(), Is.EqualTo("App.Other: None There is no code file; App.Third: Added"));
+			Git(temp.Root, "add -A");
+			await model.PollAsync();
+			Assert.That(Marks(), Is.EqualTo("App.Other: None There is no code file; App.Third: Added, Staged"));
+		}
+
+		[Test]
+		public async Task ViewsWithOutdatedCodeAreMarked()
+		{
+			await CommitGeneratedCodeAsync();
+			File.WriteAllText(AppCode("App.Other"), File.ReadAllText(AppCode("App.Other")).Replace("\"Other\"", "\"By hand\""));
+			await model.PollAsync();
+			Assert.That(Marks(), Is.EqualTo("App.Other: Modified Differences between the code and the markup: 2"));
+			await model.ShowAsync("App.Other");
+			await model.EditAsync(e => {
+				e.SetProperty("label1", "LabelProp", "By hand");
+				return null;
+			});
+			await model.RefreshMarksAsync();
+			Assert.That(model.MismatchSummary, Does.EndWith(": 1 view"), "the saved markup is compared");
+			Assert.That(await model.SaveAsync(), model.Error);
+			Assert.That(Marks(), Is.EqualTo("App.Other: Modified"));
+
+			// The markup changes in another program without the code
+			File.WriteAllText(AppStetic, File.ReadAllText(AppStetic).Replace(">Third<", ">Changed<"));
+			await PollAsync();
+			await model.ReloadChangedFilesAsync();
+			await model.RefreshMarksAsync();
+			Assert.That(Marks(), Does.Contain("App.Third: None Differences").And.Contain("App.Other: Modified;"));
+			Assert.That(model.Impacts, Is.Empty, "this has nothing to do with the libraries");
+
+			model.Search = "first";
+			Assert.That(model.MismatchSummary, Does.EndWith(": 1 view"), "all views are counted and not only the found ones");
+		}
+
+		/// <summary>The window shuts down the dispatcher of its thread, so the thread is not shared with other tests.</summary>
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void WindowShowsMarks()
+		{
+			WindowPicture.Wait(CommitGeneratedCodeAsync());
+			Git(temp.Root, "rm -q --cached -- App/gtk-gui/App.Third.cs");
+			Git(temp.Root, "commit -q -m Third");
+			File.AppendAllText(AppCode("App.First"), "// comment\n");
+			File.Delete(AppCode("App.Other"));
+			Git(temp.Root, "add -- App/gtk-gui/App.First.cs");
+			string code = Path.Combine(Path.GetDirectoryName(LibStetic), "Lib.Second.cs");
+			File.WriteAllText(code, File.ReadAllText(code).Replace("\"Second\"", "\"By hand\""));
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("Lib.Second"));
+				var watch = Stopwatch.StartNew();
+				while(watch.ElapsedMilliseconds < 10000 && !(opened.HasMismatches && opened.ViewItems[0].IsMarked))
+					WindowPicture.Wait(Task.Delay(100));
+				WindowPicture.Wait(Task.Delay(400));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "solution-marks.png"));
+				var row = window.ViewList.ItemContainerGenerator.ContainerFromItem(opened.CurrentItem);
+				IEnumerable<DependencyObject> All(DependencyObject o) => new[] { o }.Concat(Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(o)).SelectMany(i => All(System.Windows.Media.VisualTreeHelper.GetChild(o, i))));
+				Assert.That(All(row).OfType<System.Windows.Shapes.Path>().Where(p => p.IsVisible).Select(p => p.Name), Is.EqualTo(new[] { "Edited", "Mismatch" }));
+				Assert.That(All(row).OfType<System.Windows.Controls.TextBlock>().First(t => t.Name == "Id").FontWeight, Is.EqualTo(FontWeights.Bold));
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[TestCase(" M a", "Modified")]
+		[TestCase("M  a", "Modified, Staged")]
+		[TestCase("MM a", "Modified, Staged")]
+		[TestCase("A  a", "Added, Staged")]
+		[TestCase("AM a", "Modified, Added, Staged")]
+		[TestCase("?? a", "Added")]
+		[TestCase(" D a", "Deleted")]
+		[TestCase("D  a", "Deleted, Staged")]
+		[TestCase("UU a", "Modified")]
+		[TestCase("AA a", "Modified")]
+		public void GitStatusIsParsed(string line, string state) => Assert.That(GitFiles.Parse(line + "\0").Single().Value.ToString(), Is.EqualTo(state));
 
 		[Test]
 		public void SolutionWithoutSteticIsReported()

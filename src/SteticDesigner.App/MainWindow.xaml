@@ -69,6 +69,16 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="Mark" TargetType="Path">
+      <Setter Property="Width" Value="12" /><Setter Property="Height" Value="12" /><Setter Property="Margin" Value="0,0,2,0" />
+      <Setter Property="VerticalAlignment" Value="Center" /><Setter Property="StrokeThickness" Value="1.8" />
+      <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+    </Style>
+    <Style x:Key="ModifiedMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M1.5,10.5 L2.2,7.6 L8,1.8 L10.2,4 L4.4,9.8 Z" /><Setter Property="Stroke" Value="#B26A00" /><Setter Property="StrokeThickness" Value="1.4" /></Style>
+    <Style x:Key="AddedMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M6,1.5 V10.5 M1.5,6 H10.5" /><Setter Property="Stroke" Value="#2E7D32" /></Style>
+    <Style x:Key="DeletedMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M2,2 L10,10 M10,2 L2,10" /><Setter Property="Stroke" Value="#C62828" /></Style>
+    <Style x:Key="StagedMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M1.5,6.5 L4.8,9.8 L10.5,2.5" /><Setter Property="Stroke" Value="#1565C0" /></Style>
+    <Style x:Key="MismatchMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M1.5,4.2 H10.5 M1.5,7.8 H10.5 M8,1 L4,11" /><Setter Property="Stroke" Value="#8E24AA" /><Setter Property="StrokeThickness" Value="1.5" /></Style>
     <Style TargetType="GridSplitter"><Setter Property="Background" Value="#E3E6EA" /></Style>
   </Window.Resources>
   <Window.InputBindings>
@@ -97,7 +107,7 @@
     <CommandBinding Command="ComponentCommands.MoveDown" CanExecute="CanEdit" Executed="OnMoveDown" />
   </Window.CommandBindings>
   <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="8">
+    <DockPanel DockPanel.Dock="Top" Margin="8" LastChildFill="False">
       <Button Command="Open" Content="Open..." ToolTip="Ctrl+O. A solution or a project. You can also drop a file or a project folder on the window" />
       <Button x:Name="BackButton" Command="{x:Static local:MainWindow.BackCommand}" Content="← Back" ToolTip="Alt+Left. Return to the view the control was opened from" Visibility="Collapsed" />
       <Button Command="Save" Content="Save" ToolTip="Ctrl+S. Write the markup and the code of the changed views of all projects" />
@@ -106,7 +116,6 @@
       <Button Command="Refresh" Content="Refresh" ToolTip="F5. Re-read the markup, and the libraries after building the project" />
       <CheckBox x:Name="HiddenBox" Content="Show hidden elements" VerticalAlignment="Center" Margin="6,0" Click="OnHiddenClick" />
       <CheckBox x:Name="EmptyBox" Content="Show empty slots" IsChecked="True" VerticalAlignment="Center" Margin="6,0" Click="OnEmptyClick" ToolTip="Slots of containers that have nothing in them yet. They are not visible in the program" />
-      <TextBlock Text="{Binding CodeStatus}" VerticalAlignment="Center" HorizontalAlignment="Right" />
     </DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">
       <TextBlock Text="{Binding Error}" Foreground="#8C1D18" TextWrapping="Wrap" />
@@ -145,7 +154,7 @@
     </Border>
     <Grid>
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="300" MinWidth="150" /><ColumnDefinition Width="5" /><ColumnDefinition MinWidth="200" />
+        <ColumnDefinition Width="340" MinWidth="150" /><ColumnDefinition Width="5" /><ColumnDefinition MinWidth="200" />
         <ColumnDefinition Width="5" /><ColumnDefinition Width="370" MinWidth="200" />
       </Grid.ColumnDefinitions>
       <TabControl x:Name="LeftTabs" Margin="8,0,4,8">
@@ -153,12 +162,42 @@
           <DockPanel Margin="4">
             <TextBlock DockPanel.Dock="Top" Text="Find a view" Margin="0,0,0,3" />
             <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
+            <StackPanel DockPanel.Dock="Bottom" Margin="2,6,0,0">
+              <DockPanel x:Name="MismatchBar" ToolTip="Views whose code file does not match the saved markup of gui.stetic. Point at a view to see the details">
+                <Path Style="{StaticResource MismatchMark}" Margin="0,0,6,0" />
+                <TextBlock Text="{Binding MismatchSummary}" TextWrapping="Wrap" />
+              </DockPanel>
+              <WrapPanel Margin="0,4,0,0" ToolTip="The state of the code file in git">
+                <Path Style="{StaticResource ModifiedMark}" Margin="0,0,5,0" /><TextBlock Text="modified" Margin="0,0,10,0" />
+                <Path Style="{StaticResource AddedMark}" Margin="0,0,5,0" /><TextBlock Text="added" Margin="0,0,10,0" />
+                <Path Style="{StaticResource DeletedMark}" Margin="0,0,5,0" /><TextBlock Text="deleted" Margin="0,0,10,0" />
+                <Path Style="{StaticResource StagedMark}" Margin="0,0,5,0" /><TextBlock Text="staged" />
+              </WrapPanel>
+            </StackPanel>
             <ListBox x:Name="ViewList" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <TextBlock ToolTip="{Binding Id}"><Run Text="{Binding Id, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
-                  <DataTemplate.Triggers><DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger></DataTemplate.Triggers>
+                  <StackPanel Orientation="Horizontal" ToolTip="{Binding Description}">
+                    <Grid Width="14">
+                      <Path x:Name="Edited" Style="{StaticResource ModifiedMark}" Visibility="Collapsed" />
+                      <Path x:Name="Added" Style="{StaticResource AddedMark}" Visibility="Collapsed" />
+                      <Path x:Name="Deleted" Style="{StaticResource DeletedMark}" Visibility="Collapsed" />
+                    </Grid>
+                    <Grid Width="14"><Path x:Name="Staged" Style="{StaticResource StagedMark}" Visibility="Collapsed" /></Grid>
+                    <Grid Width="16"><Path x:Name="Mismatch" Style="{StaticResource MismatchMark}" Visibility="Collapsed" /></Grid>
+                    <TextBlock x:Name="Id"><Run Text="{Binding Id, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
+                  </StackPanel>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsMarked}" Value="True"><Setter TargetName="Id" Property="FontWeight" Value="Bold" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsGitModified}" Value="True"><Setter TargetName="Edited" Property="Visibility" Value="Visible" /></DataTrigger>
+                    <!-- One of the kinds is shown, the tooltip names all of them -->
+                    <DataTrigger Binding="{Binding IsAdded}" Value="True"><Setter TargetName="Added" Property="Visibility" Value="Visible" /><Setter TargetName="Edited" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsDeleted}" Value="True"><Setter TargetName="Deleted" Property="Visibility" Value="Visible" /><Setter TargetName="Added" Property="Visibility" Value="Collapsed" /><Setter TargetName="Edited" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsStaged}" Value="True"><Setter TargetName="Staged" Property="Visibility" Value="Visible" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsMismatched}" Value="True"><Setter TargetName="Mismatch" Property="Visibility" Value="Visible" /></DataTrigger>
+                  </DataTemplate.Triggers>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
@@ -306,7 +345,7 @@
             </DataGrid>
            </DockPanel>
           </TabItem>
-          <TabItem Header="{Binding CodeDifferences.Count}" HeaderStringFormat="Code differences ({0})">
+          <TabItem Header="{Binding CodeDifferences.Count}" HeaderStringFormat="Code differences ({0})" ToolTip="{Binding CodeStatus}">
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="6" Text="&quot;-&quot; is only in the code file, &quot;+&quot; is only in the markup." />
               <ListBox ItemsSource="{Binding CodeDifferences}" FontFamily="Consolas" BorderThickness="0" />

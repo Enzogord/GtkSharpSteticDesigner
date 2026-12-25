@@ -51,6 +51,12 @@ namespace SteticDesigner.Tests
 
 		public string GtkGui => Path.Combine(Root, "gtk-gui");
 		public string File(string name) => Path.Combine(GtkGui, name);
-		public void Dispose() => System.IO.Directory.Delete(Root, true);
+		public void Dispose()
+		{
+			// Git makes its objects read-only
+			foreach(var file in System.IO.Directory.GetFiles(Root, "*", SearchOption.AllDirectories))
+				System.IO.File.SetAttributes(file, FileAttributes.Normal);
+			System.IO.Directory.Delete(Root, true);
+		}
 	}
 }

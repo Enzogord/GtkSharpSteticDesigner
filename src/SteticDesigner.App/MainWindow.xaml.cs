@@ -44,7 +44,15 @@ namespace SteticDesigner.App
 		public async Task OpenAsync(string path)
 		{
 			await model.OpenAsync(path);
-			var remembering = model.RememberCodeAsync();
+			var marking = MarkViewsAsync();
+		}
+
+		/// <summary>The state in git is known at once, and the comparison takes a few seconds for a big solution.</summary>
+		private async Task MarkViewsAsync()
+		{
+			await model.RefreshMarksAsync();
+			await model.RememberCodeAsync();
+			await model.RefreshMarksAsync();
 		}
 
 		private void OnModelChanged(object sender, PropertyChangedEventArgs e)
@@ -305,7 +313,7 @@ namespace SteticDesigner.App
 		{
 			CommitInput();
 			await model.ReloadChangedFilesAsync();
-			var remembering = model.RememberCodeAsync();
+			await MarkViewsAsync();
 		}
 
 		private void OnIgnoreChanged(object sender, RoutedEventArgs e) => model.IgnoreChangedFiles();
