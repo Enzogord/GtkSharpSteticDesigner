@@ -94,6 +94,34 @@ namespace SteticDesigner.Render
 			}
 		}
 
+		/// <summary>Значения свойств только что созданного контрола.</summary>
+		public RenderResult Describe(string name)
+		{
+			var result = new RenderResult();
+			problems = new List<string>();
+			var type = library.Find(name);
+			if(type == null || library.IsOwn(type) || type.IsAbstract || !typeof(Gtk.Widget).IsAssignableFrom(type) || typeof(Gtk.Window).IsAssignableFrom(type))
+				return result;
+			Gtk.Widget widget;
+			try {
+				widget = Instantiate(Parse("<widget class=\"" + name + "\" id=\"x\" />"), type);
+			} catch(Exception) {
+				return result;
+			}
+			foreach(var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanRead && p.GetSetMethod() != null && p.GetIndexParameters().Length == 0)) {
+				var kind = property.PropertyType;
+				if(result.Defaults.ContainsKey(property.Name) || !kind.IsEnum && !kind.IsPrimitive && kind != typeof(string) && kind != typeof(decimal))
+					continue;
+				try {
+					result.Defaults[property.Name] = System.Convert.ToString(property.GetValue(widget, null), CultureInfo.InvariantCulture) ?? "";
+				} catch(Exception) {
+					// Значение недоступно, пока контрол не настроен
+				}
+			}
+			widget.Destroy();
+			return result;
+		}
+
 		private static XmlElement Parse(string markup)
 		{
 			var document = new XmlDocument { PreserveWhitespace = true };

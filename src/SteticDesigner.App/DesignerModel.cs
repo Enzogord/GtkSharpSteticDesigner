@@ -15,42 +15,117 @@ namespace SteticDesigner.App
 		public string Id { get; set; }
 		public string Type { get; set; }
 		public bool IsHidden { get; set; }
+		public bool IsExpanded { get; set; } = true;
 		public XmlElement Markup { get; set; }
 		public List<ElementNode> Children { get; } = new List<ElementNode>();
 		public string ShortType => Type.Substring(Type.LastIndexOf('.') + 1);
 
 		public static ElementNode From(XmlElement widget)
 		{
-			var node = new ElementNode {
-				Id = widget.GetAttribute("id"), Type = widget.GetAttribute("class"), Markup = widget,
-				IsHidden = Named(widget, "Visible") == "False"
-			};
-			node.Children.AddRange(widget.ChildNodes.OfType<XmlElement>().Where(c => c.LocalName == "child" && c["widget"] != null).Select(c => From(c["widget"])));
+			var node = new ElementNode { Id = widget.Id(), Type = widget.Class(), Markup = widget, IsHidden = widget.Value("Visible") == "False" };
+			node.Children.AddRange(widget.Elements("child").Where(c => c["widget"] != null).Select(c => From(c["widget"])));
 			return node;
 		}
-
-		private static string Named(XmlElement element, string name) =>
-			element.ChildNodes.OfType<XmlElement>().FirstOrDefault(p => p.LocalName == "property" && p.GetAttribute("name") == name)?.InnerText;
 
 		public IEnumerable<ElementNode> All() => new[] { this }.Concat(Children.SelectMany(c => c.All()));
 	}
 
-	public sealed class DetailRow
+	/// <summary>Строка редактора свойств.</summary>
+	public sealed class DetailRow : INotifyPropertyChanged
 	{
-		public string Group { get; set; }
-		public string Name { get; set; }
-		public string Value { get; set; }
+		private readonly Func<DetailRow, string, Task> commit;
+
+		public DetailRow(PropertyEntry entry, Func<DetailRow, string, Task> commit)
+		{
+			Entry = entry;
+			this.commit = commit;
+		}
+
+		public event PropertyChangedEventHandler PropertyChanged;
+
+		public PropertyEntry Entry { get; private set; }
+		public string Name => Entry.Name == "DesignSize" ? "Размер макета" : Entry.Name;
+		public bool IsSet => Entry.IsSet;
+		public bool CanReset => Entry.IsSet && Entry.Group != PropertyGroup.Element && !(Entry.Group == PropertyGroup.Packing && Entry.Name == "Position");
+		public string Kind => Entry.IsReadOnly ? "ReadOnly" : Entry.Kind.ToString();
+		public IReadOnlyList<string> Options => Entry.Options;
+
+		public string Group
+		{
+			get {
+				switch(Entry.Group) {
+					case PropertyGroup.Element: return "Элемент";
+					case PropertyGroup.Property: return "Свойства";
+					case PropertyGroup.Packing: return "Размещение";
+					default: return "События";
+				}
+			}
+		}
+
+		public string Value
+		{
+			get => Entry.Value;
+			set {
+				if((value ?? "") != Entry.Value)
+					commit(this, value ?? "");
+			}
+		}
+
+		public bool Flag
+		{
+			get => Entry.Value == "True";
+			set => Value = value ? "True" : "False";
+		}
+
+		internal bool IsSameAs(PropertyEntry other) => Entry.Group == other.Group && Entry.Name == other.Name && Entry.Kind == other.Kind && Entry.IsReadOnly == other.IsReadOnly;
+
+		internal void Update(PropertyEntry entry)
+		{
+			Entry = entry;
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+		}
 	}
 
-	/// <summary>Состояние окна без самого окна: что открыто, выбрано и нарисовано.</summary>
+	public sealed class PaletteItem
+	{
+		public string Type { get; set; }
+		public string Name => Type.Substring(Type.LastIndexOf('.') + 1);
+		public string Namespace => Type.Contains(".") ? Type.Substring(0, Type.LastIndexOf('.')) : "";
+	}
+
+	public enum SaveChoice { Overwrite, MarkupOnly, Cancel }
+
+	/// <summary>Вид, в файле которого есть код, отсутствующий в разметке.</summary>
+	public sealed class CodeLoss
+	{
+		public string View;
+		public IReadOnlyList<string> Lines;
+	}
+
+	/// <summary>Состояние окна без самого окна: что открыто, выбрано, нарисовано и изменено.</summary>
 	public sealed class DesignerModel : INotifyPropertyChanged, IDisposable
 	{
+		private sealed class Tools
+		{
+			public TypeCatalog Catalog;
+			public Conventions Conventions;
+		}
+
+		private static readonly string[] basic = {
+			"Gtk.VBox", "Gtk.HBox", "Gtk.Table", "Gtk.Label", "Gtk.Button", "Gtk.Entry", "Gtk.CheckButton", "Gtk.RadioButton", "Gtk.ToggleButton", "Gtk.SpinButton", "Gtk.ComboBox",
+			"Gtk.TreeView", "Gtk.TextView", "Gtk.ScrolledWindow", "Gtk.Notebook", "Gtk.Frame", "Gtk.Expander", "Gtk.HPaned", "Gtk.VPaned", "Gtk.HSeparator", "Gtk.VSeparator", "Gtk.Image", "Gtk.ProgressBar", "Gtk.EventBox", "Gtk.Alignment"
+		};
+
 		private readonly RenderClient renderer;
 		private readonly Func<string, TypeCatalog> openCatalog;
+		private readonly Dictionary<string, ViewEditor> editors = new Dictionary<string, ViewEditor>();
+		private readonly Dictionary<string, IReadOnlyDictionary<string, string>> defaults = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+		private readonly HashSet<string> pendingCode = new HashSet<string>();
 		private SteticDocument document;
-		private Task<TypeCatalog> catalog;
-		private string search = "";
-		private bool showHidden;
+		private Task<Tools> tools;
+		private Tools ready;
+		private string search = "", paletteSearch = "";
+		private bool showHidden, showAll;
 		private int version;
 
 		public DesignerModel(RenderClient renderer, Func<string, TypeCatalog> openCatalog)
@@ -70,8 +145,17 @@ namespace SteticDesigner.App
 		public IReadOnlyList<string> CodeDifferences { get; private set; } = new string[0];
 		public string Error { get; private set; } = "";
 		public bool IsBusy { get; private set; }
+		public IReadOnlyList<DetailRow> Details { get; private set; } = new DetailRow[0];
+		/// <summary>Виды, изменённые и здесь, и на диске.</summary>
+		public IReadOnlyList<string> Conflicts { get; private set; } = new string[0];
 
-		public IReadOnlyList<string> Views => document == null ? new string[0] : (IReadOnlyList<string>)document.Views.Select(v => v.Id).Where(Matches).OrderBy(i => i, StringComparer.OrdinalIgnoreCase).ToList();
+		public IReadOnlyList<string> ModifiedViews => document == null ? new string[0] : document.Views.Where(v => v.IsModified).Select(v => v.Id).Concat(pendingCode).Distinct().ToArray();
+		public bool IsModified => ModifiedViews.Count > 0;
+		public bool CanUndo => CurrentEditor?.CanUndo == true;
+		public bool CanRedo => CurrentEditor?.CanRedo == true;
+		public bool CanEditSelected => Selected != null && Selected != Root;
+
+		public IReadOnlyList<string> Views => document == null ? new string[0] : (IReadOnlyList<string>)document.Views.Select(v => v.Id).Where(v => Matches(v, search)).OrderBy(i => i, StringComparer.OrdinalIgnoreCase).ToList();
 		public IReadOnlyList<string> Problems => Picture?.Problems ?? new List<string>();
 
 		public string Search
@@ -84,9 +168,46 @@ namespace SteticDesigner.App
 			}
 		}
 
+		public string PaletteSearch
+		{
+			get => paletteSearch;
+			set {
+				paletteSearch = value ?? "";
+				Changed();
+				Changed(nameof(Palette));
+			}
+		}
+
+		/// <summary>Контролы, которые уже встречаются в проекте, частые сверху, затем стандартные и виды проекта.</summary>
+		public IReadOnlyList<PaletteItem> Palette
+		{
+			get {
+				if(ready == null || document == null)
+					return new PaletteItem[0];
+				var own = new HashSet<string>(document.Views.Where(v => v.Element.Class() == "Gtk.Bin").Select(v => v.Id));
+				var used = ready.Conventions.Classes.Where(c => !own.Contains(c.Key) && c.Key != "Gtk.Bin" && c.Key != "Gtk.Viewport" && ready.Catalog.Is(c.Key, "Gtk.Widget") && !ready.Catalog.Is(c.Key, "Gtk.Window"))
+					.OrderByDescending(c => c.Value).Select(c => c.Key);
+				return used.Concat(basic.Where(b => ready.Catalog.Find(b) != null)).Concat(own.OrderBy(i => i, StringComparer.OrdinalIgnoreCase)).Distinct()
+					.Where(t => Matches(t, paletteSearch)).Select(t => new PaletteItem { Type = t }).ToList();
+			}
+		}
+
 		public bool ShowHidden => showHidden;
 
-		private bool Matches(string id) => search.Split(' ').All(part => id.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
+		public bool ShowAllProperties
+		{
+			get => showAll;
+			set {
+				showAll = value;
+				Changed();
+				UpdateDetails();
+			}
+		}
+
+		private static bool Matches(string id, string search) => search.Split(' ').All(part => id.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0);
+		private ViewEditor CurrentEditor => CurrentView != null && editors.TryGetValue(CurrentView, out var editor) ? editor : null;
+
+		#region Открытие и просмотр
 
 		/// <summary>Принимает gui.stetic, каталог проекта или файл вида из IDE.</summary>
 		public async Task OpenAsync(string path)
@@ -97,7 +218,10 @@ namespace SteticDesigner.App
 					document = await Task.Run(() => SteticDocument.Load(file));
 					SteticFile = file;
 					CurrentView = null;
-					ResetCatalog();
+					editors.Clear();
+					pendingCode.Clear();
+					Conflicts = new string[0];
+					ResetLibraries();
 				}
 				Error = "";
 			} catch(Exception ex) when(IsFileProblem(ex)) {
@@ -106,7 +230,7 @@ namespace SteticDesigner.App
 			}
 			Changed(nameof(SteticFile));
 			Changed(nameof(Views));
-			Changed(nameof(Error));
+			NotifyState();
 			string view = SteticProject.FindViewForFile(document, path);
 			if(view != null)
 				await ShowAsync(view);
@@ -129,15 +253,15 @@ namespace SteticDesigner.App
 				return;
 			Selected = node;
 			Changed(nameof(Selected));
-			Changed(nameof(Details));
+			Changed(nameof(CanEditSelected));
+			UpdateDetails();
 			Changed(nameof(SelectionBounds));
+			var known = LoadDefaultsAsync(node.Type);
 			// Вкладку переключаем и тогда, когда выбран её заголовок: сам он виден всегда
-			if(SelectionBounds == null || IsTab(node))
+			if(SelectionBounds == null || (node.Markup.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
 				await DrawAsync(++version);
+			await known;
 		}
-
-		private static bool IsTab(ElementNode node) =>
-			node.Markup.ParentNode is XmlElement child && child["packing"]?.ChildNodes.OfType<XmlElement>().Any(p => p.GetAttribute("name") == "type" && p.InnerText == "tab") == true;
 
 		public Task SetShowHiddenAsync(bool value)
 		{
@@ -145,23 +269,78 @@ namespace SteticDesigner.App
 			return CurrentView == null ? Task.CompletedTask : DrawAsync(++version);
 		}
 
-		/// <summary>Файл на диске изменился: перечитываем, сохраняя открытый вид и выбор.</summary>
-		public async Task ReloadAsync()
+		/// <summary>Файл на диске изменился: перечитываем, сохраняя открытый вид, выбор и свои правки.</summary>
+		public Task ReloadAsync() => ReloadAsync(false);
+
+		private async Task ReloadAsync(bool force)
 		{
 			if(SteticFile == null)
 				return;
+			SteticDocument fresh;
 			try {
-				document = await Task.Run(() => SteticDocument.Load(SteticFile));
+				var current = document;
+				string file = SteticFile;
+				fresh = await Task.Run(() => {
+					var bytes = File.ReadAllBytes(file);
+					return bytes.SequenceEqual(current.SavedBytes()) ? current : SteticDocument.Parse(bytes);
+				});
+				if(current != document)
+					return;
 			} catch(Exception ex) when(IsFileProblem(ex)) {
 				// Показываем прежнее состояние: файл мог быть записан наполовину
 				Fail("gui.stetic не прочитан: " + ex.Message);
 				return;
 			}
+			if(fresh == document) {
+				if(Error.StartsWith("gui.stetic не прочитан"))
+					Fail("");
+				if(force && CurrentView != null)
+					await RefreshAsync();
+				return;
+			}
+			var conflicts = document.TransferChangesTo(fresh);
+			if(conflicts.Count > 0) {
+				Conflicts = conflicts;
+				Changed(nameof(Conflicts));
+				return;
+			}
+			await UseAsync(fresh);
+		}
+
+		/// <summary>Вид изменён и здесь, и на диске: оставить свою версию или взять чужую.</summary>
+		public async Task ResolveConflictsAsync(bool keepMine)
+		{
+			SteticDocument fresh;
+			try {
+				fresh = await Task.Run(() => SteticDocument.Load(SteticFile));
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				Fail("gui.stetic не прочитан: " + ex.Message);
+				return;
+			}
+			foreach(var id in document.TransferChangesTo(fresh)) {
+				if(keepMine && fresh.FindView(id) is SteticView view)
+					view.Replace(document.FindView(id).Element.OuterXml);
+				else
+					editors.Remove(id);
+			}
+			await UseAsync(fresh);
+		}
+
+		private async Task UseAsync(SteticDocument fresh)
+		{
+			Conflicts = new string[0];
+			// История видов, которые изменились снаружи, больше не подходит к их разметке
+			foreach(var id in editors.Keys.ToList()) {
+				var view = fresh.FindView(id);
+				if(view == null || document.FindView(id)?.Element.OuterXml != view.Element.OuterXml)
+					editors.Remove(id);
+				else if(ready != null)
+					editors[id] = new ViewEditor(editors[id], fresh, view, ready.Catalog, ready.Conventions);
+			}
+			document = fresh;
 			Error = "";
-			string selected = Selected?.Id;
-			var view = CurrentView == null ? null : document.FindView(CurrentView);
 			Changed(nameof(Views));
-			if(view == null) {
+			if(CurrentView != null && document.FindView(CurrentView) == null) {
 				version++;
 				IsBusy = false;
 				CurrentView = null;
@@ -169,34 +348,48 @@ namespace SteticDesigner.App
 				Picture = null;
 				CodeStatus = "";
 				CodeDifferences = new string[0];
-				Notify();
-				return;
 			}
-			Root = ElementNode.From(view.Element);
-			Selected = Root.All().FirstOrDefault(n => n.Id == selected) ?? Root;
+			RebuildTree(Selected?.Id);
 			Notify();
-			await RefreshAsync();
+			if(CurrentView != null)
+				await RefreshAsync();
+		}
+
+		private void RebuildTree(string selected)
+		{
+			if(CurrentView == null)
+				return;
+			var collapsed = new HashSet<string>(Root?.All().Where(n => !n.IsExpanded).Select(n => n.Id) ?? new string[0]);
+			Root = ElementNode.From(document.FindView(CurrentView).Element);
+			foreach(var node in Root.All())
+				node.IsExpanded = !collapsed.Contains(node.Id);
+			Selected = Root.All().FirstOrDefault(n => n.Id == selected) ?? Root;
 		}
 
 		/// <summary>После пересборки проекта берём новые библиотеки.</summary>
 		public Task ReloadLibrariesAsync()
 		{
+			if(SteticFile == null)
+				return Task.CompletedTask;
 			renderer.Restart();
-			ResetCatalog();
-			return ReloadAsync();
+			ResetLibraries();
+			return ReloadAsync(true);
 		}
 
 		private async Task RefreshAsync()
 		{
 			int current = ++version;
-			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current));
+			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null ? Task.CompletedTask : LoadDefaultsAsync(Selected.Type));
 		}
 
 		private async Task DrawAsync(int current)
 		{
 			IsBusy = true;
 			Changed(nameof(IsBusy));
-			var result = await renderer.RenderAsync(new RenderRequest { SteticFile = SteticFile, View = CurrentView, Reveal = Selected?.Id ?? "", ShowHidden = showHidden });
+			var view = document.FindView(CurrentView);
+			var result = await renderer.RenderAsync(new RenderRequest {
+				SteticFile = SteticFile, View = CurrentView, Markup = view.IsModified ? view.Element.OuterXml : "", Reveal = Selected?.Id ?? "", ShowHidden = showHidden
+			});
 			if(current != version)
 				return;
 			IsBusy = false;
@@ -214,18 +407,21 @@ namespace SteticDesigner.App
 			string status;
 			IReadOnlyList<string> differences = new string[0];
 			try {
-				var types = await catalog;
-				var check = await Task.Run(() => {
-					lock(types)
-						return SteticProject.Compare(view.Id, Path.Combine(Path.GetDirectoryName(SteticFile), view.Id + ".cs"), ViewCodeGenerator.Generate(view.Element, types).Code);
-				});
+				var types = await tools;
+				if(current != version && CurrentView != view.Id)
+					return;
+				// Разметка читается здесь же, а не в фоне: её могут править
+				string code = ViewCodeGenerator.Generate(view.Element, types.Catalog).Code;
+				bool modified = view.IsModified;
+				var check = await Task.Run(() => SteticProject.Compare(view.Id, CodeFile(view.Id), code));
 				differences = check.Differences;
-				status = check.State == CodeState.Same ? "Код соответствует разметке"
-					: check.State == CodeState.Missing ? "Файла с кодом нет" : "Код отличается от разметки: " + check.Differences.Count;
+				status = check.State == CodeState.Missing ? "Файла с кодом нет"
+					: modified ? "Правки не сохранены"
+					: check.State == CodeState.Same ? "Код соответствует разметке" : "Код отличается от разметки: " + check.Differences.Count;
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
 				status = "Код не сверить: " + ex.Message;
 			}
-			if(current != version && view != document.FindView(CurrentView ?? ""))
+			if(current != version && CurrentView != view.Id)
 				return;
 			CodeStatus = status;
 			CodeDifferences = differences;
@@ -233,16 +429,270 @@ namespace SteticDesigner.App
 			Changed(nameof(CodeDifferences));
 		}
 
-		private void ResetCatalog()
+		private string CodeFile(string view) => Path.Combine(Path.GetDirectoryName(SteticFile), view + ".cs");
+
+		private void ResetLibraries()
 		{
-			var old = catalog;
+			ready = null;
+			defaults.Clear();
 			string file = SteticFile;
-			catalog = Task.Run(() => openCatalog(file));
-			old?.ContinueWith(t => {
-				lock(t.Result)
-					(t.Result as IDisposable)?.Dispose();
-			}, TaskContinuationOptions.OnlyOnRanToCompletion);
+			var loading = tools = Task.Run(() => {
+				var types = openCatalog(file);
+				// Своя копия разметки: основную в это время могут править
+				var copy = SteticDocument.Load(file);
+				var result = new Tools { Catalog = types, Conventions = new Conventions(copy, types) };
+				foreach(var view in copy.Views.Take(100)) {
+					try {
+						ViewCodeGenerator.Generate(view.Element, types);
+					} catch(GenerationException) {
+						// О сбое конкретного вида скажет его собственная сверка
+					}
+				}
+				return result;
+			});
+			WhenReady(loading);
 		}
+
+		private async void WhenReady(Task<Tools> loading)
+		{
+			try {
+				var loaded = await loading;
+				if(loading != tools)
+					return;
+				ready = loaded;
+				foreach(var id in editors.Keys.ToList())
+					editors[id] = new ViewEditor(editors[id], document, document.FindView(id), loaded.Catalog, loaded.Conventions);
+				Changed(nameof(Palette));
+				UpdateDetails();
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				Fail("Библиотеки не прочитаны: " + ex.Message);
+			}
+		}
+
+		private async Task LoadDefaultsAsync(string type)
+		{
+			if(defaults.ContainsKey(type))
+				return;
+			var result = await renderer.RenderAsync(new RenderRequest { SteticFile = SteticFile, View = "", Describe = type });
+			if(result.Error.Length > 0)
+				return;
+			defaults[type] = result.Defaults;
+			if(Selected?.Type == type)
+				UpdateDetails();
+		}
+
+		#endregion
+
+		#region Правка
+
+		/// <summary>Применяет правку к открытому виду. Возвращает false, если правка невозможна: причина в Error.</summary>
+		public async Task<bool> EditAsync(Func<ViewEditor, string> edit)
+		{
+			if(CurrentView == null)
+				return false;
+			string view = CurrentView, selected = Selected.Id;
+			Tools current;
+			try {
+				current = await tools;
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				Fail("Править нельзя, библиотеки не прочитаны: " + ex.Message);
+				return false;
+			}
+			if(view != CurrentView)
+				return false;
+			ready = current;
+			if(!editors.TryGetValue(view, out var editor))
+				editors[view] = editor = new ViewEditor(document, document.FindView(view), current.Catalog, current.Conventions);
+			string before = document.FindView(view).Element.OuterXml;
+			try {
+				selected = edit(editor) ?? selected;
+			} catch(EditException ex) {
+				Fail(ex.Message);
+				// Поле ввода должно вернуться к прежнему значению
+				UpdateDetails();
+				return false;
+			}
+			Error = "";
+			if(document.FindView(view).Element.OuterXml != before) {
+				RebuildTree(selected);
+				Notify();
+				await RefreshAsync();
+			} else {
+				Changed(nameof(Error));
+				UpdateDetails();
+			}
+			return true;
+		}
+
+		public Task<bool> UndoAsync() => EditAsync(e => {
+			e.Undo();
+			return null;
+		});
+
+		public Task<bool> RedoAsync() => EditAsync(e => {
+			e.Redo();
+			return null;
+		});
+
+		public Task<bool> DeleteAsync()
+		{
+			var parent = Root?.All().FirstOrDefault(n => n.Children.Contains(Selected));
+			string id = Selected?.Id;
+			return EditAsync(e => {
+				e.Delete(id);
+				return parent?.Id;
+			});
+		}
+
+		/// <summary>Правка из строки редактора свойств.</summary>
+		public Task<bool> CommitAsync(DetailRow row, string value)
+		{
+			string id = Selected.Id, name = row.Entry.Name;
+			bool reset = value.Length == 0 || value == row.Entry.Default;
+			return EditAsync(e => {
+				switch(row.Entry.Group) {
+					case PropertyGroup.Element when name == "DesignSize":
+						e.SetProperty(id, name, value);
+						break;
+					case PropertyGroup.Element:
+						e.Rename(id, value);
+						return value;
+					case PropertyGroup.Property when reset:
+						e.ResetProperty(id, name);
+						break;
+					case PropertyGroup.Property:
+						e.SetProperty(id, name, value);
+						break;
+					case PropertyGroup.Packing when reset:
+						e.ResetPacking(id, name);
+						break;
+					case PropertyGroup.Packing:
+						e.SetPacking(id, name, value);
+						break;
+					default:
+						e.SetSignal(id, name, value);
+						break;
+				}
+				return null;
+			});
+		}
+
+		/// <summary>Куда попадёт элемент, отпущенный над точкой картинки.</summary>
+		public Tuple<string, Place> DropTarget(double x, double y)
+		{
+			var id = Picture?.ElementAt(x, y);
+			var node = Root?.All().FirstOrDefault(n => n.Id == id);
+			if(node == null || ready == null)
+				return null;
+			var editor = new ViewEditor(document, document.FindView(CurrentView), ready.Catalog, ready.Conventions);
+			if(node == Root || editor.Accepts(node.Markup))
+				return Tuple.Create(id, Place.Inside);
+			var bounds = Picture.Elements.First(e => e.Id == id);
+			bool first = IsInRow(id) ? x < bounds.X + bounds.Width / 2.0 : y < bounds.Y + bounds.Height / 2.0;
+			return Tuple.Create(id, first ? Place.Before : Place.After);
+		}
+
+		/// <summary>Соседи элемента стоят слева и справа, а не сверху и снизу.</summary>
+		public bool IsInRow(string id)
+		{
+			var parent = Root?.All().FirstOrDefault(n => n.Children.Any(c => c.Id == id));
+			return parent != null && ready != null && (ready.Catalog.Is(parent.Type, "Gtk.HBox") || ready.Catalog.Is(parent.Type, "Gtk.HButtonBox"));
+		}
+
+		/// <summary>Ячейка выбранного элемента, если он лежит в таблице: таблица, строка, столбец.</summary>
+		public Tuple<string, int, int> SelectedCell
+		{
+			get {
+				var parent = Root?.All().FirstOrDefault(n => n.Children.Contains(Selected));
+				if(parent == null || ready == null || !ready.Catalog.Is(parent.Type, "Gtk.Table"))
+					return null;
+				var packing = (Selected.Markup.ParentNode as XmlElement)?["packing"];
+				int Number(string name) => int.TryParse(packing?.Value(name), out int value) ? value : 0;
+				return Tuple.Create(parent.Id, Number("TopAttach"), Number("LeftAttach"));
+			}
+		}
+
+		private void UpdateDetails()
+		{
+			var entries = new List<PropertyEntry>();
+			if(Selected != null && ready != null) {
+				defaults.TryGetValue(Selected.Type, out var known);
+				entries.AddRange(PropertyList.Describe(Selected.Markup, Selected == Root, ready.Catalog, ready.Conventions, known).Where(e => showAll || e.IsUsual));
+			} else if(Selected != null) {
+				entries.Add(new PropertyEntry { Name = "Имя", Value = Selected.Id, IsReadOnly = true, IsSet = true });
+				entries.Add(new PropertyEntry { Name = "Класс", Value = Selected.Type, IsReadOnly = true, IsSet = true });
+			}
+			// Строки обновляются на месте, чтобы не терять прокрутку и поле ввода
+			if(entries.Count == Details.Count && entries.Zip(Details, (e, r) => r.IsSameAs(e)).All(same => same)) {
+				for(int i = 0; i < entries.Count; i++)
+					Details[i].Update(entries[i]);
+				return;
+			}
+			Details = entries.Select(e => new DetailRow(e, CommitAsync)).ToList();
+			Changed(nameof(Details));
+		}
+
+		#endregion
+
+		#region Сохранение
+
+		/// <summary>
+		/// Записывает разметку и код изменённых видов. Если в файлах кода есть то, чего не было в разметке,
+		/// решение принимает вызывающий.
+		/// </summary>
+		public async Task<bool> SaveAsync(Func<IReadOnlyList<CodeLoss>, SaveChoice> choose)
+		{
+			if(!IsModified)
+				return true;
+			// Файл мог измениться, а уведомление ещё не дойти
+			await ReloadAsync(false);
+			if(Conflicts.Count > 0 || Error.StartsWith("gui.stetic не прочитан"))
+				return false;
+			try {
+				var types = (await tools).Catalog;
+				string folder = Path.GetDirectoryName(SteticFile);
+				var changed = ModifiedViews.Where(id => document.FindView(id) != null).Select(id => document.FindView(id)).ToList();
+				var saved = SteticDocument.Parse(document.SavedBytes());
+				var checks = new List<ViewCheck>();
+				var losses = new List<CodeLoss>();
+				foreach(var view in changed) {
+					if(!pendingCode.Contains(view.Id)) {
+						var old = SteticProject.Compare(view.Id, CodeFile(view.Id), ViewCodeGenerator.Generate(saved.FindView(view.Id).Element, types).Code);
+						var lost = old.Differences.Where(d => d.StartsWith("-")).ToList();
+						if(lost.Count > 0)
+							losses.Add(new CodeLoss { View = view.Id, Lines = lost });
+					}
+					checks.Add(SteticProject.Compare(view.Id, CodeFile(view.Id), ViewCodeGenerator.Generate(view.Element, types).Code));
+				}
+				string shared = Path.Combine(folder, SteticProject.SharedFile);
+				if(SteticProject.Compare(SteticProject.SharedFile, shared, SharedCodeGenerator.Generate(saved)).State == CodeState.Same)
+					checks.Add(SteticProject.Compare(SteticProject.SharedFile, shared, SharedCodeGenerator.Generate(document)));
+
+				var choice = losses.Count == 0 ? SaveChoice.Overwrite : choose(losses);
+				if(choice == SaveChoice.Cancel)
+					return false;
+				if(choice == SaveChoice.MarkupOnly)
+					checks.RemoveAll(c => losses.Any(l => l.View == c.Id));
+				document.Save(SteticFile);
+				pendingCode.Clear();
+				pendingCode.UnionWith(checks.Select(c => c.Id).Where(id => id != SteticProject.SharedFile));
+				foreach(var check in checks) {
+					SteticProject.Write(folder, check, true);
+					pendingCode.Remove(check.Id);
+				}
+				Error = "";
+			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
+				Fail("Не сохранено: " + ex.Message);
+				NotifyState();
+				return false;
+			}
+			NotifyState();
+			if(CurrentView != null)
+				await CheckCodeAsync(version);
+			return true;
+		}
+
+		#endregion
 
 		public ElementBounds? SelectionBounds
 		{
@@ -250,26 +700,6 @@ namespace SteticDesigner.App
 				if(Picture == null || Selected == null || Picture.Elements.All(e => e.Id != Selected.Id))
 					return null;
 				return Picture.Elements.First(e => e.Id == Selected.Id);
-			}
-		}
-
-		public IReadOnlyList<DetailRow> Details
-		{
-			get {
-				var rows = new List<DetailRow>();
-				if(Selected == null)
-					return rows;
-				rows.Add(new DetailRow { Group = "Элемент", Name = "Имя", Value = Selected.Id });
-				rows.Add(new DetailRow { Group = "Элемент", Name = "Класс", Value = Selected.Type });
-				Add("Свойства", Selected.Markup, "property", p => p.InnerText);
-				if((Selected.Markup.ParentNode as XmlElement)?["packing"] is XmlElement packing)
-					Add("Размещение", packing, "property", p => p.InnerText);
-				Add("События", Selected.Markup, "signal", s => s.GetAttribute("handler"));
-				return rows;
-
-				void Add(string group, XmlElement parent, string tag, Func<XmlElement, string> value) =>
-					rows.AddRange(parent.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == tag && e.GetAttribute("name") != "MemberName")
-						.Select(e => new DetailRow { Group = group, Name = e.GetAttribute("name"), Value = value(e) }));
 			}
 		}
 
@@ -283,7 +713,15 @@ namespace SteticDesigner.App
 
 		private void Notify()
 		{
-			foreach(var name in new[] { nameof(CurrentView), nameof(Root), nameof(Selected), nameof(Picture), nameof(SelectionBounds), nameof(Details), nameof(Problems), nameof(Error), nameof(IsBusy), nameof(CodeStatus), nameof(CodeDifferences) })
+			UpdateDetails();
+			foreach(var name in new[] { nameof(CurrentView), nameof(Root), nameof(Selected), nameof(CanEditSelected), nameof(Picture), nameof(SelectionBounds), nameof(Problems), nameof(IsBusy), nameof(CodeStatus), nameof(CodeDifferences) })
+				Changed(name);
+			NotifyState();
+		}
+
+		private void NotifyState()
+		{
+			foreach(var name in new[] { nameof(Error), nameof(Conflicts), nameof(ModifiedViews), nameof(IsModified), nameof(CanUndo), nameof(CanRedo) })
 				Changed(name);
 		}
 

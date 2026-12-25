@@ -161,4 +161,27 @@ namespace SteticDesigner.Tests
 			Assert.That(model.Error, Does.Contain("gui.stetic"));
 		}
 	}
+
+	/// <summary>Ожидание и снимок окна в тестах.</summary>
+	internal static class WindowPicture
+	{
+		public static void Wait(Task task)
+		{
+			var frame = new DispatcherFrame();
+			task.ContinueWith(t => frame.Continue = false);
+			Dispatcher.PushFrame(frame);
+			task.GetAwaiter().GetResult();
+		}
+
+		public static void Save(Window window, string path)
+		{
+			var content = (FrameworkElement)window.Content;
+			var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+			bitmap.Render(content);
+			var encoder = new PngBitmapEncoder();
+			encoder.Frames.Add(BitmapFrame.Create(bitmap));
+			using(var file = File.Create(path))
+				encoder.Save(file);
+		}
+	}
 }

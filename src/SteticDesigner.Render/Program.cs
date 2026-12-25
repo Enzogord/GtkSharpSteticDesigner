@@ -52,7 +52,7 @@ namespace SteticDesigner.Render
 						file = request.SteticFile;
 						stamp = current;
 					}
-					result = renderer.Render(request);
+					result = request.Describe.Length > 0 ? renderer.Describe(request.Describe) : renderer.Render(request);
 				} catch(Exception ex) {
 					result = new RenderResult { Error = (ex.GetBaseException()).Message };
 				}

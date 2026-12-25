@@ -16,6 +16,8 @@ namespace SteticDesigner.App
 {
 	public partial class MainWindow : Window
 	{
+		private Point dragStart;
+		private bool closing, treeChanging;
 		private readonly DesignerModel model;
 		private readonly DispatcherTimer reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
 		private FileSystemWatcher watcher;
@@ -47,8 +49,15 @@ namespace SteticDesigner.App
 			try {
 				switch(e.PropertyName) {
 					case nameof(DesignerModel.SteticFile):
-						Title = model.SteticFile + " — Дизайнер Stetic";
 						Watch();
+						break;
+					case nameof(DesignerModel.IsModified):
+						Title = (model.IsModified ? "● " : "") + (model.SteticFile == null ? "" : model.SteticFile + " — ") + "Дизайнер Stetic";
+						CommandManager.InvalidateRequerySuggested();
+						break;
+					case nameof(DesignerModel.Conflicts):
+						ConflictBar.Visibility = model.Conflicts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+						ConflictText.Text = "Изменены и здесь, и на диске: " + string.Join(", ", model.Conflicts);
 						break;
 					case nameof(DesignerModel.Views):
 					case nameof(DesignerModel.CurrentView):
@@ -58,8 +67,11 @@ namespace SteticDesigner.App
 						Hint.Visibility = model.CurrentView == null ? Visibility.Visible : Visibility.Collapsed;
 						break;
 					case nameof(DesignerModel.Root):
-						if(Tree.ItemsSource == null || (Tree.ItemsSource as ElementNode[])?.FirstOrDefault() != model.Root)
+						if(Tree.ItemsSource == null || (Tree.ItemsSource as ElementNode[])?.FirstOrDefault() != model.Root) {
+							// Пока новое дерево не построено, TreeView выбирает корень сам: это не выбор пользователя
+							treeChanging = true;
 							Tree.ItemsSource = model.Root == null ? null : new[] { model.Root };
+						}
 						break;
 					case nameof(DesignerModel.Selected):
 						Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(SelectInTree));
@@ -117,6 +129,15 @@ namespace SteticDesigner.App
 
 		private void SelectInTree()
 		{
+			try {
+				SelectNode();
+			} finally {
+				treeChanging = false;
+			}
+		}
+
+		private void SelectNode()
+		{
 			if(model.Selected == null || Tree.SelectedItem == model.Selected)
 				return;
 			ItemsControl container = Tree;
@@ -164,13 +185,16 @@ namespace SteticDesigner.App
 
 		private async void OnTreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
 		{
-			if(e.NewValue is ElementNode node)
+			if(!treeChanging && e.NewValue is ElementNode node)
 				await model.SelectAsync(node.Id);
 		}
 
 		private async void OnPictureClick(object sender, MouseButtonEventArgs e)
 		{
 			var point = e.GetPosition(Canvas);
+			dragStart = e.GetPosition(this);
+			// Щелчок завершает ввод в поле свойства и даёт работать клавишам
+			Tree.Focus();
 			var id = model.Picture?.ElementAt(point.X, point.Y);
 			if(id != null)
 				await model.SelectAsync(id);
@@ -182,6 +206,8 @@ namespace SteticDesigner.App
 
 		private async void OnOpen(object sender, ExecutedRoutedEventArgs e)
 		{
+			if(!await CanLeaveAsync())
+				return;
 			var dialog = new OpenFileDialog { Title = "Проект с разметкой Stetic", Filter = "Разметка Stetic|gui.stetic|Проекты и виды C#|*.csproj;*.cs" };
 			if(dialog.ShowDialog(this) == true)
 				await model.OpenAsync(dialog.FileName);
@@ -189,14 +215,15 @@ namespace SteticDesigner.App
 
 		private async void OnDrop(object sender, DragEventArgs e)
 		{
-			if(e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+			if(e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0 && await CanLeaveAsync())
 				await model.OpenAsync(files[0]);
 		}
 
 		private void OnFind(object sender, ExecutedRoutedEventArgs e)
 		{
-			SearchBox.Focus();
-			SearchBox.SelectAll();
+			var box = LeftTabs.SelectedIndex == 1 ? PaletteBox : SearchBox;
+			box.Focus();
+			box.SelectAll();
 		}
 
 		private void OnSearchKey(object sender, KeyEventArgs e)
