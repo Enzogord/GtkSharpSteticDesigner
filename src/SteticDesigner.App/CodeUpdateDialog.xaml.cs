@@ -62,13 +62,14 @@ namespace SteticDesigner.App
 				ListRow.MaxHeight = 200;
 				ListRow.Height = GridLength.Auto;
 			}
-			Details.Loaded += (s, e) => Marks.InvalidateVisual();
+			Marks = new ChangeMarks(Details, "C#");
 			List.ItemsSource = Rows;
 			List.SelectedIndex = 0;
 			ShowCount();
 		}
 
 		public IReadOnlyList<Row> Rows { get; }
+		public ChangeMarks Marks { get; }
 		public IReadOnlyList<CodeUpdate> Chosen => Rows.Where(r => r.IsChosen).Select(r => r.Update).ToList();
 
 		private void ShowCount()
@@ -85,10 +86,8 @@ namespace SteticDesigner.App
 			// The sign is drawn next to the line, the same way as on the Code tab
 			Details.Text = string.Join("\n", lines.Select(d => d.Substring(1)));
 			Details.ScrollToHome();
-			Marks.Show(Details, lines.Select(l => l[0] == '+' ? LineChange.Added : l[0] == '-' ? LineChange.Removed : LineChange.Same).ToList());
+			Marks.Show(lines.Select(l => l[0] == '+' ? LineChange.Added : l[0] == '-' ? LineChange.Removed : LineChange.Same).ToList());
 		}
-
-		private void OnDetailsScrolled(object sender, ScrollChangedEventArgs e) => Marks.InvalidateVisual();
 
 		private void OnListKey(object sender, KeyEventArgs e)
 		{

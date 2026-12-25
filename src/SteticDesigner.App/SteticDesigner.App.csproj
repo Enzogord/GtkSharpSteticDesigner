@@ -7,6 +7,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="..\..\licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <InternalsVisibleTo Include="SteticDesigner.Tests" />
     <ProjectReference Include="..\SteticDesigner.Core\SteticDesigner.Core.csproj" />
     <ProjectReference Include="..\SteticDesigner.Render\SteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />

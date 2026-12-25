@@ -12,12 +12,19 @@ namespace SteticDesigner.App
 	/// <summary>Read-only text with a search box and marks for unsaved changes.</summary>
 	public partial class CodeView : UserControl
 	{
-		private int marked = -1;
 		private string saved;
 		private Func<string, string> key;
 		private LineChange[] changes = new LineChange[0];
 
-		public CodeView() => InitializeComponent();
+		public CodeView()
+		{
+			InitializeComponent();
+			Marks = new ChangeMarks(Box, "XML");
+		}
+
+		/// <summary>A name of a built-in highlighting: XML or C#.</summary>
+		public string Syntax { set => Marks.SetSyntax(value); }
+		public ChangeMarks Marks { get; }
 
 		/// <summary>The text without the removed lines.</summary>
 		public string Text { get; private set; } = "";
@@ -50,16 +57,13 @@ namespace SteticDesigner.App
 			string shown = lines == null ? Text : string.Join("\n", lines.Select(l => l.Text));
 			if(Box.Text != shown) {
 				double vertical = Box.VerticalOffset, horizontal = Box.HorizontalOffset;
-				marked = -1;
+				Marks.MarkLine(-1);
 				Box.Text = shown;
 				Box.UpdateLayout();
 				Box.ScrollToVerticalOffset(vertical);
 				Box.ScrollToHorizontalOffset(horizontal);
 			}
-			PlaceMark();
-			Marks.Show(Box, changes);
-			if(!Box.IsLoaded)
-				Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(Marks.InvalidateVisual));
+			Marks.Show(changes);
 		}
 
 		/// <summary>The position in the box, where removed lines are also shown, for a position in the text.</summary>
@@ -100,13 +104,9 @@ namespace SteticDesigner.App
 			var starts = Enumerable.Range(0, changes.Length).Where(i => changes[i] != LineChange.Same && (i == 0 || changes[i - 1] == LineChange.Same)).ToList();
 			if(starts.Count == 0)
 				return false;
-			int current = Box.GetLineIndexFromCharacterIndex(Box.SelectionStart);
+			int current = Box.Document.GetLineByOffset(Box.SelectionStart).LineNumber - 1;
 			int target = forward ? starts.Where(i => i > current).DefaultIfEmpty(starts[0]).First() : starts.Where(i => i < current).DefaultIfEmpty(starts.Last()).Last();
-			// The box may not have laid out a distant line yet, so the position is counted in the text
-			int start = 0;
-			for(string text = Box.Text; target > 0; target--)
-				start = text.IndexOf('\n', start) + 1;
-			Select(start, 0);
+			Select(Box.Document.GetLineByNumber(target + 1).Offset, 0);
 			return true;
 		}
 
@@ -117,32 +117,14 @@ namespace SteticDesigner.App
 		private void ScrollTo(int start, bool scroll)
 		{
 			Box.UpdateLayout();
-			marked = start;
-			PlaceMark();
-			int line = Box.GetLineIndexFromCharacterIndex(start);
-			if(!scroll || line < 0 || Box.LineCount < 1)
+			Marks.MarkLine(start);
+			if(!scroll)
 				return;
 			// A few lines above the found one stay visible
-			double height = Box.ExtentHeight / Box.LineCount;
-			if(line * height < Box.VerticalOffset || (line + 1) * height > Box.VerticalOffset + Box.ViewportHeight)
-				Box.ScrollToVerticalOffset(Math.Max(0, (line - 4) * height));
-		}
-
-		/// <summary>Marks the line that was gone to: a text box does not show its selection until it gets the focus.</summary>
-		private void PlaceMark()
-		{
-			var place = marked < 0 || marked > Box.Text.Length || Box.GetLineIndexFromCharacterIndex(marked) < 0 ? Rect.Empty : Box.GetRectFromCharacterIndex(marked);
-			Mark.Visibility = place.IsEmpty || double.IsInfinity(place.Y) ? Visibility.Collapsed : Visibility.Visible;
-			if(Mark.Visibility != Visibility.Visible)
-				return;
-			Canvas.SetTop(Mark, place.Y);
-			Mark.Height = place.Height;
-		}
-
-		private void OnScrolled(object sender, ScrollChangedEventArgs e)
-		{
-			PlaceMark();
-			Marks.InvalidateVisual();
+			var view = Box.TextArea.TextView;
+			double top = view.GetVisualTopByDocumentLine(Box.Document.GetLineByOffset(start).LineNumber), height = view.DefaultLineHeight;
+			if(top < Box.VerticalOffset || top + height > Box.VerticalOffset + Box.ViewportHeight)
+				Box.ScrollToVerticalOffset(Math.Max(0, top - 4 * height));
 		}
 
 		public void FocusFind()
