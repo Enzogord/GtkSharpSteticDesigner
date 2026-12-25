@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
@@ -86,6 +87,10 @@ namespace SteticDesigner.App
 					case nameof(DesignerModel.Conflicts):
 						ConflictBar.Visibility = model.Conflicts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 						ConflictText.Text = "Changed both here and on disk: " + string.Join(", ", model.Conflicts);
+						break;
+					case nameof(DesignerModel.Filter):
+						foreach(var button in FilterPanel.Children.OfType<ToggleButton>())
+							button.IsChecked = model.Filter.HasFlag((ViewMarks)button.Tag);
 						break;
 					case nameof(DesignerModel.Views):
 						var views = new ListCollectionView(model.ViewItems.ToList());
@@ -349,6 +354,9 @@ namespace SteticDesigner.App
 			if(dialog.ShowDialog() == true)
 				await model.UpdateCodeAsync(dialog.Chosen);
 		}
+
+		private void OnFilterClick(object sender, RoutedEventArgs e) =>
+			model.Filter = FilterPanel.Children.OfType<ToggleButton>().Where(b => b.IsChecked == true).Aggregate(ViewMarks.None, (sum, b) => sum | (ViewMarks)b.Tag);
 
 		private List<ViewItem> SelectedMismatches() => ViewList.SelectedItems.OfType<ViewItem>().Where(DesignerModel.CanUpdateCode).ToList();
 

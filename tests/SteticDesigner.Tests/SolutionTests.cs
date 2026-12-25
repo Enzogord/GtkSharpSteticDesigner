@@ -582,10 +582,58 @@ namespace SteticDesigner.Tests
 				window.SelectMismatchedItem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
 				Assert.That(window.ViewList.SelectedItems.Cast<ViewItem>().Select(i => i.Id), Is.EquivalentTo(new[] { "App.Other", "Lib.Second" }));
 				Assert.That(opened.CurrentView, Is.EqualTo("Lib.Second"), "selecting several views does not open another one");
+
+				window.MismatchFilter.IsChecked = true;
+				window.MismatchFilter.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, window.MismatchFilter));
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(window.ViewList.Items.Cast<ViewItem>().Select(i => i.Id), Is.EqualTo(new[] { "App.Other", "Lib.Second" }));
+				Assert.That(opened.CurrentView, Is.EqualTo("Lib.Second"));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "filter.png"));
 			} finally {
 				window.Close();
 				Dispatcher.CurrentDispatcher.InvokeShutdown();
 			}
+		}
+
+		[Test]
+		public async Task ViewsAreFilteredByMarksAndSearch()
+		{
+			await CommitGeneratedCodeAsync();
+			File.AppendAllText(AppCode("App.First"), "// comment\n");
+			File.Delete(AppCode("App.Other"));
+			Git(temp.Root, "add -- App/gtk-gui/App.First.cs");
+			string code = Path.Combine(Path.GetDirectoryName(LibStetic), "Lib.Second.cs");
+			File.WriteAllText(code, File.ReadAllText(code).Replace("\"Second\"", "\"By hand\""));
+			await model.PollAsync();
+			Assert.That(model.MismatchCount, Is.EqualTo("(2)"));
+			var library = model.ViewItems.Last().Group;
+			library.IsExpanded = false;
+
+			string Shown(ViewMarks filter, string search = "")
+			{
+				model.Filter = filter;
+				model.Search = search;
+				return string.Join(" ", model.Views);
+			}
+			Assert.That(Shown(ViewMarks.Modified), Is.EqualTo("App.First Lib.Second"));
+			Assert.That(library.IsExpanded, "found views are visible at once");
+			Assert.That(Shown(ViewMarks.Added), Is.Empty);
+			Assert.That(Shown(ViewMarks.Deleted), Is.EqualTo("App.Other"));
+			Assert.That(Shown(ViewMarks.Staged), Is.EqualTo("App.First"));
+			Assert.That(Shown(ViewMarks.Mismatched), Is.EqualTo("App.Other Lib.Second"));
+			Assert.That(Shown(ViewMarks.Deleted | ViewMarks.Staged), Is.EqualTo("App.First App.Other"), "buttons add up");
+			Assert.That(Shown(ViewMarks.Mismatched, "lib"), Is.EqualTo("Lib.Second"), "the search narrows the filter");
+			Assert.That(Shown(ViewMarks.Staged, "lib"), Is.Empty);
+			Assert.That(model.MismatchCount, Is.EqualTo("(2)"), "the number does not depend on the filter");
+			Assert.That(Shown(ViewMarks.None), Is.EqualTo("App.First App.Other App.Third Lib.Panel Lib.Second"));
+			Assert.That(library.IsExpanded, Is.False);
+
+			// An updated view leaves the list and stays open
+			model.Filter = ViewMarks.Mismatched;
+			await model.ShowAsync("Lib.Second");
+			await model.UpdateCodeAsync(await model.PrepareUpdatesAsync(new[] { model.CurrentItem }));
+			Assert.That(model.Views, Is.EqualTo(new[] { "App.Other" }));
+			Assert.That(new[] { model.CurrentView, model.MismatchCount }, Is.EqualTo(new[] { "Lib.Second", "(1)" }));
 		}
 
 		[Test]

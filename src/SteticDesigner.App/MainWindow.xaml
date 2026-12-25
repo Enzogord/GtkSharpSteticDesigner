@@ -162,18 +162,24 @@
           <DockPanel Margin="4">
             <TextBlock DockPanel.Dock="Top" Text="Find a view" Margin="0,0,0,3" />
             <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
-            <StackPanel DockPanel.Dock="Bottom" Margin="2,6,0,0">
-              <DockPanel x:Name="MismatchBar" ToolTip="Views whose code file does not match the saved markup of gui.stetic. Point at a view to see the details">
-                <Path Style="{StaticResource MismatchMark}" Margin="0,0,6,0" />
-                <TextBlock Text="{Binding MismatchSummary}" TextWrapping="Wrap" />
-              </DockPanel>
-              <WrapPanel Margin="0,4,0,0" ToolTip="The state of the code file in git">
-                <Path Style="{StaticResource ModifiedMark}" Margin="0,0,5,0" /><TextBlock Text="modified" Margin="0,0,10,0" />
-                <Path Style="{StaticResource AddedMark}" Margin="0,0,5,0" /><TextBlock Text="added" Margin="0,0,10,0" />
-                <Path Style="{StaticResource DeletedMark}" Margin="0,0,5,0" /><TextBlock Text="deleted" Margin="0,0,10,0" />
-                <Path Style="{StaticResource StagedMark}" Margin="0,0,5,0" /><TextBlock Text="staged" />
-              </WrapPanel>
-            </StackPanel>
+            <WrapPanel x:Name="FilterPanel" DockPanel.Dock="Top" Margin="0,0,0,2" ToggleButton.Click="OnFilterClick">
+              <WrapPanel.Resources><Style TargetType="ToggleButton"><Setter Property="Padding" Value="8,5" /><Setter Property="Margin" Value="0,0,4,4" /><Setter Property="MinWidth" Value="32" /></Style></WrapPanel.Resources>
+              <ToggleButton x:Name="ModifiedFilter" Tag="{x:Static local:ViewMarks.Modified}" ToolTip="Modified in git" AutomationProperties.Name="Modified in git">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource ModifiedMark}" Margin="0" /></StackPanel>
+              </ToggleButton>
+              <ToggleButton x:Name="AddedFilter" Tag="{x:Static local:ViewMarks.Added}" ToolTip="Added in git or not tracked yet" AutomationProperties.Name="Added in git or not tracked yet">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource AddedMark}" Margin="0" /></StackPanel>
+              </ToggleButton>
+              <ToggleButton x:Name="DeletedFilter" Tag="{x:Static local:ViewMarks.Deleted}" ToolTip="Deleted in git" AutomationProperties.Name="Deleted in git">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource DeletedMark}" Margin="0" /></StackPanel>
+              </ToggleButton>
+              <ToggleButton x:Name="StagedFilter" Tag="{x:Static local:ViewMarks.Staged}" ToolTip="Staged in git" AutomationProperties.Name="Staged in git">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource StagedMark}" Margin="0" /></StackPanel>
+              </ToggleButton>
+              <ToggleButton x:Name="MismatchFilter" Tag="{x:Static local:ViewMarks.Mismatched}" ToolTip="Code differs from the markup" AutomationProperties.Name="Code differs from the markup">
+                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource MismatchMark}" Margin="0" /><TextBlock Text="{Binding MismatchCount}" Margin="5,0,0,0" /></StackPanel>
+              </ToggleButton>
+            </WrapPanel>
             <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
               <ListBox.ContextMenu>
                 <ContextMenu>

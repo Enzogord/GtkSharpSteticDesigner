@@ -177,7 +177,9 @@ namespace SteticDesigner.App
 		public bool IsDeleted => Git.HasFlag(GitState.Deleted);
 		public bool IsStaged => Git.HasFlag(GitState.Staged);
 		public bool IsMismatched => Mismatch.Length > 0;
-		public bool IsMarked => Git != GitState.None || IsMismatched;
+		public bool IsMarked => Marks != ViewMarks.None;
+		/// <summary>The values of the git states are the same.</summary>
+		public ViewMarks Marks => (ViewMarks)Git | (IsMismatched ? ViewMarks.Mismatched : ViewMarks.None);
 
 		public string Description
 		{
@@ -241,6 +243,10 @@ namespace SteticDesigner.App
 		/// <summary>While a project is being rebuilt, its library does not exist for some time.</summary>
 		public bool HasAllOf(LibraryState old) => old.Names.All(n => Names.Contains(n, StringComparer.OrdinalIgnoreCase)) && !stamps.ContainsValue("");
 	}
+
+	/// <summary>Marks of views in the list. The first ones are the states of the code file in git.</summary>
+	[Flags]
+	public enum ViewMarks { None = 0, Modified = GitState.Modified, Added = GitState.Added, Deleted = GitState.Deleted, Staged = GitState.Staged, Mismatched = 16 }
 
 	/// <summary>New code for a view whose code file differs from the markup.</summary>
 	public sealed class CodeUpdate
@@ -375,6 +381,7 @@ namespace SteticDesigner.App
 		private readonly Func<string, SteticSolution, TypeCatalog> openCatalog;
 		private readonly Stack<Tuple<OpenedProject, string, string>> history = new Stack<Tuple<OpenedProject, string, string>>();
 		private Dictionary<OpenedProject, bool> projectsBeforeSearch;
+		private ViewMarks filter;
 		private SteticSolution solution;
 		/// <summary>In a solution, dependencies come before the projects that use them.</summary>
 		private IReadOnlyList<OpenedProject> projects = new OpenedProject[0];
@@ -429,7 +436,7 @@ namespace SteticDesigner.App
 
 		public IReadOnlyList<string> Views => ViewItems.Select(i => i.Id).ToList();
 		/// <summary>Found views by project: the biggest project first, the others by name.</summary>
-		public IReadOnlyList<ViewItem> ViewItems => projects.OrderBy(p => p != Biggest).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).SelectMany(p => p.Items).Where(i => Matches(i.Id, search)).ToList();
+		public IReadOnlyList<ViewItem> ViewItems => projects.OrderBy(p => p != Biggest).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).SelectMany(p => p.Items).Where(i => (filter == ViewMarks.None || (i.Marks & filter) != 0) && Matches(i.Id, search)).ToList();
 		public ViewItem CurrentItem => CurrentView == null ? null : project.Items.FirstOrDefault(i => i.Id == CurrentView);
 		private OpenedProject Biggest => projects.OrderByDescending(p => p.Document.Views.Count).FirstOrDefault();
 		public IReadOnlyList<string> Problems => Picture?.Problems ?? new List<string>();
@@ -439,18 +446,38 @@ namespace SteticDesigner.App
 			get => search;
 			set {
 				search = value ?? "";
-				// Found views must be visible at once, and after the search the projects return to their previous state
-				if(search.Length > 0 && projectsBeforeSearch == null) {
-					projectsBeforeSearch = projects.ToDictionary(p => p, p => p.Group.IsExpanded);
-					foreach(var opened in projects)
-						opened.Group.IsExpanded = true;
-				} else if(search.Length == 0 && projectsBeforeSearch != null) {
-					foreach(var pair in projectsBeforeSearch)
-						pair.Key.Group.IsExpanded = pair.Value || pair.Key == project;
-					projectsBeforeSearch = null;
-				}
+				ExpandFound();
 				Changed();
 				Changed(nameof(Views));
+			}
+		}
+
+		/// <summary>Shows only the views with at least one of these marks. The search narrows them further.</summary>
+		public ViewMarks Filter
+		{
+			get => filter;
+			set {
+				if(value == filter)
+					return;
+				filter = value;
+				ExpandFound();
+				Changed();
+				Changed(nameof(Views));
+			}
+		}
+
+		/// <summary>Found views must be visible at once, and after that the projects return to their previous state.</summary>
+		private void ExpandFound()
+		{
+			bool isActive = search.Length > 0 || filter != ViewMarks.None;
+			if(isActive && projectsBeforeSearch == null) {
+				projectsBeforeSearch = projects.ToDictionary(p => p, p => p.Group.IsExpanded);
+				foreach(var opened in projects)
+					opened.Group.IsExpanded = true;
+			} else if(!isActive && projectsBeforeSearch != null) {
+				foreach(var pair in projectsBeforeSearch)
+					pair.Key.Group.IsExpanded = pair.Value || pair.Key == project;
+				projectsBeforeSearch = null;
 			}
 		}
 
@@ -598,6 +625,7 @@ namespace SteticDesigner.App
 					history.Clear();
 					projectsBeforeSearch = null;
 					search = "";
+					filter = ViewMarks.None;
 					changedFiles.Clear();
 					seenFiles = pendingFiles = null;
 					solutionChanged = false;
@@ -617,7 +645,9 @@ namespace SteticDesigner.App
 			Changed(nameof(Views));
 			Changed(nameof(Palette));
 			Changed(nameof(ChangedOnDisk));
+			Changed(nameof(Filter));
 			Changed(nameof(MismatchSummary));
+			Changed(nameof(MismatchCount));
 			Changed(nameof(HasMismatches));
 			ShowImpacts();
 			Notify();
@@ -1374,6 +1404,9 @@ namespace SteticDesigner.App
 			}
 		}
 
+		/// <summary>The same number for the filter button.</summary>
+		public string MismatchCount => project == null ? "(0)" : projects.Any(p => p.Current == null) ? "(...)" : "(" + projects.Sum(p => p.Items.Count(i => i.IsMismatched)) + ")";
+
 		public bool HasMismatches => projects.Any(p => p.Items.Any(i => i.IsMismatched));
 
 		private bool marking, markAgain;
@@ -1414,6 +1447,7 @@ namespace SteticDesigner.App
 						continue;
 					gitStamp = stamp;
 					gitStates = result.Item1;
+					var shown = filter == ViewMarks.None ? null : ViewItems;
 					for(int i = 0; i < sources.Count; i++) {
 						var opened = sources[i].Project;
 						opened.Compared = result.Item2[i];
@@ -1423,8 +1457,11 @@ namespace SteticDesigner.App
 						}
 					}
 					Changed(nameof(MismatchSummary));
+					Changed(nameof(MismatchCount));
 					Changed(nameof(HasMismatches));
 					Changed(nameof(CanUpdateCurrent));
+					if(shown != null && !shown.SequenceEqual(ViewItems))
+						Changed(nameof(Views));
 				} while(markAgain && !disposed);
 			} catch(Exception ex) when(IsFileProblem(ex) || ex is AggregateException && IsFileProblem(ex.GetBaseException())) {
 				// The files are being replaced right now, the next check will read them
