@@ -5,7 +5,7 @@ using System.Xml;
 
 namespace SteticDesigner.Core
 {
-	public enum PropertyKind { Text, Flag, Choice }
+	public enum PropertyKind { Text, Flag, Choice, Image }
 
 	public enum PropertyGroup { Element, Property, Packing, Event }
 
@@ -70,7 +70,7 @@ namespace SteticDesigner.Core
 				Add("Group", PropertyKind.Choice, Markup.Widgets(root).Select(w => w.Value("Group")).Where(g => g != null).Distinct().ToArray());
 			else if(catalog.Is(type, "Gtk.Button") && !catalog.Is(type, "Gtk.CheckButton")) {
 				Add("Type", PropertyKind.Choice, "TextOnly", "TextAndIcon", "StockItem");
-				Add("Icon", PropertyKind.Text);
+				Add("Icon", PropertyKind.Image);
 				Add("StockId", PropertyKind.Text);
 				if((widget.ParentNode?.ParentNode as XmlElement)?.ParentNode is XmlElement holder && holder.GetAttribute("internal-child") == "ActionArea")
 					Add("ResponseId", PropertyKind.Text);
@@ -91,7 +91,7 @@ namespace SteticDesigner.Core
 				entry.IsSet = true;
 			}
 			foreach(var entry in entries.Values) {
-				entry.IsUsual = entry.IsSet || used.Contains(entry.Name) || entry.Name == "WidthRequest" || entry.Name == "HeightRequest" || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
+				entry.IsUsual = entry.IsSet || entry.Kind == PropertyKind.Image || entry.Name == "Type" || used.Contains(entry.Name) || entry.Name == "WidthRequest" || entry.Name == "HeightRequest" || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
 				entry.Default = entry.Name == "Visible" || entry.Name == "GeneratePublic" ? "True" : entry.Name == "HasDefault" ? "False" : entry.Name == "Tooltip" ? "" : null;
 				if(entry.Default == null && defaults != null && defaults.TryGetValue(entry.Name, out var value))
 					entry.Default = value;
@@ -148,7 +148,9 @@ namespace SteticDesigner.Core
 			} else if(catalog.Find(property.Type)?.IsEnum == true) {
 				entry.Kind = PropertyKind.Choice;
 				entry.Options = catalog.Find(property.Type).EnumValues.OrderBy(v => v.Value).Select(v => v.Key).ToList();
-			} else if(!numbers.Contains(property.Type) && property.Type != "System.String" && property.Type != "System.Char" && property.Type != "Gdk.Pixbuf" && property.Type != "System.String[]") {
+			} else if(property.Type == "Gdk.Pixbuf") {
+				entry.Kind = PropertyKind.Image;
+			} else if(!numbers.Contains(property.Type) && property.Type != "System.String" && property.Type != "System.Char" && property.Type != "System.String[]") {
 				return null;
 			}
 			return entry;

@@ -1,0 +1,67 @@
+<Window x:Class="SteticDesigner.App.IconDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Choose a picture" Width="620" Height="620" MinWidth="460" MinHeight="360"
+        FontSize="13" UseLayoutRounding="True" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Loaded="OnLoaded">
+  <Window.Resources>
+    <Style TargetType="Button"><Setter Property="Padding" Value="12,4" /><Setter Property="Margin" Value="6,0,0,0" /></Style>
+    <DataTemplate x:Key="IconRow">
+      <DockPanel Margin="2">
+        <Border DockPanel.Dock="Left" Width="52" Height="52" Margin="0,0,10,0" Background="#F2F4F6">
+          <Image Source="{Binding Picture}" MaxWidth="48" MaxHeight="48" Stretch="Uniform" StretchDirection="DownOnly" />
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+          <TextBlock Text="{Binding Details}" Foreground="#5F6B76" FontSize="11" />
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <Style TargetType="ListBox">
+      <Setter Property="ItemTemplate" Value="{StaticResource IconRow}" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+      <EventSetter Event="SelectionChanged" Handler="OnSelected" />
+      <EventSetter Event="MouseDoubleClick" Handler="OnDoubleClick" />
+    </Style>
+  </Window.Resources>
+  <Border Padding="10">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+      <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" />
+      <Button x:Name="OkButton" DockPanel.Dock="Right" Content="OK" IsDefault="True" IsEnabled="False" Click="OnOk" />
+      <TextBlock x:Name="Message" TextWrapping="Wrap" VerticalAlignment="Center" />
+    </DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <TextBlock Text="Find" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <TextBox x:Name="SearchBox" Padding="4" TextChanged="OnSearch" ToolTip="Parts of the name separated by spaces" AutomationProperties.Name="Find a picture" />
+    </DockPanel>
+    <TabControl x:Name="Tabs" SelectionChanged="OnSelected">
+      <TabItem Header="Project pictures">
+        <DockPanel Margin="4">
+          <DockPanel x:Name="AddPanel" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button DockPanel.Dock="Right" Content="Add your own..." Click="OnAdd" ToolTip="Embeds a picture into the project. The csproj file is changed at once" />
+            <TextBlock Text="Copy new pictures to" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="FolderBox" IsEditable="True" AutomationProperties.Name="Folder for new pictures" />
+          </DockPanel>
+          <ListBox x:Name="ProjectList" AutomationProperties.Name="Project pictures" />
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Stock icons">
+        <DockPanel Margin="4">
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <TextBlock Text="Size" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="SizeBox" SelectedValuePath="Tag" SelectionChanged="OnSizeChanged" HorizontalAlignment="Left" Width="220" AutomationProperties.Name="Icon size">
+              <ComboBoxItem Content="Menu, 16" Tag="Menu" />
+              <ComboBoxItem Content="SmallToolbar, 18" Tag="SmallToolbar" />
+              <ComboBoxItem Content="Button, 20" Tag="Button" />
+              <ComboBoxItem Content="LargeToolbar, 24" Tag="LargeToolbar" />
+              <ComboBoxItem Content="Dnd, 32" Tag="Dnd" />
+              <ComboBoxItem Content="Dialog, 48" Tag="Dialog" />
+            </ComboBox>
+          </DockPanel>
+          <ListBox x:Name="StockList" AutomationProperties.Name="Stock icons" />
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+  </Border>
+</Window>

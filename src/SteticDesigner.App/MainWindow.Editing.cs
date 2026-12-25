@@ -149,6 +149,17 @@ namespace SteticDesigner.App
 				await model.CommitAsync(row, "");
 		}
 
+		private async void OnChooseIcon(object sender, RoutedEventArgs e)
+		{
+			if(!(((FrameworkElement)sender).DataContext is DetailRow row) || model.Selected == null)
+				return;
+			string id = model.Selected.Id;
+			var dialog = new IconDialog(model, row.Value) { Owner = this };
+			// The file may have been reloaded from disk while the dialog was open
+			if(dialog.ShowDialog() == true && model.Selected?.Id == id)
+				await model.CommitAsync(row, dialog.Value);
+		}
+
 		private static void CommitInput()
 		{
 			if(Keyboard.FocusedElement is TextBox box) {

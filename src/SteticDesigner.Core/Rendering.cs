@@ -19,6 +19,8 @@ namespace SteticDesigner.Core
 		public bool ShowEmpty;
 		/// <summary>The control class whose own property values are needed. The view is not drawn in this case.</summary>
 		public string Describe = "";
+		/// <summary>A Gtk.IconSize: pictures of all stock icons are needed in this size. The view is not drawn in this case.</summary>
+		public string IconSize = "";
 
 		public void Write(BinaryWriter writer)
 		{
@@ -29,12 +31,13 @@ namespace SteticDesigner.Core
 			writer.Write(ShowHidden);
 			writer.Write(ShowEmpty);
 			writer.Write(Describe);
+			writer.Write(IconSize);
 			writer.Flush();
 		}
 
 		public static RenderRequest Read(BinaryReader reader) => new RenderRequest {
 			SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean(), ShowEmpty = reader.ReadBoolean(),
-			Describe = reader.ReadString()
+			Describe = reader.ReadString(), IconSize = reader.ReadString()
 		};
 	}
 
@@ -59,6 +62,8 @@ namespace SteticDesigner.Core
 		public List<ElementBounds> Elements = new List<ElementBounds>();
 		public List<string> Problems = new List<string>();
 		public Dictionary<string, string> Defaults = new Dictionary<string, string>();
+		/// <summary>Stock icons and the icons of the project, as png files.</summary>
+		public Dictionary<string, byte[]> Icons = new Dictionary<string, byte[]>();
 
 		public void Write(BinaryWriter writer)
 		{
@@ -85,6 +90,12 @@ namespace SteticDesigner.Core
 				writer.Write(pair.Key);
 				writer.Write(pair.Value);
 			}
+			writer.Write(Icons.Count);
+			foreach(var pair in Icons) {
+				writer.Write(pair.Key);
+				writer.Write(pair.Value.Length);
+				writer.Write(pair.Value);
+			}
 			writer.Flush();
 		}
 
@@ -102,6 +113,8 @@ namespace SteticDesigner.Core
 				result.Problems.Add(reader.ReadString());
 			for(int i = reader.ReadInt32(); i > 0; i--)
 				result.Defaults.Add(reader.ReadString(), reader.ReadString());
+			for(int i = reader.ReadInt32(); i > 0; i--)
+				result.Icons.Add(reader.ReadString(), reader.ReadBytes(reader.ReadInt32()));
 			return result;
 		}
 

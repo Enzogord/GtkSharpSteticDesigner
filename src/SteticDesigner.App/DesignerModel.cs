@@ -719,6 +719,23 @@ namespace SteticDesigner.App
 			});
 		}
 
+		/// <summary>Pictures of the stock icons and of the project icons by name.</summary>
+		public async Task<IReadOnlyDictionary<string, byte[]>> StockIconsAsync(string size)
+		{
+			var result = await renderer.RenderAsync(new RenderRequest { SteticFile = SteticFile, View = "", IconSize = size });
+			if(result.Error.Length > 0)
+				throw new EditException(result.Error);
+			return result.Icons;
+		}
+
+		/// <summary>The project folder that most icons of the markup come from.</summary>
+		public string UsualImageFolder(ProjectResources resources)
+		{
+			var folders = resources.Images.GroupBy(i => i.Value).ToDictionary(g => g.Key, g => g.First().Folder);
+			return document.Xml.SelectNodes("/stetic-interface/widget//property[starts-with(., 'resource:')]").OfType<XmlElement>()
+				.Where(p => folders.ContainsKey(p.InnerText)).GroupBy(p => folders[p.InnerText]).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key ?? "icons";
+		}
+
 		/// <summary>The size the view gets when its edges are dragged by this many pixels.</summary>
 		public Size ResizedBy(double x, double y)
 		{

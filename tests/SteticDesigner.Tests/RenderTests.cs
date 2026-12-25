@@ -65,6 +65,42 @@ namespace SteticDesigner.Tests
 		private static ElementBounds Of(RenderResult result, string id) => result.Elements.Single(e => e.Id == id);
 
 		[Test]
+		public void NewProjectPictureIsDrawnBeforeBuild()
+		{
+			using(var project = new TempProject()) {
+				File.WriteAllText(project.File("gui.stetic"), "<stetic-interface><widget class=\"Gtk.Bin\" id=\"V\" design-size=\"100 100\">"
+					+ C(W("Gtk.ToggleButton", "x", P("Type", "TextAndIcon") + P("Icon", "resource:My.icons.red.png") + P("Label", ""))) + "</widget></stetic-interface>");
+				File.WriteAllText(Path.Combine(project.Root, "My.csproj"), "<Project></Project>");
+				using(var client = new RenderClient(Paths.Renderer)) {
+					var request = new RenderRequest { SteticFile = project.File("gui.stetic"), View = "V" };
+					Assert.That(client.Render(request).Problems.Single(), Does.Contain("Picture not found"));
+					string picture = Path.Combine(project.Root, "red.tmp.png");
+					File.WriteAllBytes(picture, ProjectResourcesTests.Png);
+					Directory.CreateDirectory(Path.Combine(project.Root, "icons"));
+					File.Move(picture, Path.Combine(project.Root, "icons", "red.png"));
+					ProjectResources.Load(project.File("gui.stetic")).Add(Path.Combine(project.Root, "icons", "red.png"), "icons");
+					var result = client.Render(request);
+					Assert.That(result.Error, Is.Empty);
+					Assert.That(result.Problems, Is.Empty);
+				}
+			}
+		}
+
+		[Test]
+		public void StockIconsAreReturnedInRequestedSize()
+		{
+			using(var project = new TempProject())
+			using(var client = new RenderClient(Paths.Renderer)) {
+				File.WriteAllText(project.File("gui.stetic"), "<stetic-interface />");
+				var result = client.Render(new RenderRequest { SteticFile = project.File("gui.stetic"), View = "", IconSize = "Dialog" });
+				Assert.That(result.Error, Is.Empty);
+				Assert.That(result.Icons.Count, Is.GreaterThan(50));
+				var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(new MemoryStream(result.Icons["gtk-add"]), System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
+				Assert.That(frame.PixelWidth, Is.EqualTo(48));
+			}
+		}
+
+		[Test]
 		public void PictureIsNotSmallerThanItsContents()
 		{
 			var result = Render(C(W("Gtk.Button", "x", P("WidthRequest", "555") + P("HeightRequest", "444"))), size: "10 10");

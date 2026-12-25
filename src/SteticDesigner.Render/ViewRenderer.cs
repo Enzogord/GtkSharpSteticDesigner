@@ -123,6 +123,23 @@ namespace SteticDesigner.Render
 			return result;
 		}
 
+		public RenderResult StockIcons(string size)
+		{
+			var result = new RenderResult();
+			problems = result.Problems;
+			AddProjectIcons();
+			var pixels = (Gtk.IconSize)Enum.Parse(typeof(Gtk.IconSize), size);
+			using(var widget = new Gtk.Invisible()) {
+				foreach(var id in Gtk.Stock.ListIds().Distinct()) {
+					var icon = Gtk.IconFactory.LookupDefault(id) == null ? null : widget.RenderIcon(id, pixels, null);
+					if(icon != null)
+						result.Icons[id] = icon.SaveToBuffer("png");
+				}
+				widget.Destroy();
+			}
+			return result;
+		}
+
 		private static XmlElement Parse(string markup)
 		{
 			var document = new XmlDocument { PreserveWhitespace = true };

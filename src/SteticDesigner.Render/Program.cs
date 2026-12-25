@@ -52,7 +52,7 @@ namespace SteticDesigner.Render
 						file = request.SteticFile;
 						stamp = current;
 					}
-					result = request.Describe.Length > 0 ? renderer.Describe(request.Describe) : renderer.Render(request);
+					result = request.IconSize.Length > 0 ? renderer.StockIcons(request.IconSize) : request.Describe.Length > 0 ? renderer.Describe(request.Describe) : renderer.Render(request);
 				} catch(Exception ex) {
 					result = new RenderResult { Error = (ex.GetBaseException()).Message };
 				}
@@ -69,9 +69,14 @@ namespace SteticDesigner.Render
 		private readonly List<string> directories = new List<string>();
 		private readonly Dictionary<string, Type> types = new Dictionary<string, Type>();
 
+		private readonly string steticFile;
+		private Dictionary<string, string> images = new Dictionary<string, string>();
+		private DateTime projectStamp;
+
 		public ControlLibrary(string steticFile, SteticDocument document)
 		{
 			SteticFolder = Path.GetDirectoryName(steticFile);
+			this.steticFile = steticFile;
 			var problems = new List<string>();
 			var files = SteticProject.FindLibraries(steticFile, document, problems);
 			directories.AddRange(files.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase));
@@ -116,6 +121,26 @@ namespace SteticDesigner.Render
 		/// <summary>Classes of the project itself are not created: their constructors expect a database and services.</summary>
 		public bool IsOwn(Type type) => own.Contains(type.Assembly);
 
-		public Stream OpenResource(string name) => assemblies.Skip(1).Select(a => a.GetManifestResourceStream(name)).FirstOrDefault(s => s != null);
+		/// <summary>Project files come first: a new picture is visible before the project is built.</summary>
+		public Stream OpenResource(string name)
+		{
+			if(ProjectResources.FindProjectFile(steticFile) is string projectFile) {
+				var stamp = File.GetLastWriteTimeUtc(projectFile);
+				if(stamp != projectStamp) {
+					projectStamp = stamp;
+					images = new Dictionary<string, string>();
+					try {
+						foreach(var image in ProjectResources.Load(steticFile)?.Images ?? new ProjectImage[0])
+							images[image.Name] = image.File;
+					} catch(Exception ex) when(ex is IOException || ex is System.Xml.XmlException) {
+						// The pictures of the built project are still available
+						projectStamp = default;
+					}
+				}
+				if(images.TryGetValue(name, out var file) && File.Exists(file))
+					return File.OpenRead(file);
+			}
+			return assemblies.Skip(1).Select(a => a.GetManifestResourceStream(name)).FirstOrDefault(s => s != null);
+		}
 	}
 }
