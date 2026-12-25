@@ -691,6 +691,129 @@ namespace SteticDesigner.Tests
 			Assert.That((await model.FindLossesOnSaveAsync()).Single().Losses, Is.EqualTo(expected.Take(1)), "the handler is in the markup now");
 		}
 
+		[Test]
+		public async Task FirstEditOfOutdatedViewIsConfirmed()
+		{
+			await CommitGeneratedCodeAsync();
+			string file = AppCode("App.Other"), good = File.ReadAllText(file), outdated = good.Replace("private global::Gtk.Label label1;", "private global::Gtk.Label label1;\n\t\tprivate global::Gtk.Button extra;");
+			Assert.That(outdated, Is.Not.EqualTo(good));
+			File.WriteAllText(file, outdated);
+			var asked = new List<CodeUpdate>();
+			bool answer = false;
+			Task<bool> nested = null;
+			Task<bool> Set(string text) => model.EditAsync(e => {
+				e.SetProperty("label1", "LabelProp", text);
+				return null;
+			});
+			model.ConfirmReplacing = update => {
+				Assert.That(model.IsModified, Is.False, "nothing is changed before the answer");
+				nested = Set("Nested");
+				asked.Add(update);
+				return answer;
+			};
+			await model.ShowAsync("App.Other");
+			string Markup() => model.CurrentItem.Project.Document.FindView("App.Other").Element.OuterXml;
+			string before = Markup();
+
+			Assert.That(await model.EditAsync(e => {
+				e.Copy("label1");
+				return null;
+			}), "copying changes nothing");
+			Assert.That(await model.EditAsync(e => {
+				e.Rename("label1", "1 bad");
+				return null;
+			}), Is.False);
+			Assert.That(asked, Is.Empty, "an impossible edit is not asked about");
+			Assert.That(model.Error, Is.Not.Empty);
+
+			Assert.That(await Set("New"), Is.False);
+			Assert.That(await nested, Is.False, "one question at a time");
+			Assert.That(asked.Single().Losses, Is.EqualTo(new[] { "Element: extra (Gtk.Button) is not in the markup" }));
+			Assert.That(Markup(), Is.EqualTo(before));
+			Assert.That(new[] { model.IsModified, model.CanUndo }, Has.All.False);
+
+			answer = true;
+			Assert.That(await Set("New"), model.Error);
+			Assert.That(await Set("Newer"), model.Error);
+			await model.UndoAsync();
+			await model.UndoAsync();
+			Assert.That(Markup(), Is.EqualTo(before));
+			Assert.That(await model.RedoAsync(), model.Error);
+			Assert.That(asked.Count, Is.EqualTo(2), "asked once more after the refusal, and then never again");
+			Assert.That(await model.FindLossesOnSaveAsync(), Is.Empty, "already agreed");
+
+			// Another change of the code file has not been agreed to
+			File.WriteAllText(file, outdated.Replace("Gtk.Button extra", "Gtk.Entry extra"));
+			Assert.That((await model.FindLossesOnSaveAsync()).Single().Losses.Count, Is.EqualTo(1));
+			Assert.That(await model.SaveAsync(), model.Error);
+			Assert.That(File.ReadAllText(file), Does.Not.Contain("extra").And.Contain("\"New\""));
+			Assert.That(await Set("Last"), model.Error);
+			Assert.That(asked.Count, Is.EqualTo(2), "the code matches now");
+			Assert.That(await model.SaveAsync(), model.Error);
+
+			// The agreement ends with saving
+			answer = false;
+			File.WriteAllText(file, outdated);
+			Assert.That(await model.UndoAsync(), Is.False);
+			Assert.That(asked.Count, Is.EqualTo(3), "undo changes the view too");
+			Assert.That(model.CanUndo);
+
+			// Without a code file there is nothing to lose
+			File.Delete(file);
+			Assert.That(await Set("Free"), model.Error);
+			Assert.That(asked.Count, Is.EqualTo(3));
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void WindowAsksBeforeFirstEditOfOutdatedView()
+		{
+			SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+			WindowPicture.Wait(CommitGeneratedCodeAsync());
+			string file = AppCode("App.Other");
+			File.WriteAllText(file, File.ReadAllText(file).Replace("\"Other\"", "\"By hand\""));
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("App.Other"));
+				WindowPicture.Wait(opened.SelectAsync("label1"));
+				bool answer = false;
+				int questions = 0;
+				timer.Tick += (s, e) => {
+					var dialog = window.OwnedWindows.OfType<CodeUpdateDialog>().FirstOrDefault();
+					if(dialog == null)
+						return;
+					questions++;
+					if(!answer)
+						WindowPicture.Save(dialog, Path.Combine(TestContext.CurrentContext.WorkDirectory, "edit-question.png"));
+					dialog.DialogResult = answer;
+				};
+				timer.Start();
+				void Type(string text)
+				{
+					opened.Details.Single(r => r.Name == "LabelProp").Value = text;
+					WindowPicture.Wait(Task.Delay(700));
+				}
+				Type("Refused");
+				Assert.That(questions, Is.EqualTo(1));
+				Assert.That(opened.IsModified, Is.False);
+				Assert.That(opened.Details.Single(r => r.Name == "LabelProp").Value, Is.EqualTo("Other"));
+				answer = true;
+				Type("Agreed");
+				Type("Again");
+				Assert.That(questions, Is.EqualTo(2));
+				Assert.That(opened.IsModified);
+				Assert.That(opened.Details.Single(r => r.Name == "LabelProp").Value, Is.EqualTo("Again"));
+			} finally {
+				timer.Stop();
+				WindowPicture.Wait(((DesignerModel)window.DataContext).SaveAsync());
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
 		[TestCase(" M a", "Modified")]
 		[TestCase("M  a", "Modified, Staged")]
 		[TestCase("MM a", "Modified, Staged")]

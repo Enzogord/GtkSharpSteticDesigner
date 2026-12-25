@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SteticDesigner.Core;
 
 namespace SteticDesigner.App
@@ -37,7 +38,7 @@ namespace SteticDesigner.App
 		private async Task<bool> SaveAsync()
 		{
 			var losses = await model.FindLossesOnSaveAsync();
-			if(losses.Count > 0 && new CodeUpdateDialog(losses, true) { Owner = this }.ShowDialog() != true)
+			if(losses.Count > 0 && new CodeUpdateDialog(losses, CodeQuestion.Save) { Owner = this }.ShowDialog() != true)
 				return false;
 			return await model.SaveAsync();
 		}
@@ -282,9 +283,16 @@ namespace SteticDesigner.App
 				await DropAsync(e.Data, node.Id, Place.Auto);
 		}
 
-		private Task DropAsync(IDataObject data, string target, Place place) => data.GetData(TypeFormat) is string type
-			? model.EditAsync(editor => editor.Add(type, target, place))
-			: data.GetData(ElementFormat) is string id && id != target ? model.EditAsync(editor => editor.Move(id, target, place)) : Task.CompletedTask;
+		private async Task DropAsync(IDataObject data, string target, Place place)
+		{
+			string type = data.GetData(TypeFormat) as string, id = data.GetData(ElementFormat) as string;
+			// The edit may open a question, so the drag has to end first
+			await Dispatcher.Yield(DispatcherPriority.Background);
+			if(type != null)
+				await model.EditAsync(editor => editor.Add(type, target, place));
+			else if(id != null && id != target)
+				await model.EditAsync(editor => editor.Move(id, target, place));
+		}
 
 		private void OnExpandPalette(object sender, RoutedEventArgs e) => model.ExpandPalette(true);
 		private void OnCollapsePalette(object sender, RoutedEventArgs e) => model.ExpandPalette(false);

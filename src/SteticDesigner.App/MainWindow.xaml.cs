@@ -34,6 +34,7 @@ namespace SteticDesigner.App
 			InitializeComponent();
 			model = new DesignerModel(new RenderClient(renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 			model.PropertyChanged += OnModelChanged;
+			model.ConfirmReplacing = update => new CodeUpdateDialog(new[] { update }, CodeQuestion.Edit) { Owner = this }.ShowDialog() == true;
 			DataContext = model;
 			pollTimer.Tick += async (s, e) => await model.PollAsync();
 			pollTimer.Start();
@@ -350,7 +351,7 @@ namespace SteticDesigner.App
 		{
 			if(updates.Count == 0)
 				return;
-			var dialog = new CodeUpdateDialog(updates, false) { Owner = this };
+			var dialog = new CodeUpdateDialog(updates, CodeQuestion.Update) { Owner = this };
 			if(dialog.ShowDialog() == true)
 				await model.UpdateCodeAsync(dialog.Chosen);
 		}

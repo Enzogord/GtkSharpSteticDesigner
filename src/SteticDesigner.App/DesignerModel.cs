@@ -292,6 +292,8 @@ namespace SteticDesigner.App
 		public readonly Dictionary<string, IReadOnlyDictionary<string, string>> Defaults = new Dictionary<string, IReadOnlyDictionary<string, string>>();
 		/// <summary>Views and the shared file whose markup is saved but the code is not.</summary>
 		public readonly HashSet<string> PendingCode = new HashSet<string>();
+		/// <summary>The text of outdated code files that the user has agreed to replace, by view.</summary>
+		public readonly Dictionary<string, string> Agreed = new Dictionary<string, string>();
 		/// <summary>Null until the project is needed for the first time.</summary>
 		public Task<Tools> Tools;
 		public Tools Ready;
@@ -1553,6 +1555,9 @@ namespace SteticDesigner.App
 						if(before == null || now == null || !File.Exists(CodeFile(opened, id)))
 							continue;
 						string code = File.ReadAllText(CodeFile(opened, id));
+						// Asked before the first edit
+						if(opened.Agreed.TryGetValue(id, out var agreed) && agreed == code)
+							continue;
 						SnapshotEntry old = SnapshotEntry.Create(before, types), fresh = SnapshotEntry.Create(now, types);
 						if(old.Problem.Length > 0 || fresh.Problem.Length > 0)
 							continue;
@@ -1630,10 +1635,36 @@ namespace SteticDesigner.App
 
 		#region Editing
 
-		/// <summary>Applies an edit to the open view. Returns false if the edit is not possible; Error holds the reason.</summary>
+		private bool asking;
+
+		/// <summary>
+		/// Asks the user before the first edit of a view whose code file differs from the markup, because saving replaces that code.
+		/// Without it the edits are made at once.
+		/// </summary>
+		public Func<CodeUpdate, bool> ConfirmReplacing { get; set; }
+
+		/// <summary>What saving an edit of the view would replace in its code file, null if there is nothing to ask about.</summary>
+		private static CodeUpdate FindReplaced(OpenedProject opened, SteticView view, Tools tools, out string code)
+		{
+			code = null;
+			string file = CodeFile(opened, view.Id);
+			if(view.IsModified || opened.PendingCode.Contains(view.Id) || !File.Exists(file))
+				return null;
+			code = File.ReadAllText(file);
+			if(opened.Agreed.TryGetValue(view.Id, out var agreed) && agreed == code)
+				return null;
+			var entry = SnapshotEntry.Create(view, tools.Catalog);
+			if(entry.Problem.Length > 0)
+				return null;
+			var differences = CodeComparer.Differences(code, entry.Code);
+			return differences.Count == 0 ? null : new CodeUpdate { Project = opened, Id = view.Id, Entry = entry, Differences = differences, Losses = CodeLosses.Find(differences) };
+		}
+
+		/// <summary>Applies an edit to the open view. The edit may be run twice if the user has to be asked. Returns false if the edit is not possible; Error holds the reason.</summary>
 		public async Task<bool> EditAsync(Func<ViewEditor, string> edit)
 		{
-			if(CurrentView == null)
+			// The question takes the focus from the input field, which must not commit its value once more
+			if(CurrentView == null || asking)
 				return false;
 			string view = CurrentView, selected = Selected.Id;
 			var opened = project;
@@ -1648,13 +1679,36 @@ namespace SteticDesigner.App
 				return false;
 			if(!opened.Editors.TryGetValue(view, out var editor))
 				opened.Editors[view] = editor = new ViewEditor(document, document.FindView(view), current.Catalog, current.Conventions);
-			string before = document.FindView(view).Element.OuterXml;
+			string before = document.FindView(view).Element.OuterXml, code = null;
+			CodeUpdate replaced = null;
+			try {
+				replaced = ConfirmReplacing == null ? null : FindReplaced(opened, document.FindView(view), current, out code);
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				Fail("The code file could not be read: " + ex.Message);
+				UpdateDetails();
+				return false;
+			}
+			editor.IsHeld = replaced != null;
 			try {
 				selected = edit(editor) ?? selected;
+			} catch(EditHeldException) {
+				bool agreed;
+				asking = true;
+				try {
+					agreed = ConfirmReplacing(replaced);
+				} finally {
+					asking = false;
+				}
+				if(!agreed || opened != project || view != CurrentView) {
+					ShowUnchanged();
+					return false;
+				}
+				opened.Agreed[view] = code;
+				// Files and libraries may have been read again while the question was open
+				return await EditAsync(edit);
 			} catch(EditException ex) {
 				Fail(ex.Message);
-				// The input field must return to its previous value
-				UpdateDetails();
+				ShowUnchanged();
 				return false;
 			}
 			Error = "";
@@ -1667,6 +1721,17 @@ namespace SteticDesigner.App
 				UpdateDetails();
 			}
 			return true;
+		}
+
+		/// <summary>Returns the input fields to their previous values after an edit that was not made.</summary>
+		private void ShowUnchanged()
+		{
+			// Taking an edit back replaces the elements of the markup, and the tree still has the edited ones
+			if(Root != null && document?.FindView(CurrentView) is SteticView view && view.Element != Root.Markup) {
+				RebuildTree(Selected.Id);
+				Notify();
+			}
+			UpdateDetails();
 		}
 
 		public Task<bool> UndoAsync() => EditAsync(e => {
@@ -1870,6 +1935,7 @@ namespace SteticDesigner.App
 							opened.Accepted[check.Id] = opened.Current[check.Id] = new SnapshotEntry(opened.Document.FindView(check.Id).Element.OuterXml, check.Code, null);
 						SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), check);
 						opened.PendingCode.Remove(check.Id);
+						opened.Agreed.Remove(check.Id);
 					}
 				}
 				Error = "";

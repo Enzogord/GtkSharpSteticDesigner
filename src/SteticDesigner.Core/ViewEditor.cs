@@ -13,6 +13,9 @@ namespace SteticDesigner.Core
 		public EditException(string message) : base(message) { }
 	}
 
+	/// <summary>The edit is possible, but the user has to agree to it first. The markup is left unchanged.</summary>
+	public sealed class EditHeldException : Exception { }
+
 	public enum Place { Auto, Inside, Before, After }
 
 	/// <summary>
@@ -51,6 +54,8 @@ namespace SteticDesigner.Core
 			redo = previous.redo;
 		}
 
+		/// <summary>Edits that would change the view throw EditHeldException instead.</summary>
+		public bool IsHeld { get; set; }
 		public bool CanUndo => undo.Count > 0;
 		public bool CanRedo => redo.Count > 0;
 		private XmlElement Root => view.Element;
@@ -62,6 +67,8 @@ namespace SteticDesigner.Core
 		{
 			if(from.Count == 0)
 				return;
+			if(IsHeld)
+				throw new EditHeldException();
 			to.Push(Root.OuterXml);
 			view.Replace(from.Pop());
 		}
@@ -77,6 +84,8 @@ namespace SteticDesigner.Core
 				var problem = Problems().Except(problemsBefore).FirstOrDefault();
 				if(problem != null)
 					throw new EditException(problem);
+				if(IsHeld)
+					throw new EditHeldException();
 				undo.Push(before);
 				redo.Clear();
 				return result;

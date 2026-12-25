@@ -7,6 +7,9 @@ using System.Windows.Input;
 
 namespace SteticDesigner.App
 {
+	/// <summary>What the user is asked about: writing the code, saving the edits or starting to edit a view with outdated code.</summary>
+	public enum CodeQuestion { Update, Save, Edit }
+
 	/// <summary>Shows what will change in the code files before they are written.</summary>
 	public partial class CodeUpdateDialog : Window
 	{
@@ -33,23 +36,31 @@ namespace SteticDesigner.App
 			}
 		}
 
-		private readonly bool isSaving;
+		private readonly CodeQuestion question;
 
-		/// <summary>When saving, the views cannot be chosen: all of them are saved or none.</summary>
-		public CodeUpdateDialog(IReadOnlyList<CodeUpdate> updates, bool isSaving)
+		/// <summary>The views can be chosen only for an update: when saving, all of them are saved or none.</summary>
+		public CodeUpdateDialog(IReadOnlyList<CodeUpdate> updates, CodeQuestion question)
 		{
 			InitializeComponent();
-			this.isSaving = isSaving;
-			Rows = updates.OrderByDescending(u => u.Losses.Count > 0).Select(u => new Row { Update = u, CanChoose = !isSaving, IsChosen = isSaving || u.Losses.Count == 0 }).ToList();
+			this.question = question;
+			bool isUpdate = question == CodeQuestion.Update;
+			Rows = updates.OrderByDescending(u => u.Losses.Count > 0).Select(u => new Row { Update = u, CanChoose = isUpdate, IsChosen = !isUpdate || u.Losses.Count == 0 }).ToList();
 			foreach(var row in Rows)
 				row.PropertyChanged += (s, e) => ShowCount();
 			int losing = Rows.Count(r => r.HasLosses);
-			if(isSaving)
-				Title = "Save";
-			Intro.Text = isSaving ? "The code files of these views have event handlers or elements that are not in the markup, and not because of your changes. Saving removes them from the code. To keep them, cancel and add them to the markup first."
+			if(!isUpdate)
+				Title = question == CodeQuestion.Save ? "Save" : "The code differs from the markup";
+			Intro.Text = question == CodeQuestion.Edit ? "The code file of this view already differs from the markup. If you change the view, saving writes the whole file again from the markup, and what is only in the code now is lost. To keep it, cancel and move it to the markup first."
+				: question == CodeQuestion.Save ? "The code files of these views have event handlers or elements that are not in the markup, and not because of your changes. Saving removes them from the code. To keep them, cancel and add them to the markup first."
 				: "The code files will be written again from the markup. The markup does not change."
 				+ (losing > 0 ? " Views that lose event handlers or elements are shown first and are not selected (" + losing + "): add the missing things to the markup first if the program needs them." : "");
-			AllButton.Visibility = SafeButton.Visibility = isSaving || Rows.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
+			AllButton.Visibility = SafeButton.Visibility = !isUpdate || Rows.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
+			if(Rows.Count == 1) {
+				// The differences get the space
+				ListRow.MinHeight = 0;
+				ListRow.MaxHeight = 200;
+				ListRow.Height = GridLength.Auto;
+			}
 			List.ItemsSource = Rows;
 			List.SelectedIndex = 0;
 			ShowCount();
@@ -60,7 +71,7 @@ namespace SteticDesigner.App
 
 		private void ShowCount()
 		{
-			OkButton.Content = isSaving ? "Save anyway" : "Update the code (" + Rows.Count(r => r.IsChosen) + ")";
+			OkButton.Content = question == CodeQuestion.Save ? "Save anyway" : question == CodeQuestion.Edit ? "Change the view" : "Update the code (" + Rows.Count(r => r.IsChosen) + ")";
 			OkButton.IsEnabled = Rows.Any(r => r.IsChosen);
 		}
 

@@ -17,7 +17,7 @@
       <Button x:Name="SafeButton" Content="Only without losses" Click="OnSafe" ToolTip="Select the views that keep all their event handlers and elements" />
     </DockPanel>
     <Grid>
-      <Grid.RowDefinitions><RowDefinition Height="3*" MinHeight="80" /><RowDefinition Height="5" /><RowDefinition Height="2*" MinHeight="60" /></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition x:Name="ListRow" Height="3*" MinHeight="80" /><RowDefinition Height="5" /><RowDefinition Height="2*" MinHeight="60" /></Grid.RowDefinitions>
       <ListBox x:Name="List" SelectionChanged="OnSelected" KeyDown="OnListKey" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Views">
         <ListBox.ItemTemplate>
           <DataTemplate>
