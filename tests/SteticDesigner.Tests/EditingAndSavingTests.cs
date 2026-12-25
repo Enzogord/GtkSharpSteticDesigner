@@ -123,6 +123,14 @@ namespace SteticDesigner.Tests
 			await Add();
 			Assert.That(model.MarkupText, Does.Contain("id=\"entry1\""));
 			Assert.That(model.CodeText, Does.Contain("this.entry1 = new global::Gtk.Entry();"));
+			string[] Changes(string before, string after, bool isCode) => LineDiff.Compare(before, after, isCode ? DesignerModel.CodeLineKey : (Func<string, string>)null)
+				.Where(l => l.Change != LineChange.Same).Select(l => (l.Change == LineChange.Added ? "+" : "-") + l.Text.Trim()).ToArray();
+			Assert.That(model.SavedMarkupText, Is.EqualTo(saved));
+			Assert.That(model.SavedCodeText, Is.EqualTo(Read(View + ".cs")));
+			var markupChanges = Changes(model.SavedMarkupText, model.MarkupText, false);
+			Assert.That(markupChanges.First() + markupChanges.Last(), Is.EqualTo("+<child>+</child>"));
+			Assert.That(markupChanges, Is.All.StartsWith("+"));
+			Assert.That(Changes(model.SavedCodeText, model.CodeText, true), Does.Contain("+this.entry1 = new global::Gtk.Entry();").And.All.StartsWith("+"), "renumbered variables are not changes");
 			string Part(string text, bool isCode) => model.FindSelected(text, isCode) is Tuple<int, int> part ? text.Substring(part.Item1, part.Item2) : null;
 			Assert.That(Part(model.MarkupText, false), Is.EqualTo("<widget class=\"Gtk.Entry\" id=\"entry1\">"));
 			Assert.That(Part(model.CodeText, true), Is.EqualTo("this.entry1 = new global::Gtk.Entry();"));
@@ -132,6 +140,8 @@ namespace SteticDesigner.Tests
 			await Save();
 			Assert.That(Read("gui.stetic"), Does.Contain(model.MarkupText));
 			Assert.That(Read(View + ".cs"), Is.EqualTo(model.CodeText));
+			Assert.That(model.SavedCodeText, Is.EqualTo(model.CodeText));
+			Assert.That(model.SavedMarkupText, Is.EqualTo(model.MarkupText));
 			await model.UndoAsync();
 			Assert.That(model.MarkupText, Is.EqualTo(saved));
 			Assert.That(model.CodeText, Is.EqualTo(code));

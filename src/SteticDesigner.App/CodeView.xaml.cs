@@ -1,36 +1,90 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using SteticDesigner.Core;
 
 namespace SteticDesigner.App
 {
-	/// <summary>Read-only text with a search box.</summary>
+	/// <summary>Read-only text with a search box and marks for unsaved changes.</summary>
 	public partial class CodeView : UserControl
 	{
 		private int marked = -1;
+		private string saved;
+		private Func<string, string> key;
+		private LineChange[] changes = new LineChange[0];
 
 		public CodeView() => InitializeComponent();
 
-		/// <summary>Replaces the text and returns whether it was different. The scroll position stays, so an edit does not move the text away.</summary>
-		public bool Show(string text)
+		/// <summary>The text without the removed lines.</summary>
+		public string Text { get; private set; } = "";
+
+		/// <summary>
+		/// Replaces the text and returns whether anything has changed. The scroll position stays, so an edit does not move the text away.
+		/// The saved text is compared with it line by line, null means there is nothing to compare with.
+		/// </summary>
+		public bool Show(string text, string savedText = null, Func<string, string> lineKey = null)
 		{
-			if(Box.Text == text)
+			if(Text == text && saved == savedText)
 				return false;
-			double vertical = Box.VerticalOffset, horizontal = Box.HorizontalOffset;
-			marked = -1;
-			Box.Text = text;
-			Box.UpdateLayout();
-			Box.ScrollToVerticalOffset(vertical);
-			Box.ScrollToHorizontalOffset(horizontal);
-			PlaceMark();
+			Text = text;
+			saved = savedText;
+			key = lineKey;
+			Refresh();
 			return true;
+		}
+
+		private void Refresh()
+		{
+			var lines = saved == null || saved == Text || ChangesBox.IsChecked != true ? null : LineDiff.Compare(saved, Text, key);
+			changes = lines?.Select(l => l.Change).ToArray() ?? new LineChange[0];
+			int added = changes.Count(c => c == LineChange.Added), removed = changes.Count(c => c == LineChange.Removed);
+			if(added + removed == 0)
+				changes = new LineChange[0];
+			Summary.Text = ChangesBox.IsChecked != true || saved == null ? "" : added + removed == 0 ? "No changes" : "+" + added + "  -" + removed;
+			PreviousButton.IsEnabled = NextButton.IsEnabled = added + removed > 0;
+
+			string shown = lines == null ? Text : string.Join("\n", lines.Select(l => l.Text));
+			if(Box.Text != shown) {
+				double vertical = Box.VerticalOffset, horizontal = Box.HorizontalOffset;
+				marked = -1;
+				Box.Text = shown;
+				Box.UpdateLayout();
+				Box.ScrollToVerticalOffset(vertical);
+				Box.ScrollToHorizontalOffset(horizontal);
+			}
+			PlaceMark();
+			Marks.Show(Box, changes);
+			if(!Box.IsLoaded)
+				Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(Marks.InvalidateVisual));
+		}
+
+		/// <summary>The position in the box, where removed lines are also shown, for a position in the text.</summary>
+		private int Shown(int position)
+		{
+			if(changes.Length == 0)
+				return position;
+			int line = Text.Take(position).Count(c => c == '\n'), start = position == 0 ? 0 : Text.LastIndexOf('\n', position - 1) + 1;
+			int shown = 0, offset = 0;
+			string text = Box.Text;
+			while(shown < changes.Length && (changes[shown] == LineChange.Removed || line-- > 0)) {
+				offset = text.IndexOf('\n', offset) + 1;
+				shown++;
+			}
+			return offset + position - start;
 		}
 
 		/// <summary>Selects a part of the text and scrolls to it.</summary>
 		public void Reveal(int start, int length, bool scroll = true)
+		{
+			int from = Shown(start);
+			Select(from, Shown(start + length) - from, scroll);
+		}
+
+		private void Select(int start, int length, bool scroll = true)
 		{
 			Box.Select(start, length);
 			// The text of a tab that is just being opened has no lines yet
@@ -39,6 +93,22 @@ namespace SteticDesigner.App
 			else
 				Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() => ScrollTo(Box.SelectionStart, scroll)));
 		}
+
+		/// <summary>Goes to the next or the previous group of changed lines, going round at the end of the text.</summary>
+		public bool GoToChange(bool forward)
+		{
+			var starts = Enumerable.Range(0, changes.Length).Where(i => changes[i] != LineChange.Same && (i == 0 || changes[i - 1] == LineChange.Same)).ToList();
+			if(starts.Count == 0)
+				return false;
+			int current = Box.GetLineIndexFromCharacterIndex(Box.SelectionStart);
+			int target = forward ? starts.Where(i => i > current).DefaultIfEmpty(starts[0]).First() : starts.Where(i => i < current).DefaultIfEmpty(starts.Last()).Last();
+			Select(Box.GetCharacterIndexFromLineIndex(target), 0);
+			return true;
+		}
+
+		private void OnChangesClick(object sender, RoutedEventArgs e) => Refresh();
+		private void OnPreviousChange(object sender, RoutedEventArgs e) => GoToChange(false);
+		private void OnNextChange(object sender, RoutedEventArgs e) => GoToChange(true);
 
 		private void ScrollTo(int start, bool scroll)
 		{
@@ -65,7 +135,11 @@ namespace SteticDesigner.App
 			Mark.Height = place.Height;
 		}
 
-		private void OnScrolled(object sender, ScrollChangedEventArgs e) => PlaceMark();
+		private void OnScrolled(object sender, ScrollChangedEventArgs e)
+		{
+			PlaceMark();
+			Marks.InvalidateVisual();
+		}
 
 		public void FocusFind()
 		{
@@ -93,7 +167,7 @@ namespace SteticDesigner.App
 			}
 			NotFound.Visibility = wanted.Length > 0 && found < 0 ? Visibility.Visible : Visibility.Collapsed;
 			if(found >= 0)
-				Reveal(found, wanted.Length);
+				Select(found, wanted.Length);
 			return found >= 0;
 		}
 
@@ -113,7 +187,7 @@ namespace SteticDesigner.App
 		private void OnCopyAll(object sender, RoutedEventArgs e)
 		{
 			try {
-				Clipboard.SetText(Box.Text);
+				Clipboard.SetText(Text);
 			} catch(ExternalException) {
 				MessageBox.Show(Window.GetWindow(this), "The clipboard is in use by another program, try again.", "Stetic Designer");
 			}

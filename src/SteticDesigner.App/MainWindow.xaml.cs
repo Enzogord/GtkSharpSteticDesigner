@@ -55,6 +55,7 @@ namespace SteticDesigner.App
 					case nameof(DesignerModel.IsModified):
 						Title = (model.IsModified ? "● " : "") + (model.SteticFile == null ? "" : model.SteticFile + " - ") + "Stetic Designer";
 						CommandManager.InvalidateRequerySuggested();
+						ShowText();
 						break;
 					case nameof(DesignerModel.Conflicts):
 						ConflictBar.Visibility = model.Conflicts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -146,7 +147,7 @@ namespace SteticDesigner.App
 			bool isCode = tab == 2;
 			var view = isCode ? CodeTab : MarkupTab;
 			string text = isCode ? model.CodeText : model.MarkupText;
-			bool changed = view.Show(text);
+			bool changed = isCode ? view.Show(text, model.SavedCodeText, DesignerModel.CodeLineKey) : view.Show(text, model.SavedMarkupText);
 			var part = text.Length == 0 ? null : model.FindSelected(text, isCode);
 			string key = model.CurrentView + "/" + model.Selected?.Id;
 			if(part == null || revealed[tab] == key && !changed)

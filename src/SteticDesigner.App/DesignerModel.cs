@@ -546,7 +546,7 @@ namespace SteticDesigner.App
 			CodeDifferences = new string[0];
 			// The code of another view must not be shown while the new one is being generated
 			if(codeView != CurrentView)
-				SetCodeText(CurrentView, "");
+				SetCodeText(CurrentView, "", null);
 			Changed(nameof(CodeStatus));
 			var view = document.FindView(CurrentView);
 			string status;
@@ -557,9 +557,14 @@ namespace SteticDesigner.App
 					return;
 				// The markup is read right here and not in the background, because it may be edited
 				string code = ViewCodeGenerator.Generate(view.Element, types.Catalog).Code;
-				SetCodeText(view.Id, code);
 				bool modified = view.IsModified;
-				var check = await Task.Run(() => SteticProject.Compare(view.Id, CodeFile(view.Id), code));
+				string file = CodeFile(view.Id), saved = null;
+				var check = await Task.Run(() => {
+					saved = File.Exists(file) ? File.ReadAllText(file) : null;
+					return SteticProject.Compare(view.Id, file, code);
+				});
+				if(current == version)
+					SetCodeText(view.Id, code, saved);
 				differences = check.Differences;
 				status = check.State == CodeState.Missing ? "There is no code file"
 					: modified ? "Unsaved changes"
@@ -567,7 +572,7 @@ namespace SteticDesigner.App
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
 				status = "The code cannot be checked: " + ex.Message;
 				if(ex is GenerationException && CurrentView == view.Id)
-					SetCodeText(view.Id, "// The code cannot be generated: " + ex.Message);
+					SetCodeText(view.Id, "// The code cannot be generated: " + ex.Message, null);
 			}
 			if(current != version && CurrentView != view.Id)
 				return;
@@ -583,12 +588,22 @@ namespace SteticDesigner.App
 		/// <summary>The code generated from the current markup of the open view. Saving writes it to the code file.</summary>
 		public string CodeText { get; private set; } = "";
 
-		private void SetCodeText(string view, string text)
+		/// <summary>The markup of the open view on disk.</summary>
+		public string SavedMarkupText => CurrentView == null || document?.FindView(CurrentView) == null ? null : "  " + document.FindView(CurrentView).SavedMarkup;
+
+		/// <summary>The code file of the open view, null if there is none.</summary>
+		public string SavedCodeText { get; private set; }
+
+		/// <summary>Lines of code that differ only in indentation or in the numbers of the wN variables are the same: one new control renumbers all the following ones.</summary>
+		public static string CodeLineKey(string line) => Regex.Replace(line.Trim(), @"\bw\d+\b", "w#");
+
+		private void SetCodeText(string view, string text, string saved)
 		{
 			codeView = view;
-			if(CodeText == text)
+			if(CodeText == text && SavedCodeText == saved)
 				return;
 			CodeText = text;
+			SavedCodeText = saved;
 			Changed(nameof(CodeText));
 		}
 
