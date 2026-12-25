@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Xml;
 
 namespace SteticDesigner.Core
 {
@@ -17,6 +18,14 @@ namespace SteticDesigner.Core
 		private readonly MetadataLoadContext context;
 		private readonly List<Assembly> assemblies = new List<Assembly>();
 		private readonly Resolver resolver;
+		private readonly Dictionary<string, ToolboxEntry> toolbox = new Dictionary<string, ToolboxEntry>();
+		private readonly Dictionary<string, byte[]> icons = new Dictionary<string, byte[]>();
+
+		private sealed class ToolboxEntry
+		{
+			public Assembly Assembly;
+			public string Category, Icon;
+		}
 
 		public AssemblyTypeCatalog(IEnumerable<string> gtkAssemblies, IEnumerable<string> libraries, IEnumerable<string> searchDirectories)
 		{
@@ -27,6 +36,60 @@ namespace SteticDesigner.Core
 			context = new MetadataLoadContext(resolver, "mscorlib");
 			foreach(var path in gtk.Concat(libs))
 				assemblies.Add(resolver.LoadFile(context, path));
+			foreach(var assembly in assemblies)
+				ReadToolbox(assembly);
+		}
+
+		/// <summary>Библиотека контролов может описать их для Stetic во вложенном objects.xml.</summary>
+		private void ReadToolbox(Assembly assembly)
+		{
+			var bytes = Resource(assembly, "objects.xml");
+			if(bytes == null)
+				return;
+			var xml = new XmlDocument();
+			try {
+				xml.Load(new MemoryStream(bytes));
+			} catch(XmlException) {
+				return;
+			}
+			foreach(var item in xml.GetElementsByTagName("object").OfType<XmlElement>())
+				toolbox[item.GetAttribute("type")] = new ToolboxEntry { Assembly = assembly, Category = item.GetAttribute("palette-category"), Icon = item.GetAttribute("icon") };
+		}
+
+		private static byte[] Resource(Assembly assembly, string name)
+		{
+			using(var stream = assembly.GetManifestResourceStream(name)) {
+				if(stream == null)
+					return null;
+				var copy = new MemoryStream();
+				stream.CopyTo(copy);
+				return copy.ToArray();
+			}
+		}
+
+		public override byte[] Icon(string name)
+		{
+			lock(icons) {
+				if(!icons.TryGetValue(name, out var icon))
+					icons[name] = icon = FindIcon(name);
+				return icon;
+			}
+		}
+
+		private byte[] FindIcon(string name)
+		{
+			if(toolbox.TryGetValue(name, out var entry))
+				return entry.Icon.Length == 0 ? null : Resource(entry.Assembly, entry.Icon);
+			if(!name.StartsWith("Gtk."))
+				return null;
+			// Значки стандартных контролов хранил сам Stetic. Библиотека обёрток несёт их копии: yButton и Button выглядят одинаково
+			string plain = name.Substring(4);
+			var wrapper = toolbox.FirstOrDefault(t => t.Key.EndsWith(".y" + plain)).Value;
+			if(wrapper != null && wrapper.Icon.Length > 0)
+				return Resource(wrapper.Assembly, wrapper.Icon);
+			string file = plain.ToLowerInvariant() + ".png";
+			return toolbox.Values.Select(t => t.Assembly).Distinct()
+				.SelectMany(a => a.GetManifestResourceNames().Where(r => r == file || r.EndsWith(".icons." + file)).Select(r => Resource(a, r))).FirstOrDefault();
 		}
 
 		private static string Framework => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Microsoft.NET\Framework\v4.0.30319");
@@ -42,7 +105,7 @@ namespace SteticDesigner.Core
 				Name = name,
 				Base = type.BaseType?.FullName,
 				IsEnum = type.IsEnum,
-				Category = Category(type),
+				Category = Category(type) ?? (toolbox.TryGetValue(name, out var entry) && entry.Category.Length > 0 ? entry.Category : null),
 				PackingType = type.GetNestedTypes().Where(t => t.Name.EndsWith("Child") && InheritsPacking(t)).Select(t => t.FullName).FirstOrDefault()
 			};
 			if(type.IsEnum) {

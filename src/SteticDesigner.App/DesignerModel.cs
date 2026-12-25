@@ -127,6 +127,11 @@ namespace SteticDesigner.App
 	public sealed class PaletteItem
 	{
 		public PaletteGroup Group { get; set; }
+		/// <summary>Файл картинки из библиотеки контролов.</summary>
+		public byte[] Icon { get; set; }
+		/// <summary>Контур вместо картинки, если библиотека её не даёт.</summary>
+		public string Shape { get; set; }
+		public bool ShowNamespace { get; set; }
 		public string Type { get; set; }
 		public string Name => Type.Substring(Type.LastIndexOf('.') + 1);
 		public string Namespace => Type.Contains(".") ? Type.Substring(0, Type.LastIndexOf('.')) : "";
@@ -153,6 +158,25 @@ namespace SteticDesigner.App
 			"Gtk.Table", "Gtk.VBox", "Gtk.VButtonBox", "Gtk.VPaned"
 		};
 
+		/// <summary>Собственные простые контуры 16×16 для контролов без значка в библиотеках.</summary>
+		private static readonly Dictionary<string, string> shapes = new Dictionary<string, string> {
+			["Gtk.HPaned"] = "M1.5,2.5 H14.5 V13.5 H1.5 Z M7,2.5 V13.5 M9,2.5 V13.5",
+			["Gtk.VPaned"] = "M1.5,2.5 H14.5 V13.5 H1.5 Z M1.5,7 H14.5 M1.5,9 H14.5",
+			["Gtk.HButtonBox"] = "M1.5,5.5 H7 V10.5 H1.5 Z M9,5.5 H14.5 V10.5 H9 Z",
+			["Gtk.VButtonBox"] = "M3.5,2 H12.5 V6.5 H3.5 Z M3.5,9.5 H12.5 V14 H3.5 Z",
+			["Gtk.ScrolledWindow"] = "M1.5,1.5 H14.5 V14.5 H1.5 Z M11.5,1.5 V11.5 H1.5 M13,4 V7",
+			["Gtk.Frame"] = "M3,3.5 H1.5 V14.5 H14.5 V3.5 H9 M4,3.5 H8",
+			["Gtk.Expander"] = "M2,4 L6,4 L4,8 Z M8,6 H14.5 M2,11.5 H14.5",
+			["Gtk.Alignment"] = "M1.5,1.5 H14.5 V14.5 H1.5 Z M5,5 H11 V11 H5 Z",
+			["Gtk.Fixed"] = "M1.5,1.5 H14.5 V14.5 H1.5 Z M3.5,4 H8 V7 H3.5 Z M8,9 H12.5 V12 H8 Z",
+			["Gtk.Toolbar"] = "M1.5,4.5 H14.5 V11.5 H1.5 Z M3.5,6.5 H6 V9.5 H3.5 Z M8,6.5 H10.5 V9.5 H8 Z",
+			["Gtk.Statusbar"] = "M1.5,2.5 H14.5 V13.5 H1.5 Z M1.5,10.5 H14.5 M3.5,12 H8",
+			["Gtk.Arrow"] = "M5,3 L11,8 L5,13 Z",
+			["Gtk.Calendar"] = "M1.5,3 H14.5 V14 H1.5 Z M1.5,6 H14.5 M5.8,6 V14 M10.2,6 V14 M1.5,10 H14.5"
+		};
+		private const string ViewShape = "M1.5,2.5 H14.5 V13.5 H1.5 Z M1.5,5.5 H14.5";
+		private const string ControlShape = "M3.5,3.5 H12.5 V12.5 H3.5 Z";
+
 		private readonly Dictionary<string, PaletteGroup> paletteGroups = new Dictionary<string, PaletteGroup>();
 		private Dictionary<PaletteGroup, bool> expandedBeforeSearch;
 		private readonly RenderClient renderer;
@@ -164,6 +188,7 @@ namespace SteticDesigner.App
 		private Task<Tools> tools;
 		private Tools ready;
 		private string search = "", paletteSearch = "";
+		private bool groupByNamespace;
 		private bool showHidden, showAll, showEmpty = true;
 		private int version;
 
@@ -216,7 +241,8 @@ namespace SteticDesigner.App
 				// Найденное должно быть видно сразу, а после поиска группы возвращаются в прежнее состояние
 				if(paletteSearch.Length > 0 && expandedBeforeSearch == null) {
 					expandedBeforeSearch = paletteGroups.Values.ToDictionary(g => g, g => g.IsExpanded);
-					ExpandPalette(true);
+					foreach(var group in paletteGroups.Values)
+						group.IsExpanded = true;
 				} else if(paletteSearch.Length == 0 && expandedBeforeSearch != null) {
 					foreach(var pair in expandedBeforeSearch)
 						pair.Key.IsExpanded = pair.Value;
@@ -236,10 +262,32 @@ namespace SteticDesigner.App
 				var own = new HashSet<string>(document.Views.Where(v => v.Element.Class() == "Gtk.Bin").Select(v => v.Id));
 				var used = ready.Conventions.Classes.Where(c => !own.Contains(c.Key) && c.Key != "Gtk.Bin" && c.Key != "Gtk.Viewport" && ready.Catalog.Is(c.Key, "Gtk.Widget") && !ready.Catalog.Is(c.Key, "Gtk.Window"))
 					.OrderByDescending(c => c.Value).Select(c => c.Key);
+				var crowded = new HashSet<string>(own.Select(v => new PaletteItem { Type = v }.Namespace));
 				return used.Concat(basic.Where(b => ready.Catalog.Find(b) != null)).Concat(own.OrderBy(i => i, StringComparer.OrdinalIgnoreCase)).Distinct()
-					.Where(t => Matches(t, paletteSearch)).Select(t => new PaletteItem { Type = t, Group = Group(Category(t, own.Contains(t))) })
+					.Where(t => Matches(t, paletteSearch)).Select(t => NewItem(t, own.Contains(t), crowded))
 					.OrderBy(i => Order(i.Group.Name)).ThenBy(i => i.Group.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 			}
+		}
+
+		/// <summary>Группировать контролы по namespace, а не по категории.</summary>
+		public bool GroupByNamespace
+		{
+			get => groupByNamespace;
+			set {
+				groupByNamespace = value;
+				Changed();
+				Changed(nameof(Palette));
+			}
+		}
+
+		private PaletteItem NewItem(string type, bool isView, ICollection<string> crowded)
+		{
+			var item = new PaletteItem { Type = type, ShowNamespace = !groupByNamespace, Icon = ready.Catalog.Icon(type) };
+			if(item.Icon == null)
+				item.Shape = shapes.TryGetValue(type, out var shape) ? shape : isView ? ViewShape : ControlShape;
+			// Видов сотни, поэтому их группы сначала свёрнуты
+			item.Group = groupByNamespace ? Group(item.Namespace.Length > 0 ? item.Namespace : "Без namespace", !crowded.Contains(item.Namespace)) : Group(Category(type, isView), !isView);
+			return item;
 		}
 
 		/// <summary>Категория из атрибута класса, как в палитре MonoDevelop. У контролов GTK# она задана самим Stetic.</summary>
@@ -251,20 +299,24 @@ namespace SteticDesigner.App
 				: own ?? (isView ? OwnViews : Others);
 		}
 
-		private static int Order(string category) => category == Containers ? 0 : category == Widgets ? 1 : category == Others ? 3 : category == OwnViews ? 4 : 2;
+		private int Order(string category) => groupByNamespace ? (category == "Gtk" ? 0 : 1) : category == Containers ? 0 : category == Widgets ? 1 : category == Others ? 3 : category == OwnViews ? 4 : 2;
 
-		private PaletteGroup Group(string name)
+		private PaletteGroup Group(string name, bool isExpanded)
 		{
-			// Видов сотни, поэтому их группа сначала свёрнута
-			if(!paletteGroups.TryGetValue(name, out var group))
-				paletteGroups[name] = group = new PaletteGroup(name, name != OwnViews);
+			// Состояние групп помнится отдельно для каждого способа группировки
+			string key = (groupByNamespace ? "namespace " : "category ") + name;
+			if(!paletteGroups.TryGetValue(key, out var group)) {
+				paletteGroups[key] = group = new PaletteGroup(name, isExpanded || expandedBeforeSearch != null);
+				if(expandedBeforeSearch != null)
+					expandedBeforeSearch[group] = isExpanded;
+			}
 			return group;
 		}
 
 		public void ExpandPalette(bool expanded)
 		{
-			foreach(var group in paletteGroups.Values)
-				group.IsExpanded = expanded;
+			foreach(var group in paletteGroups.Where(g => g.Key.StartsWith(groupByNamespace ? "namespace " : "category ")))
+				group.Value.IsExpanded = expanded;
 		}
 
 		public bool ShowHidden => showHidden;

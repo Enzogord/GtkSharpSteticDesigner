@@ -1,6 +1,6 @@
 <Window x:Class="SteticDesigner.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:System;assembly=mscorlib"
         Title="Дизайнер Stetic" Width="1500" Height="900" MinWidth="800" MinHeight="500"
         FontSize="13" UseLayoutRounding="True" AllowDrop="True" Drop="OnDrop" Closing="OnClosing">
   <Window.Resources>
@@ -106,6 +106,13 @@
           <DockPanel Margin="4">
             <TextBlock DockPanel.Dock="Top" Text="Перетащите контрол на картинку или в дерево. Двойной щелчок добавляет его к выбранному элементу." TextWrapping="Wrap" Margin="0,0,0,6" />
             <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Поиск контрола" />
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <TextBlock Text="Группы" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <ComboBox x:Name="GroupingBox" SelectedValue="{Binding GroupByNamespace}" SelectedValuePath="Tag" AutomationProperties.Name="Группировка контролов">
+                <ComboBoxItem Content="По категории"><ComboBoxItem.Tag><s:Boolean>False</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="По namespace"><ComboBoxItem.Tag><s:Boolean>True</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </DockPanel>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
               <Button Content="Развернуть все" Click="OnExpandPalette" />
               <Button Content="Свернуть все" Click="OnCollapsePalette" />
@@ -133,10 +140,16 @@
               </ListBox.GroupStyle>
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <StackPanel Margin="0,1">
-                    <TextBlock Text="{Binding Name}" />
-                    <TextBlock Text="{Binding Namespace}" Foreground="#5F6B76" FontSize="11" />
-                  </StackPanel>
+                  <DockPanel Margin="0,1" ToolTip="{Binding Type}">
+                    <Grid Width="24" Height="24" Margin="0,0,7,0" VerticalAlignment="Center">
+                      <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
+                      <Path Width="16" Height="16" Data="{Binding Shape}" Stroke="#5F6B76" StrokeThickness="1" />
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" />
+                      <TextBlock Text="{Binding Namespace}" Foreground="#5F6B76" FontSize="11" Visibility="{Binding ShowNamespace, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                  </DockPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>

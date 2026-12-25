@@ -37,6 +37,9 @@ namespace SteticDesigner.Core
 
 		protected abstract CatalogType Load(string name);
 
+		/// <summary>Значок класса для палитры, null, если библиотека его не задаёт.</summary>
+		public virtual byte[] Icon(string name) => null;
+
 		public CatalogType Find(string name)
 		{
 			if(name == null)

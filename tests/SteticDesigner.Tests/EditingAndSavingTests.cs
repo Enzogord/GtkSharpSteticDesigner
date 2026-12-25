@@ -258,6 +258,34 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public void PaletteIsGroupedByNamespace()
+		{
+			// Группы появляются вместе со списком
+			Assert.That(model.Palette, Is.Not.Empty);
+			model.ExpandPalette(false);
+			model.GroupByNamespace = true;
+			Assert.That(model.Palette.All(p => p.Group.Name == p.Namespace && !p.ShowNamespace));
+			Assert.That(model.Palette.First().Group.Name, Is.EqualTo("Gtk"));
+			Assert.That(model.Palette.First().Group.IsExpanded, "сворачивание категорий не трогает группы namespace");
+			var views = model.Palette.Single(p => p.Type == Other).Group;
+			Assert.That(views.IsExpanded, Is.False);
+			model.PaletteSearch = "e";
+			Assert.That(views.IsExpanded);
+			model.GroupByNamespace = false;
+			Assert.That(model.Palette.All(p => p.Group.IsExpanded), "при смене группировки найденное остаётся на виду");
+			model.PaletteSearch = "";
+			Assert.That(model.Palette.Any(p => p.Group.IsExpanded), Is.False);
+		}
+
+		[Test]
+		public void EveryPaletteItemHasIconOrShape()
+		{
+			Assert.That(model.Palette.All(p => p.Icon != null || p.Shape != null));
+			foreach(var shape in model.Palette.Select(p => p.Shape).Where(s => s != null).Distinct())
+				Assert.DoesNotThrow(() => Geometry.Parse(shape), shape);
+		}
+
+		[Test]
 		public async Task DeleteSelectsParent()
 		{
 			await Add();
