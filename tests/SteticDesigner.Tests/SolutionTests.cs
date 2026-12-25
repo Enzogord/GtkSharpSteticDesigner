@@ -780,12 +780,15 @@ namespace SteticDesigner.Tests
 				WindowPicture.Wait(opened.ShowAsync("App.Other"));
 				WindowPicture.Wait(opened.SelectAsync("label1"));
 				bool answer = false;
-				int questions = 0;
+				int questions = 0, marked = 0;
+				string details = "";
 				timer.Tick += (s, e) => {
 					var dialog = window.OwnedWindows.OfType<CodeUpdateDialog>().FirstOrDefault();
 					if(dialog == null)
 						return;
 					questions++;
+					marked = dialog.Marks.Drawn;
+					details = dialog.Details.Text;
 					if(!answer)
 						WindowPicture.Save(dialog, Path.Combine(TestContext.CurrentContext.WorkDirectory, "edit-question.png"));
 					dialog.DialogResult = answer;
@@ -798,6 +801,8 @@ namespace SteticDesigner.Tests
 				}
 				Type("Refused");
 				Assert.That(questions, Is.EqualTo(1));
+				Assert.That(details, Is.EqualTo("this.label1.LabelProp=\"By hand\"\nthis.label1.LabelProp=\"Other\""));
+				Assert.That(marked, Is.EqualTo(2), "both lines are coloured");
 				Assert.That(opened.IsModified, Is.False);
 				Assert.That(opened.Details.Single(r => r.Name == "LabelProp").Value, Is.EqualTo("Other"));
 				answer = true;

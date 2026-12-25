@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using SteticDesigner.Core;
 
 namespace SteticDesigner.App
 {
@@ -61,6 +62,7 @@ namespace SteticDesigner.App
 				ListRow.MaxHeight = 200;
 				ListRow.Height = GridLength.Auto;
 			}
+			Details.Loaded += (s, e) => Marks.InvalidateVisual();
 			List.ItemsSource = Rows;
 			List.SelectedIndex = 0;
 			ShowCount();
@@ -75,7 +77,16 @@ namespace SteticDesigner.App
 			OkButton.IsEnabled = Rows.Any(r => r.IsChosen);
 		}
 
-		private void OnSelected(object sender, SelectionChangedEventArgs e) => Details.Text = string.Join("\n", (List.SelectedItem as Row)?.Update.Differences ?? new string[0]);
+		private void OnSelected(object sender, SelectionChangedEventArgs e)
+		{
+			var differences = (List.SelectedItem as Row)?.Update.Differences ?? new string[0];
+			// The sign is drawn next to the line, the same way as on the Code tab
+			Details.Text = string.Join("\n", differences.Select(d => d.Substring(1)));
+			Details.ScrollToHome();
+			Marks.Show(Details, differences.Select(d => d[0] == '+' ? LineChange.Added : d[0] == '-' ? LineChange.Removed : LineChange.Same).ToList());
+		}
+
+		private void OnDetailsScrolled(object sender, ScrollChangedEventArgs e) => Marks.InvalidateVisual();
 
 		private void OnListKey(object sender, KeyEventArgs e)
 		{
