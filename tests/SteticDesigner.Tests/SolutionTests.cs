@@ -462,7 +462,7 @@ namespace SteticDesigner.Tests
 
 		private static void Git(string folder, string arguments)
 		{
-			var info = new ProcessStartInfo("git", "-c user.name=Test -c user.email=test@example.com -c core.autocrlf=false " + arguments) { WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+			var info = new ProcessStartInfo("git", "-c user.name=Test -c user.email=test@example.com -c core.autocrlf=false -c core.fsmonitor=false " + arguments) { WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
 			using(var process = Process.Start(info)) {
 				string output = process.StandardOutput.ReadToEndAsync().Result + process.StandardError.ReadToEnd();
 				process.WaitForExit();
@@ -497,6 +497,7 @@ namespace SteticDesigner.Tests
 		public async Task ViewsShowTheStateOfTheirCodeInGit()
 		{
 			await CommitGeneratedCodeAsync();
+			Git(temp.Root, "config core.fsmonitor true");
 			// A comment does not make the code different from the markup
 			File.AppendAllText(AppCode("App.First"), "// comment\n");
 			File.AppendAllText(Path.Combine(Path.GetDirectoryName(LibStetic), "Lib.Second.cs"), "// comment\n");
@@ -516,6 +517,7 @@ namespace SteticDesigner.Tests
 			Git(temp.Root, "add -A");
 			await model.PollAsync();
 			Assert.That(Marks(), Is.EqualTo("App.Other: None There is no code file; App.Third: Added, Staged"));
+			Assert.That(() => Git(temp.Root, "fsmonitor--daemon status"), Throws.InstanceOf<AssertionException>(), "reading the state does not start background processes of git");
 		}
 
 		[Test]

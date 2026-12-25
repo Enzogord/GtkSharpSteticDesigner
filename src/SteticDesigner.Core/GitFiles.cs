@@ -15,6 +15,8 @@ namespace SteticDesigner.Core
 	/// <summary>Reads the state of files from git. It never changes the repository, not even the index.</summary>
 	public static class GitFiles
 	{
+		private const int Timeout = 20000;
+
 		/// <summary>The changed files of the folders by full path. Folders outside of a repository have none.</summary>
 		public static Dictionary<string, GitState> Read(IEnumerable<string> folders)
 		{
@@ -79,17 +81,25 @@ namespace SteticDesigner.Core
 
 		private static string Run(string root, IEnumerable<string> folders)
 		{
-			// Without optional locks a status never gets in the way of git commands of the user
-			var info = new ProcessStartInfo("git", "--no-optional-locks status --porcelain=v1 -z --no-renames --untracked-files=all -- " + string.Join(" ", folders.Select(f => "\"" + f.TrimEnd('\\', '/') + "\""))) {
+			// Without optional locks a status never gets in the way of git commands of the user. With core.fsmonitor it could start
+			// a background process of git that keeps our output pipe open, and reading would never end
+			var info = new ProcessStartInfo("git", "--no-optional-locks -c core.fsmonitor=false status --porcelain=v1 -z --no-renames --untracked-files=all -- " + string.Join(" ", folders.Select(f => "\"" + f.TrimEnd('\\', '/') + "\""))) {
 				WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8
 			};
 			try {
 				using(var process = Process.Start(info)) {
 					process.ErrorDataReceived += (s, e) => { };
 					process.BeginErrorReadLine();
-					string output = process.StandardOutput.ReadToEnd();
-					process.WaitForExit();
-					return process.ExitCode == 0 ? output : "";
+					var output = process.StandardOutput.ReadToEndAsync();
+					if(!output.Wait(Timeout) || !process.WaitForExit(Timeout)) {
+						try {
+							process.Kill();
+						} catch(InvalidOperationException) {
+							// It has just finished
+						}
+						return "";
+					}
+					return process.ExitCode == 0 ? output.Result : "";
 				}
 			} catch(Win32Exception) {
 				// Git is not installed
