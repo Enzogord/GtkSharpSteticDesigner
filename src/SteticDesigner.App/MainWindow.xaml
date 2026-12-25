@@ -1,0 +1,103 @@
+<Window x:Class="SteticDesigner.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Дизайнер Stetic" Width="1500" Height="900" MinWidth="800" MinHeight="500"
+        FontSize="13" UseLayoutRounding="True" AllowDrop="True" Drop="OnDrop">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="Visible" />
+    <Style TargetType="Button"><Setter Property="Padding" Value="10,4" /><Setter Property="Margin" Value="0,0,6,0" /></Style>
+    <Style TargetType="GridSplitter"><Setter Property="Background" Value="#E3E6EA" /></Style>
+  </Window.Resources>
+  <Window.InputBindings>
+    <KeyBinding Key="F5" Command="Refresh" />
+    <KeyBinding Key="O" Modifiers="Control" Command="Open" />
+    <KeyBinding Key="F" Modifiers="Control" Command="Find" />
+  </Window.InputBindings>
+  <Window.CommandBindings>
+    <CommandBinding Command="Refresh" Executed="OnRefresh" />
+    <CommandBinding Command="Open" Executed="OnOpen" />
+    <CommandBinding Command="Find" Executed="OnFind" />
+  </Window.CommandBindings>
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="8">
+      <Button Command="Open" Content="Открыть проект…" ToolTip="Ctrl+O. Можно перетащить в окно файл или каталог проекта" />
+      <Button Command="Refresh" Content="Обновить" ToolTip="F5. Перечитать разметку и библиотеки после сборки проекта" />
+      <CheckBox x:Name="HiddenBox" Content="Показывать скрытые элементы" VerticalAlignment="Center" Margin="6,0" Click="OnHiddenClick" />
+      <TextBlock Text="{Binding CodeStatus}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+    </DockPanel>
+    <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">
+      <TextBlock Text="{Binding Error}" Foreground="#8C1D18" TextWrapping="Wrap" />
+    </Border>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="300" MinWidth="150" /><ColumnDefinition Width="5" /><ColumnDefinition MinWidth="200" />
+        <ColumnDefinition Width="5" /><ColumnDefinition Width="370" MinWidth="200" />
+      </Grid.ColumnDefinitions>
+      <DockPanel Margin="8,0,4,8">
+        <TextBlock DockPanel.Dock="Top" Text="Поиск вида" Margin="0,0,0,3" />
+        <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Части имени через пробел" PreviewKeyDown="OnSearchKey" />
+        <ListBox x:Name="ViewList" ItemsSource="{Binding Views}" SelectionChanged="OnViewSelected" ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+      </DockPanel>
+      <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
+      <Grid Grid.Column="2">
+        <ScrollViewer x:Name="PictureScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#CBD1D8" Focusable="False">
+          <Grid x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16" MouseLeftButtonDown="OnPictureClick" Background="White">
+            <Image x:Name="PictureImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+            <Border x:Name="Selection" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+          </Grid>
+        </ScrollViewer>
+        <TextBlock x:Name="Hint" Text="Откройте проект и выберите вид слева" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
+        <Border Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Background="#E6FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Padding="10,5" CornerRadius="4">
+          <TextBlock Text="Рисую…" />
+        </Border>
+      </Grid>
+      <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" />
+      <Grid Grid.Column="4" Margin="4,0,8,8">
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="5" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <TreeView x:Name="Tree" SelectedItemChanged="OnTreeSelected">
+          <TreeView.ItemContainerStyle>
+            <Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="True" /></Style>
+          </TreeView.ItemContainerStyle>
+          <TreeView.ItemTemplate>
+            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Id}" />
+                <TextBlock Text="{Binding ShortType}" Foreground="#5F6B76" Margin="6,0,0,0" />
+                <TextBlock Text="скрыт" Foreground="#8A5200" Margin="6,0,0,0" Visibility="{Binding IsHidden, Converter={StaticResource Visible}}" />
+              </StackPanel>
+            </HierarchicalDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+        <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" />
+        <TabControl Grid.Row="2">
+          <TabItem Header="Свойства">
+            <DataGrid x:Name="DetailGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E3E6EA" BorderThickness="0">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Название" Binding="{Binding Name}" Width="140" />
+                <DataGridTextColumn Header="Значение" Binding="{Binding Value}" Width="*" />
+              </DataGrid.Columns>
+              <DataGrid.GroupStyle>
+                <GroupStyle>
+                  <GroupStyle.HeaderTemplate>
+                    <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4,8,0,3" /></DataTemplate>
+                  </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+              </DataGrid.GroupStyle>
+            </DataGrid>
+          </TabItem>
+          <TabItem Header="{Binding CodeDifferences.Count}" HeaderStringFormat="Отличия кода ({0})">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="6" Text="«-» есть только в файле с кодом, «+» есть только в разметке." />
+              <ListBox ItemsSource="{Binding CodeDifferences}" FontFamily="Consolas" BorderThickness="0" />
+            </DockPanel>
+          </TabItem>
+          <TabItem Header="{Binding Problems.Count}" HeaderStringFormat="Замечания ({0})">
+            <ListBox ItemsSource="{Binding Problems}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </TabItem>
+        </TabControl>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

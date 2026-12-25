@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>SteticDesigner</AssemblyName>
+    <RootNamespace>SteticDesigner.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SteticDesigner.Tests" />
+    <ProjectReference Include="..\SteticDesigner.Core\SteticDesigner.Core.csproj" />
+    <ProjectReference Include="..\SteticDesigner.Render\SteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <!-- Процесс отрисовки 32-битный, поэтому живёт рядом в своём каталоге -->
+  <Target Name="CopyRenderer" AfterTargets="Build">
+    <ItemGroup>
+      <RendererFile Include="..\SteticDesigner.Render\bin\$(Configuration)\net48\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RendererFile)" DestinationFolder="$(OutDir)render" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

@@ -9,6 +9,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteticDesigner.Cli", "src\S
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteticDesigner.Tests", "tests\SteticDesigner.Tests\SteticDesigner.Tests.csproj", "{912469F5-43B0-4337-97BD-E3F0D96DD522}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteticDesigner.Render", "src\SteticDesigner.Render\SteticDesigner.Render.csproj", "{49A4FDFA-EABD-4E76-B5C6-600817AD919E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteticDesigner.App", "src\SteticDesigner.App\SteticDesigner.App.csproj", "{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +59,30 @@ Global
 		{912469F5-43B0-4337-97BD-E3F0D96DD522}.Release|x64.Build.0 = Release|Any CPU
 		{912469F5-43B0-4337-97BD-E3F0D96DD522}.Release|x86.ActiveCfg = Release|Any CPU
 		{912469F5-43B0-4337-97BD-E3F0D96DD522}.Release|x86.Build.0 = Release|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Debug|x64.Build.0 = Debug|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Debug|x86.Build.0 = Debug|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Release|x64.ActiveCfg = Release|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Release|x64.Build.0 = Release|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Release|x86.ActiveCfg = Release|Any CPU
+		{49A4FDFA-EABD-4E76-B5C6-600817AD919E}.Release|x86.Build.0 = Release|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Debug|x64.Build.0 = Debug|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Debug|x86.Build.0 = Debug|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Release|x64.ActiveCfg = Release|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Release|x64.Build.0 = Release|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Release|x86.ActiveCfg = Release|Any CPU
+		{D0776604-6CD2-4D9B-997D-EC3EAD7E7F92}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
