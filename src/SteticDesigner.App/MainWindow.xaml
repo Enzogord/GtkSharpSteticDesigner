@@ -368,10 +368,14 @@
                     <Path x:Name="Mismatch" Style="{StaticResource MismatchMark}" Visibility="Collapsed" />
                   </StackPanel>
                 </Grid>
-                <TextBlock x:Name="Id"><Run Text="{Binding Id, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
+                <StackPanel>
+                  <TextBlock x:Name="Id"><Run Text="{Binding Name, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
+                  <TextBlock x:Name="Namespace" Text="{Binding Namespace, Mode=OneWay}" FontSize="11" Foreground="#5F6B76" />
+                </StackPanel>
               </StackPanel>
               <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger>
+                <DataTrigger Binding="{Binding Namespace}" Value=""><Setter TargetName="Namespace" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsMarked}" Value="True"><Setter TargetName="Id" Property="FontWeight" Value="Bold" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsGitModified}" Value="True"><Setter TargetName="Edited" Property="Visibility" Value="Visible" /></DataTrigger>
                 <!-- One of the kinds is shown, the tooltip names all of them -->

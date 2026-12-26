@@ -1028,7 +1028,13 @@ namespace SteticDesigner.Tests
 				var row = window.ViewList.ItemContainerGenerator.ContainerFromItem(opened.CurrentItem);
 				IEnumerable<DependencyObject> All(DependencyObject o) => new[] { o }.Concat(Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(o)).SelectMany(i => All(System.Windows.Media.VisualTreeHelper.GetChild(o, i))));
 				Assert.That(All(row).OfType<System.Windows.Shapes.Path>().Where(p => p.IsVisible).Select(p => p.Name), Is.EqualTo(new[] { "Edited", "Mismatch" }));
-				Assert.That(All(row).OfType<System.Windows.Controls.TextBlock>().First(t => t.Name == "Id").FontWeight, Is.EqualTo(FontWeights.Bold));
+				var name = All(row).OfType<System.Windows.Controls.TextBlock>().First(t => t.Name == "Id");
+				Assert.That(name.FontWeight, Is.EqualTo(FontWeights.Bold));
+				Assert.That(new System.Windows.Documents.TextRange(name.ContentStart, name.ContentEnd).Text, Is.EqualTo("Second"));
+				var space = All(row).OfType<System.Windows.Controls.TextBlock>().First(t => t.Name == "Namespace");
+				Assert.That(space.Text, Is.EqualTo("Lib"));
+				Assert.That(space.FontSize, Is.LessThan(name.FontSize));
+				Assert.That(space.TranslatePoint(new Point(), (UIElement)row).Y, Is.GreaterThan(name.TranslatePoint(new Point(), (UIElement)row).Y));
 
 				window.CenterTabs.SelectedIndex = 2;
 				WindowPicture.Wait(Task.Delay(400));

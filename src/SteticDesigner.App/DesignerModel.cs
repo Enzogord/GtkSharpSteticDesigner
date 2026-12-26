@@ -191,6 +191,8 @@ namespace SteticDesigner.App
 
 		internal OpenedProject Project { get; }
 		public string Id { get; }
+		public string Name => Id.Substring(Id.LastIndexOf('.') + 1);
+		public string Namespace => Id.Substring(0, Math.Max(0, Id.LastIndexOf('.')));
 		public PaletteGroup Group => Project.Group;
 		/// <summary>The generated code. The file may be missing.</summary>
 		public string CodeFile => Path.GetFullPath(DesignerModel.CodeFile(Project, Id));
