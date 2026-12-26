@@ -41,7 +41,8 @@ A solution opens all its projects that have `gui.stetic`:
 - A new property or a new control class is known only after the library is built
 
 Editing:
-- Drag a control from the Controls tab onto the picture or the tree, or double-click it to add it to the selected element
+- The tabs on the right are Properties, Controls and Structure (the tree of elements); the views are always listed on the left
+- Drag a control from the Controls tab onto the picture, or over the header of the Structure tab and onto the tree, or double-click it to add it to the selected element
 - Elements are moved with the mouse, Alt+Up and Alt+Down change the order, table rows and columns are added from the context menu
 - The view is resized by dragging the handles at its right and bottom edges, or with "Design width" and "Design height" of its root element. A view cannot be smaller than its contents. For a window or dialog this is also its initial size in the program; for a widget it only affects the designer, and `WidthRequest` and `HeightRequest` set its minimum size in the program
 - A picture property, such as `Icon` of a button or `Pixbuf` of a `Gtk.Image`, is chosen with the "..." button in its row: a stock icon in one of the GTK sizes or a picture embedded into the project. Choosing an icon switches the button to `TextAndIcon`. "Add your own..." copies a file into the project folder you choose and adds it to the csproj as an `EmbeddedResource`; the csproj is changed at once and is not affected by undo. A new picture is drawn immediately, but the program sees it only after a build. A project picture is shown in its own size, so prepare it as 16x16 or 24x24 for buttons

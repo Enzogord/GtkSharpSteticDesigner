@@ -16,7 +16,7 @@ namespace SteticDesigner.App
 {
 	public partial class MainWindow
 	{
-		private const string TypeFormat = "SteticDesigner.Type";
+		internal const string TypeFormat = "SteticDesigner.Type";
 		private const string ElementFormat = "SteticDesigner.Element";
 
 		#region Commands
@@ -264,6 +264,13 @@ namespace SteticDesigner.App
 			var point = e.GetPosition(Canvas);
 			if(model.DropTarget(point.X, point.Y) is Tuple<string, Place> target)
 				await DropAsync(e.Data, target.Item1, target.Item2);
+		}
+
+		/// <summary>The tree is on another tab than the controls: it opens when something is dragged over its header.</summary>
+		private void OnStructureTabDrag(object sender, DragEventArgs e)
+		{
+			if(DropEffect(e) != DragDropEffects.None)
+				StructurePage.IsSelected = true;
 		}
 
 		private void OnTreeDragOver(object sender, DragEventArgs e)

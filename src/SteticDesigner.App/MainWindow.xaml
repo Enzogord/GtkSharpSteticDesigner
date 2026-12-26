@@ -157,107 +157,69 @@
         <ColumnDefinition Width="340" MinWidth="150" /><ColumnDefinition Width="5" /><ColumnDefinition MinWidth="200" />
         <ColumnDefinition Width="5" /><ColumnDefinition Width="370" MinWidth="200" />
       </Grid.ColumnDefinitions>
-      <TabControl x:Name="LeftTabs" Margin="8,0,4,8">
-        <TabItem Header="Views">
-          <DockPanel Margin="4">
-            <TextBlock DockPanel.Dock="Top" Text="Find a view" Margin="0,0,0,3" />
-            <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
-            <WrapPanel x:Name="FilterPanel" DockPanel.Dock="Top" Margin="0,0,0,2" ToggleButton.Click="OnFilterClick">
-              <WrapPanel.Resources><Style TargetType="ToggleButton"><Setter Property="Padding" Value="8,5" /><Setter Property="Margin" Value="0,0,4,4" /><Setter Property="MinWidth" Value="32" /></Style></WrapPanel.Resources>
-              <ToggleButton x:Name="ModifiedFilter" Tag="{x:Static local:ViewMarks.Modified}" ToolTip="Modified in git" AutomationProperties.Name="Modified in git">
-                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource ModifiedMark}" Margin="0" /></StackPanel>
-              </ToggleButton>
-              <ToggleButton x:Name="AddedFilter" Tag="{x:Static local:ViewMarks.Added}" ToolTip="Added in git or not tracked yet" AutomationProperties.Name="Added in git or not tracked yet">
-                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource AddedMark}" Margin="0" /></StackPanel>
-              </ToggleButton>
-              <ToggleButton x:Name="DeletedFilter" Tag="{x:Static local:ViewMarks.Deleted}" ToolTip="Deleted in git" AutomationProperties.Name="Deleted in git">
-                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource DeletedMark}" Margin="0" /></StackPanel>
-              </ToggleButton>
-              <ToggleButton x:Name="StagedFilter" Tag="{x:Static local:ViewMarks.Staged}" ToolTip="Staged in git" AutomationProperties.Name="Staged in git">
-                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource StagedMark}" Margin="0" /></StackPanel>
-              </ToggleButton>
-              <ToggleButton x:Name="MismatchFilter" Tag="{x:Static local:ViewMarks.Mismatched}" ToolTip="Code differs from the markup" AutomationProperties.Name="Code differs from the markup">
-                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource MismatchMark}" Margin="0" /><TextBlock Text="{Binding MismatchCount}" Margin="5,0,0,0" /></StackPanel>
-              </ToggleButton>
-            </WrapPanel>
-            <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
-              <ListBox.ContextMenu>
-                <ContextMenu>
-                  <MenuItem x:Name="UpdateSelectedItem" Header="Update the code" Click="OnUpdateSelected" ToolTip="Write the code files of the selected views again from the markup" />
-                  <MenuItem x:Name="SelectMismatchedItem" Header="Select all views with outdated code" Click="OnSelectMismatched" />
-                </ContextMenu>
-              </ListBox.ContextMenu>
-              <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <StackPanel Orientation="Horizontal" ToolTip="{Binding Description}">
-                    <!-- The marks stand together next to the name. There is room for two, a third one is rare -->
-                    <Grid MinWidth="30">
-                      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,2,0">
-                        <Path x:Name="Edited" Style="{StaticResource ModifiedMark}" Visibility="Collapsed" />
-                        <Path x:Name="Added" Style="{StaticResource AddedMark}" Visibility="Collapsed" />
-                        <Path x:Name="Deleted" Style="{StaticResource DeletedMark}" Visibility="Collapsed" />
-                        <Path x:Name="Staged" Style="{StaticResource StagedMark}" Visibility="Collapsed" />
-                        <Path x:Name="Mismatch" Style="{StaticResource MismatchMark}" Visibility="Collapsed" />
-                      </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="Id"><Run Text="{Binding Id, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
+      <DockPanel x:Name="ViewsPanel" Margin="8,0,4,8">
+        <TextBlock DockPanel.Dock="Top" Text="Find a view" Margin="0,0,0,3" />
+        <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
+        <WrapPanel x:Name="FilterPanel" DockPanel.Dock="Top" Margin="0,0,0,2" ToggleButton.Click="OnFilterClick">
+          <WrapPanel.Resources><Style TargetType="ToggleButton"><Setter Property="Padding" Value="8,5" /><Setter Property="Margin" Value="0,0,4,4" /><Setter Property="MinWidth" Value="32" /></Style></WrapPanel.Resources>
+          <ToggleButton x:Name="ModifiedFilter" Tag="{x:Static local:ViewMarks.Modified}" ToolTip="Modified in git" AutomationProperties.Name="Modified in git">
+            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource ModifiedMark}" Margin="0" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="AddedFilter" Tag="{x:Static local:ViewMarks.Added}" ToolTip="Added in git or not tracked yet" AutomationProperties.Name="Added in git or not tracked yet">
+            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource AddedMark}" Margin="0" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="DeletedFilter" Tag="{x:Static local:ViewMarks.Deleted}" ToolTip="Deleted in git" AutomationProperties.Name="Deleted in git">
+            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource DeletedMark}" Margin="0" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="StagedFilter" Tag="{x:Static local:ViewMarks.Staged}" ToolTip="Staged in git" AutomationProperties.Name="Staged in git">
+            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource StagedMark}" Margin="0" /></StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="MismatchFilter" Tag="{x:Static local:ViewMarks.Mismatched}" ToolTip="Code differs from the markup" AutomationProperties.Name="Code differs from the markup">
+            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource MismatchMark}" Margin="0" /><TextBlock Text="{Binding MismatchCount}" Margin="5,0,0,0" /></StackPanel>
+          </ToggleButton>
+        </WrapPanel>
+        <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem x:Name="UpdateSelectedItem" Header="Update the code" Click="OnUpdateSelected" ToolTip="Write the code files of the selected views again from the markup" />
+              <MenuItem x:Name="SelectMismatchedItem" Header="Select all views with outdated code" Click="OnSelectMismatched" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
+          <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" ToolTip="{Binding Description}">
+                <!-- The marks stand together next to the name. There is room for two, a third one is rare -->
+                <Grid MinWidth="30">
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,2,0">
+                    <Path x:Name="Edited" Style="{StaticResource ModifiedMark}" Visibility="Collapsed" />
+                    <Path x:Name="Added" Style="{StaticResource AddedMark}" Visibility="Collapsed" />
+                    <Path x:Name="Deleted" Style="{StaticResource DeletedMark}" Visibility="Collapsed" />
+                    <Path x:Name="Staged" Style="{StaticResource StagedMark}" Visibility="Collapsed" />
+                    <Path x:Name="Mismatch" Style="{StaticResource MismatchMark}" Visibility="Collapsed" />
                   </StackPanel>
-                  <DataTemplate.Triggers>
-                    <DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger>
-                    <DataTrigger Binding="{Binding IsMarked}" Value="True"><Setter TargetName="Id" Property="FontWeight" Value="Bold" /></DataTrigger>
-                    <DataTrigger Binding="{Binding IsGitModified}" Value="True"><Setter TargetName="Edited" Property="Visibility" Value="Visible" /></DataTrigger>
-                    <!-- One of the kinds is shown, the tooltip names all of them -->
-                    <DataTrigger Binding="{Binding IsAdded}" Value="True"><Setter TargetName="Added" Property="Visibility" Value="Visible" /><Setter TargetName="Edited" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                    <DataTrigger Binding="{Binding IsDeleted}" Value="True"><Setter TargetName="Deleted" Property="Visibility" Value="Visible" /><Setter TargetName="Added" Property="Visibility" Value="Collapsed" /><Setter TargetName="Edited" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                    <DataTrigger Binding="{Binding IsStaged}" Value="True"><Setter TargetName="Staged" Property="Visibility" Value="Visible" /></DataTrigger>
-                    <DataTrigger Binding="{Binding IsMismatched}" Value="True"><Setter TargetName="Mismatch" Property="Visibility" Value="Visible" /></DataTrigger>
-                  </DataTemplate.Triggers>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </DockPanel>
-        </TabItem>
-        <TabItem Header="Controls">
-          <DockPanel Margin="4">
-            <TextBlock DockPanel.Dock="Top" Text="Drag a control onto the picture or the tree. A double click adds it to the selected element." TextWrapping="Wrap" Margin="0,0,0,6" />
-            <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Find a control" />
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-              <TextBlock Text="Groups" VerticalAlignment="Center" Margin="0,0,6,0" />
-              <ComboBox x:Name="GroupingBox" SelectedValue="{Binding GroupByNamespace}" SelectedValuePath="Tag" AutomationProperties.Name="Control grouping">
-                <ComboBoxItem Content="By category"><ComboBoxItem.Tag><s:Boolean>False</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
-                <ComboBoxItem Content="By namespace"><ComboBoxItem.Tag><s:Boolean>True</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
-              </ComboBox>
-            </DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-              <Button Content="Expand all" Click="OnExpandPalette" />
-              <Button Content="Collapse all" Click="OnCollapsePalette" />
-            </StackPanel>
-            <ListBox x:Name="PaletteList" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="OnPaletteDoubleClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnPaletteDrag" KeyDown="OnPaletteKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-              <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <DockPanel Margin="0,1" ToolTip="{Binding Type}">
-                    <Grid Width="24" Height="24" Margin="0,0,7,0" VerticalAlignment="Center">
-                      <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
-                      <Path Width="16" Height="16" Data="{Binding Shape}" Stroke="#5F6B76" StrokeThickness="1" />
-                    </Grid>
-                    <StackPanel VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Name}" />
-                      <TextBlock Text="{Binding Namespace}" Foreground="#5F6B76" FontSize="11" Visibility="{Binding ShowNamespace, Converter={StaticResource Visible}}" />
-                    </StackPanel>
-                  </DockPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </DockPanel>
-        </TabItem>
-      </TabControl>
+                </Grid>
+                <TextBlock x:Name="Id"><Run Text="{Binding Id, Mode=OneWay}" /><Run x:Name="Dot" /></TextBlock>
+              </StackPanel>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsMarked}" Value="True"><Setter TargetName="Id" Property="FontWeight" Value="Bold" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsGitModified}" Value="True"><Setter TargetName="Edited" Property="Visibility" Value="Visible" /></DataTrigger>
+                <!-- One of the kinds is shown, the tooltip names all of them -->
+                <DataTrigger Binding="{Binding IsAdded}" Value="True"><Setter TargetName="Added" Property="Visibility" Value="Visible" /><Setter TargetName="Edited" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsDeleted}" Value="True"><Setter TargetName="Deleted" Property="Visibility" Value="Visible" /><Setter TargetName="Added" Property="Visibility" Value="Collapsed" /><Setter TargetName="Edited" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsStaged}" Value="True"><Setter TargetName="Staged" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsMismatched}" Value="True"><Setter TargetName="Mismatch" Property="Visibility" Value="Visible" /></DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
       <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
       <TabControl x:Name="CenterTabs" Grid.Column="2" SelectionChanged="OnCenterTab" Padding="0" BorderThickness="0,1,0,0">
         <TabItem Header="Design">
           <Grid>
-            <ScrollViewer x:Name="PictureScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#CBD1D8" Focusable="False">
+            <ScrollViewer x:Name="PictureScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#CBD1D8" Focusable="True" IsTabStop="False" FocusVisualStyle="{x:Null}">
               <Grid x:Name="Sheet" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16">
                 <Grid.Resources>
                   <Style TargetType="Thumb">
@@ -323,31 +285,9 @@
         </TabItem>
       </TabControl>
       <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" />
-      <Grid Grid.Column="4" Margin="4,0,8,8">
-        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="5" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-        <TreeView x:Name="Tree" PreviewMouseDoubleClick="OnTreeDoubleClick" SelectedItemChanged="OnTreeSelected" ContextMenu="{StaticResource ElementMenu}" PreviewMouseRightButtonDown="OnTreeRightClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnTreeDrag" AllowDrop="True" DragOver="OnTreeDragOver" Drop="OnTreeDrop">
-          <TreeView.ItemContainerStyle>
-            <Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" /></Style>
-          </TreeView.ItemContainerStyle>
-          <TreeView.ItemTemplate>
-            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-              <StackPanel Orientation="Horizontal">
-                <Grid Width="16" Height="16" Margin="0,1,5,1" VerticalAlignment="Center">
-                  <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
-                  <Path x:Name="NodeShape" Width="16" Height="16" Data="{Binding Shape}" Stroke="#5F6B76" StrokeThickness="1" />
-                </Grid>
-                <TextBlock x:Name="NodeName" Text="{Binding Caption}" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding ShortType}" Foreground="#5F6B76" Margin="6,0,0,0" VerticalAlignment="Center" />
-                <TextBlock Text="hidden" Foreground="#8A5200" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsHidden, Converter={StaticResource Visible}}" />
-              </StackPanel>
-              <HierarchicalDataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter TargetName="NodeName" Property="Foreground" Value="#5F6B76" /><Setter TargetName="NodeName" Property="FontStyle" Value="Italic" /><Setter TargetName="NodeShape" Property="StrokeDashArray" Value="2 2" /></DataTrigger>
-              </HierarchicalDataTemplate.Triggers>
-            </HierarchicalDataTemplate>
-          </TreeView.ItemTemplate>
-        </TreeView>
-        <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" />
-        <Border Grid.Row="2" BorderBrush="#ACACAC" BorderThickness="1" Background="White">
+      <!-- Properties, controls and the structure of the open view -->
+      <TabControl x:Name="RightTabs" Grid.Column="4" Margin="4,0,8,8" SelectionChanged="OnRightTab">
+        <TabItem x:Name="PropertiesPage" Header="Properties">
           <DockPanel>
             <CheckBox DockPanel.Dock="Top" Content="Show all properties and events" IsChecked="{Binding ShowAllProperties}" Margin="4,6" />
             <DataGrid x:Name="DetailGrid" SizeChanged="OnDetailSize" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" SelectionUnit="Cell" VirtualizingPanel.IsVirtualizingWhenGrouping="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E3E6EA" BorderThickness="0">
@@ -371,8 +311,65 @@
               </DataGrid.GroupStyle>
             </DataGrid>
           </DockPanel>
-        </Border>
-      </Grid>
+        </TabItem>
+        <TabItem x:Name="ControlsPage" Header="Controls">
+          <DockPanel Margin="4">
+            <TextBlock DockPanel.Dock="Top" Text="Drag a control onto the picture, or over the Structure tab and onto the tree. A double click adds it to the selected element." TextWrapping="Wrap" Margin="0,0,0,6" />
+            <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Find a control" />
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+              <TextBlock Text="Groups" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <ComboBox x:Name="GroupingBox" SelectedValue="{Binding GroupByNamespace}" SelectedValuePath="Tag" AutomationProperties.Name="Control grouping">
+                <ComboBoxItem Content="By category"><ComboBoxItem.Tag><s:Boolean>False</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="By namespace"><ComboBoxItem.Tag><s:Boolean>True</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+              <Button Content="Expand all" Click="OnExpandPalette" />
+              <Button Content="Collapse all" Click="OnCollapsePalette" />
+            </StackPanel>
+            <ListBox x:Name="PaletteList" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="OnPaletteDoubleClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnPaletteDrag" KeyDown="OnPaletteKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel Margin="0,1" ToolTip="{Binding Type}">
+                    <Grid Width="24" Height="24" Margin="0,0,7,0" VerticalAlignment="Center">
+                      <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
+                      <Path Width="16" Height="16" Data="{Binding Shape}" Stroke="#5F6B76" StrokeThickness="1" />
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" />
+                      <TextBlock Text="{Binding Namespace}" Foreground="#5F6B76" FontSize="11" Visibility="{Binding ShowNamespace, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </TabItem>
+        <TabItem x:Name="StructurePage" Header="Structure" AllowDrop="True" DragEnter="OnStructureTabDrag">
+          <TreeView x:Name="Tree" BorderThickness="0" PreviewMouseDoubleClick="OnTreeDoubleClick" SelectedItemChanged="OnTreeSelected" ContextMenu="{StaticResource ElementMenu}" PreviewMouseRightButtonDown="OnTreeRightClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnTreeDrag" AllowDrop="True" DragOver="OnTreeDragOver" Drop="OnTreeDrop">
+            <TreeView.ItemContainerStyle>
+              <Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" /></Style>
+            </TreeView.ItemContainerStyle>
+            <TreeView.ItemTemplate>
+              <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                <StackPanel Orientation="Horizontal">
+                  <Grid Width="16" Height="16" Margin="0,1,5,1" VerticalAlignment="Center">
+                    <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Path x:Name="NodeShape" Width="16" Height="16" Data="{Binding Shape}" Stroke="#5F6B76" StrokeThickness="1" />
+                  </Grid>
+                  <TextBlock x:Name="NodeName" Text="{Binding Caption}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding ShortType}" Foreground="#5F6B76" Margin="6,0,0,0" VerticalAlignment="Center" />
+                  <TextBlock Text="hidden" Foreground="#8A5200" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsHidden, Converter={StaticResource Visible}}" />
+                </StackPanel>
+                <HierarchicalDataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter TargetName="NodeName" Property="Foreground" Value="#5F6B76" /><Setter TargetName="NodeName" Property="FontStyle" Value="Italic" /><Setter TargetName="NodeShape" Property="StrokeDashArray" Value="2 2" /></DataTrigger>
+                </HierarchicalDataTemplate.Triggers>
+              </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+          </TreeView>
+        </TabItem>
+      </TabControl>
     </Grid>
   </DockPanel>
 </Window>

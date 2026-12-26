@@ -219,6 +219,15 @@ namespace SteticDesigner.App
 				Selection.BringIntoView();
 		}
 
+		/// <summary>The rows of the tree exist only while its tab is open, so the element is selected in it now.</summary>
+		private void OnRightTab(object sender, SelectionChangedEventArgs e)
+		{
+			if(e.Source != RightTabs || model == null || !StructurePage.IsSelected)
+				return;
+			treeChanging = true;
+			Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(SelectInTree));
+		}
+
 		private void SelectInTree()
 		{
 			try {
@@ -272,7 +281,10 @@ namespace SteticDesigner.App
 			var point = e.GetPosition(Canvas);
 			dragStart = e.GetPosition(this);
 			// A click finishes the input in a property field and lets the keys work
-			Tree.Focus();
+			if(StructurePage.IsSelected)
+				Tree.Focus();
+			else
+				PictureScroll.Focus();
 			var id = model.Picture?.ElementAt(point.X, point.Y);
 			if(id == null)
 				return;
@@ -399,11 +411,12 @@ namespace SteticDesigner.App
 
 		private void OnFind(object sender, ExecutedRoutedEventArgs e)
 		{
-			if(CenterTabs.SelectedIndex > 0 && !LeftTabs.IsKeyboardFocusWithin) {
+			bool isPalette = ControlsPage.IsSelected && RightTabs.IsKeyboardFocusWithin;
+			if(CenterTabs.SelectedIndex > 0 && !ViewsPanel.IsKeyboardFocusWithin && !isPalette) {
 				(CenterTabs.SelectedIndex == 2 ? CodeTab : MarkupTab).FocusFind();
 				return;
 			}
-			var box = LeftTabs.SelectedIndex == 1 ? PaletteBox : SearchBox;
+			var box = isPalette ? PaletteBox : SearchBox;
 			box.Focus();
 			box.SelectAll();
 		}
