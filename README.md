@@ -2,7 +2,7 @@
 
 Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Creating, renaming and deleting views, menus and action icons are not supported yet.
 
-Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`.
+Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`, and the examples of non-Latin text in `tests/SteticDesigner.ReferenceTests`.
 
 ## Command line
 
@@ -82,5 +82,21 @@ Drawing of all views and the window are tested on a built Sample, which is only 
 - `stetic-reference generate <gui.stetic> <folder>` writes the code of the original and `saved.stetic`, the markup as the original saves it
 - `stetic-reference batch <folder>` does the same for every `<name>.stetic` of the folder
 - `stetic-reference catalog <file.xml>` lists the classes, properties and signals the original knows
+- `stetic-reference apply <cases.xml> <answers.xml>` makes the same changes as the user does in the designer of MonoDevelop and writes the markup and the code after them
 
 The original formats the code with the formatter of the IDE, which is not included. Compare the meaning of the code (`CodeComparer`), not its indentation. `ColorSelectionDialog`, `FileChooserDialog` and `FontSelectionDialog` fail in the original itself.
+
+### The same changes in the original and here
+
+`tests/SteticDesigner.ReferenceTests` does not depend on any project. `CaseBuilder` makes the examples from the catalog of the original: every control, property, event, packing property and command of containers, and also windows, menus, actions, icons and a library of the user. The answers of the original are saved in `Fixtures/answers.zip`. The tests compare:
+
+- `code`: our code by the markup of the original with its own code
+- `editing`: our markup after a change with the markup of the original after the same change
+- `code after editing`: the code of both after that change
+- `compilation`: what the compiler says about both codes with the real GTK#
+- `original`: what the original does not allow or cannot do itself
+
+Known differences are in `Fixtures/<kind>.known.txt`, the reasons in `<kind>.reasons.txt`. A line starts with `-` for what only the original has, `+` for what only we have, `*` for different values (original / ours), `~` for another order, `!` for a refusal. A new difference, one that is gone and one without a reason all fail the tests.
+
+- Accept the current differences: `SAVE_KNOWN=1 dotnet test tests/SteticDesigner.ReferenceTests`
+- Ask the original again (about a minute): `dotnet test reference/SteticReference.Tests --filter AnswerTests`, with `SAVE_ANSWERS=1` it saves the new answers. Needed after any change of `CaseBuilder`.
