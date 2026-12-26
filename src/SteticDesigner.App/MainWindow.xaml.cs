@@ -32,8 +32,8 @@ namespace SteticDesigner.App
 		public MainWindow(string renderer)
 		{
 			InitializeComponent();
-			// Undo of the menu is always about the view, not about the text of the focused field
-			UndoItem.CommandTarget = RedoItem.CommandTarget = this;
+			// Undo of the menu and of the toolbar is always about the view, not about the text of the focused field
+			UndoItem.CommandTarget = RedoItem.CommandTarget = UndoButton.CommandTarget = RedoButton.CommandTarget = this;
 			model = new DesignerModel(new RenderClient(renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 			model.PropertyChanged += OnModelChanged;
 			model.ConfirmReplacing = update => new CodeUpdateDialog(new[] { update }, CodeQuestion.Edit) { Owner = this }.ShowDialog() == true;

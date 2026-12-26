@@ -477,6 +477,11 @@ namespace SteticDesigner.Tests
 					((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.MenuItemAutomationPeer(Item(header))).Invoke();
 					WindowPicture.Wait(Task.Delay(700));
 				}
+				void Press(System.Windows.Controls.Button button)
+				{
+					((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.ButtonAutomationPeer(button)).Invoke();
+					WindowPicture.Wait(Task.Delay(700));
+				}
 				// The items of a closed menu are not updated, so their commands are asked
 				string Enabled() => string.Join(" ", new[] { "_Open...", "_Save", "_Reload project", "E_xit", "_Undo", "_Redo" }.Where(h =>
 					!(Item(h).Command is System.Windows.Input.RoutedCommand command) || command.CanExecute(null, Item(h).CommandTarget ?? window)));
@@ -500,6 +505,12 @@ namespace SteticDesigner.Tests
 				Click("_Undo");
 				Assert.That(Text(), Is.EqualTo("First"));
 				Click("_Redo");
+				Assert.That(Text(), Is.EqualTo("Second"));
+				Assert.That(new[] { window.UndoButton.IsEnabled, window.RedoButton.IsEnabled }, Is.EqualTo(new[] { true, false }));
+				Press(window.UndoButton);
+				Assert.That(Text(), Is.EqualTo("First"));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "toolbar.png"));
+				Press(window.RedoButton);
 				Assert.That(Text(), Is.EqualTo("Second"));
 				window.CenterTabs.SelectedIndex = 2;
 				System.Windows.Input.FocusManager.SetFocusedElement(window, window.CodeTab.Box.TextArea);
