@@ -33,7 +33,7 @@ namespace SteticDesigner.App
 	public sealed class UserSettings
 	{
 		private const int MaxRecent = 20;
-		private const string Recent = "recent-projects";
+		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", AllProperties = "show-all-properties";
 		private readonly string file;
 
 		public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SteticDesigner", "settings.xml");
@@ -51,6 +51,28 @@ namespace SteticDesigner.App
 
 		public IReadOnlyList<RecentProject> RecentProjects { get; private set; } = new RecentProject[0];
 
+		public bool ShowHidden { get; private set; }
+		public bool ShowAllProperties { get; private set; }
+
+		public void SetShowHidden(bool value)
+		{
+			ShowHidden = value;
+			Replace(Load(), new XElement(Hidden, value));
+		}
+
+		public void SetShowAllProperties(bool value)
+		{
+			ShowAllProperties = value;
+			Replace(Load(), new XElement(AllProperties, value));
+		}
+
+		private void Replace(XElement root, XElement setting)
+		{
+			root.Elements(setting.Name).Remove();
+			root.Add(setting);
+			Save(root);
+		}
+
 		/// <summary>Puts a solution or a project at the top of the list.</summary>
 		public void Remember(string path) => ChangeRecent(paths => new[] { path }.Concat(paths.Where(p => !IsSame(p, path))).Take(MaxRecent));
 
@@ -62,16 +84,23 @@ namespace SteticDesigner.App
 		{
 			var root = Load();
 			if(file != null)
-				Read(root);
+				ReadRecent(root);
 			var paths = change(RecentProjects.Select(p => p.Path)).ToList();
 			// The list on the screen is right even if the file cannot be written
 			RecentProjects = paths.Select(p => new RecentProject(p)).ToList();
-			root.Elements(Recent).Remove();
-			root.Add(new XElement(Recent, paths.Select(p => new XElement("project", new XAttribute("path", p)))));
-			Save(root);
+			Replace(root, new XElement(Recent, paths.Select(p => new XElement("project", new XAttribute("path", p)))));
 		}
 
-		private void Read(XElement root) =>
+		private void Read(XElement root)
+		{
+			ReadRecent(root);
+			ShowHidden = IsOn(root, Hidden);
+			ShowAllProperties = IsOn(root, AllProperties);
+		}
+
+		private static bool IsOn(XElement root, string name) => bool.TryParse(root.Element(name)?.Value, out bool value) && value;
+
+		private void ReadRecent(XElement root) =>
 			RecentProjects = root.Elements(Recent).Elements("project").Select(p => (string)p.Attribute("path")).Where(IsPath).Select(p => new RecentProject(p)).ToList();
 
 		private static bool IsPath(string path) => !string.IsNullOrWhiteSpace(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0 && Path.IsPathRooted(path);

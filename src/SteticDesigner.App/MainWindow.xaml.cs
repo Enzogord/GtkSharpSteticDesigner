@@ -40,6 +40,10 @@ namespace SteticDesigner.App
 			model = new DesignerModel(new RenderClient(renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 			model.PropertyChanged += OnModelChanged;
 			model.ConfirmReplacing = update => new CodeUpdateDialog(new[] { update }, CodeQuestion.Edit) { Owner = this }.ShowDialog() == true;
+			model.ShowAllProperties = this.settings.ShowAllProperties;
+			HiddenBox.IsChecked = this.settings.ShowHidden;
+			// Nothing is open yet, so nothing is drawn here
+			model.SetShowHiddenAsync(this.settings.ShowHidden);
 			DataContext = model;
 			ShowRecent();
 			pollTimer.Tick += async (s, e) => await model.PollAsync();
@@ -75,12 +79,17 @@ namespace SteticDesigner.App
 
 		private void ChangeRecent(Action change)
 		{
+			ChangeSettings(change);
+			ShowRecent();
+		}
+
+		private void ChangeSettings(Action change)
+		{
 			try {
 				change();
 			} catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-				model.Report("The list of recent projects could not be saved: " + ex.Message);
+				model.Report("The settings could not be saved: " + ex.Message);
 			}
-			ShowRecent();
 		}
 
 		private async void OnOpenRecent(object sender, RoutedEventArgs e) => await OpenAsync(((RecentProject)((FrameworkElement)sender).DataContext).Path);
@@ -336,7 +345,15 @@ namespace SteticDesigner.App
 		}
 
 		private async void OnEmptyClick(object sender, RoutedEventArgs e) => await model.SetShowEmptyAsync(EmptyBox.IsChecked == true);
-		private async void OnHiddenClick(object sender, RoutedEventArgs e) => await model.SetShowHiddenAsync(HiddenBox.IsChecked == true);
+
+		private async void OnHiddenClick(object sender, RoutedEventArgs e)
+		{
+			bool show = HiddenBox.IsChecked == true;
+			ChangeSettings(() => settings.SetShowHidden(show));
+			await model.SetShowHiddenAsync(show);
+		}
+
+		private void OnAllPropertiesClick(object sender, RoutedEventArgs e) => ChangeSettings(() => settings.SetShowAllProperties(model.ShowAllProperties));
 
 		private void CanRefresh(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.OpenedFile != null;
 

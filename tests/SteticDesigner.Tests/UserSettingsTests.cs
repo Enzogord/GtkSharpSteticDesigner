@@ -50,6 +50,23 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public void FlagsAreKeptNextToTheList()
+		{
+			UserSettings first = new UserSettings(file), second = new UserSettings(file);
+			Assert.That(first.ShowHidden || first.ShowAllProperties, Is.False);
+			first.SetShowHidden(true);
+			second.Remember(@"C:\a.sln");
+			second.SetShowAllProperties(true);
+			var saved = new UserSettings(file);
+			Assert.That(saved.ShowHidden && saved.ShowAllProperties);
+			Assert.That(Saved(), Is.EqualTo(@"C:\a.sln"));
+			saved.SetShowHidden(false);
+			Assert.That(new UserSettings(file).ShowHidden, Is.False);
+			File.WriteAllText(file, "<settings><show-hidden-elements>maybe</show-hidden-elements></settings>");
+			Assert.That(new UserSettings(file).ShowHidden, Is.False);
+		}
+
+		[Test]
 		public void OtherSettingsAreKept()
 		{
 			Directory.CreateDirectory(Path.GetDirectoryName(file));

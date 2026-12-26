@@ -353,7 +353,7 @@
       <TabControl x:Name="RightTabs" Grid.Column="4" Margin="4,0,8,8" SelectionChanged="OnRightTab">
         <TabItem x:Name="PropertiesPage" Header="Properties">
           <DockPanel>
-            <CheckBox DockPanel.Dock="Top" Content="Show all properties and events" IsChecked="{Binding ShowAllProperties}" Margin="4,6" />
+            <CheckBox x:Name="AllPropertiesBox" DockPanel.Dock="Top" Content="Show all properties and events" IsChecked="{Binding ShowAllProperties}" Click="OnAllPropertiesClick" Margin="4,6" />
             <DataGrid x:Name="DetailGrid" SizeChanged="OnDetailSize" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" SelectionUnit="Cell" VirtualizingPanel.IsVirtualizingWhenGrouping="True" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E3E6EA" BorderThickness="0">
               <DataGrid.Columns>
                 <DataGridTemplateColumn Header="Name" Width="140" IsReadOnly="True">

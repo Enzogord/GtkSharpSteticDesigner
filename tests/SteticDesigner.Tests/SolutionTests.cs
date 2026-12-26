@@ -525,6 +525,50 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test, RequiresThread(ApartmentState.STA)]
+		public void WindowRemembersItsFlags()
+		{
+			string file = Path.Combine(temp.Root, @"User\settings.xml");
+			MainWindow NewWindow()
+			{
+				var created = new MainWindow(Paths.Renderer, new UserSettings(file)) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+				created.Show();
+				WindowPicture.Wait(created.OpenAsync(AppStetic));
+				WindowPicture.Wait(Task.Delay(200));
+				return created;
+			}
+			string State(MainWindow w)
+			{
+				var opened = (DesignerModel)w.DataContext;
+				Assert.That(new[] { w.HiddenBox.IsChecked, w.AllPropertiesBox.IsChecked }, Is.EqualTo(new bool?[] { opened.ShowHidden, opened.ShowAllProperties }));
+				return opened.ShowHidden + " " + opened.ShowAllProperties;
+			}
+			void Click(MainWindow w, System.Windows.Controls.CheckBox box)
+			{
+				// The automation of a check box does not raise Click
+				box.IsChecked = box.IsChecked != true;
+				box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+				WindowPicture.Wait(Task.Delay(200));
+			}
+			MainWindow first = NewWindow(), second = null, third = null;
+			try {
+				Assert.That(State(first), Is.EqualTo("False False"));
+				Click(first, first.HiddenBox);
+				Click(first, first.AllPropertiesBox);
+				Assert.That(State(first), Is.EqualTo("True True"));
+				second = NewWindow();
+				Assert.That(State(second), Is.EqualTo("True True"));
+				Click(second, second.HiddenBox);
+				third = NewWindow();
+				Assert.That(State(third), Is.EqualTo("False True"));
+			} finally {
+				first.Close();
+				second?.Close();
+				third?.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
 		public void MenuRunsItsCommands()
 		{
 			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
