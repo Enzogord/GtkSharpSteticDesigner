@@ -33,7 +33,7 @@ namespace SteticDesigner.Core
 
 		public static IReadOnlyList<EmptySlot> Of(XmlElement container)
 		{
-			string kind = Kind(container.Class());
+			string kind = Kind(container);
 			if(kind == "Table")
 				return Cells(container);
 			var children = Children(container);
@@ -48,21 +48,40 @@ namespace SteticDesigner.Core
 		}
 
 		/// <summary>Ready-made composite controls also derive from boxes, but they are not empty containers.</summary>
-		private static string Kind(string type)
+		private static string Kind(XmlElement widget)
 		{
+			string type = widget.Class();
+			if(HasOwnContents(widget))
+				return "Bin";
 			if(type.StartsWith("Gtk."))
 				return type.Substring(4);
-			return type.StartsWith("Sample.Widgets.x") ? type.Substring("Sample.Widgets.x".Length) : "";
+			string kind = type.StartsWith("Sample.Widgets.x") ? type.Substring("Sample.Widgets.x".Length) : "";
+			if(IsKnown(kind) || !Children(widget).Any())
+				return kind;
+			// A container of another library is seen by its contents
+			return widget.Property("NRows") != null || widget.Property("NColumns") != null ? "Table" : "Contents";
 		}
+
+		/// <summary>A button with contents of its own instead of a text. In the controls of libraries Stetic shows no place for them.</summary>
+		private static bool HasOwnContents(XmlElement widget)
+		{
+			string type = widget.Class();
+			return (type == "Gtk.Button" || type == "Gtk.ToggleButton") && widget.Value("Type") == "Custom" || (type == "Gtk.CheckButton" || type == "Gtk.RadioButton") && widget.Value("HasLabel") == "False";
+		}
+
+		private static bool IsKnown(string kind) => kind == "Table" || kind == "HPaned" || kind == "VPaned" || kind == "Fixed" || single.Contains(kind) || lines.Contains(kind);
 
 		/// <summary>A container that shows its contents in the markup, unlike a composite control.</summary>
 		internal static bool IsContainer(XmlElement widget)
 		{
-			string kind = Kind(widget.Class());
-			return kind == "Table" || kind == "HPaned" || kind == "VPaned" || kind == "Fixed" || single.Contains(kind) || lines.Contains(kind);
+			string kind = Kind(widget);
+			return kind == "Contents" || IsKnown(kind);
 		}
 
-		internal static bool IsTable(XmlElement container) => Kind(container.Class()) == "Table";
+		internal static bool IsTable(XmlElement container) => Kind(container) == "Table";
+
+		/// <summary>A button that can take one element instead of its text.</summary>
+		internal static bool IsOpenButton(XmlElement widget) => HasOwnContents(widget);
 
 		private static int Number(XmlElement owner, string name, int other) =>
 			int.TryParse(owner?.Value(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : other;

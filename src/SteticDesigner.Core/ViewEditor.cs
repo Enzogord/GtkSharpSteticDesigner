@@ -119,7 +119,7 @@ namespace SteticDesigner.Core
 		/// <summary>isDefault says that the control has this value without the markup. Such a value of a library control is not written.</summary>
 		public void SetProperty(string id, string name, string value, bool isDefault = false) => Change(() => {
 			var widget = Find(id);
-			if(isDefault && Describe(widget)?.FindProperty(name) == null) {
+			if(isDefault && Describe(widget)?.FindProperty(name) == null && LibraryIndex(widget, name) < 0) {
 				Erase(widget, name);
 				return;
 			}
@@ -128,6 +128,10 @@ namespace SteticDesigner.Core
 			bool button = catalog.Is(widget.Class(), "Gtk.Button") && !catalog.Is(widget.Class(), "Gtk.CheckButton");
 			if(button && name == "Type") {
 				ButtonKind(widget, value);
+				return;
+			}
+			if(name == "HasLabel" && Is(widget, "Gtk.CheckButton")) {
+				ShowLabel(widget, value != "False");
 				return;
 			}
 			if(name == "ShowScrollbars") {
@@ -255,8 +259,16 @@ namespace SteticDesigner.Core
 		{
 			if(!new[] { "TextOnly", "TextAndIcon", "StockItem", "Custom" }.Contains(kind))
 				throw new EditException("Button kind: TextOnly, TextAndIcon, StockItem or Custom");
-			if(kind == "Custom" && widget.Value("Type") != "Custom")
-				throw new EditException("A button with custom contents cannot be created");
+			string old = widget.Value("Type");
+			if(kind == "Custom" && old == kind)
+				return;
+			if(old == "Custom")
+				DropContents(widget);
+			if(kind == "Custom") {
+				Erase(widget, "Label", "UseUnderline", "Icon", "UseStock", "StockId", "label");
+				Write(widget, "Type", kind);
+				return;
+			}
 			bool isStock = widget.Value("Type") == "StockItem";
 			Write(widget, "Type", kind);
 			if(kind == "StockItem") {
@@ -276,6 +288,28 @@ namespace SteticDesigner.Core
 				Erase(widget, "Icon");
 		}
 
+		/// <summary>A check button without its text gets an empty place for other contents.</summary>
+		private void ShowLabel(XmlElement widget, bool show)
+		{
+			if(show == (widget.Value("HasLabel") != "False"))
+				return;
+			if(show)
+				DropContents(widget);
+			Write(widget, "HasLabel", show ? "True" : "False");
+			if(!show && EmptySlot.IsContainer(widget))
+				Markup.Insert(widget, NewEmpty(), null);
+			if(show && widget.Property("Label") == null)
+				Write(widget, "Label", widget.Id());
+		}
+
+		private void DropContents(XmlElement button)
+		{
+			foreach(var child in Slots(button).Where(c => c["widget"] != null))
+				Remove(child);
+			foreach(var child in Slots(button))
+				Markup.Remove(child);
+		}
+
 		/// <summary>Removes the property from the markup or returns it to the value that a new control has.</summary>
 		public void ResetProperty(string id, string name) => Change(() => {
 			var widget = Find(id);
@@ -283,7 +317,11 @@ namespace SteticDesigner.Core
 				ShowScrollbars(widget, false);
 				return;
 			}
-			if(Describe(widget)?.FindProperty(name)?.Reset is string value)
+			if(name == "HasLabel" && Is(widget, "Gtk.CheckButton")) {
+				ShowLabel(widget, true);
+				return;
+			}
+			if((Describe(widget)?.FindProperty(name)?.Reset ?? (LibraryIndex(widget, name) < 0 ? null : catalog.InitialValue(widget.Class(), name))) is string value)
 				Write(widget, name, value);
 			else
 				Erase(widget, name);
@@ -412,6 +450,10 @@ namespace SteticDesigner.Core
 		private ControlDescription Describe(XmlElement owner) =>
 			owner.LocalName == "packing" ? ControlDescription.For(catalog.FindPackingType(((XmlElement)owner.ParentNode.ParentNode).Class()), catalog) : ControlDescription.For(owner.Class(), catalog);
 
+		/// <summary>The number of a property among those that the library adds to the control, -1 for other properties.</summary>
+		private int LibraryIndex(XmlElement owner, string name) =>
+			owner.LocalName != "widget" ? -1 : catalog.LibraryProperties(owner.Class()).TakeWhile(p => p.Name != name).Count() is int index && index < catalog.LibraryProperties(owner.Class()).Count ? index : -1;
+
 		/// <summary>Writes a property where Stetic would write it. A value that Stetic leaves out is left out here too.</summary>
 		private void Write(XmlElement owner, string name, string value)
 		{
@@ -424,8 +466,11 @@ namespace SteticDesigner.Core
 			}
 			var property = owner.Property(name);
 			if(property == null) {
-				property = Markup.NewProperty(owner, name, value, known?.IsTranslatable ?? owner.LocalName == "widget" && conventions.IsTranslatable(name));
-				var before = known != null ? description.PropertyBefore(owner, name) : name == "label" ? null : conventions.PropertyBefore(owner, name);
+				int own = known == null ? LibraryIndex(owner, name) : -1;
+				bool translatable = known?.IsTranslatable ?? (own >= 0 ? catalog.LibraryProperties(owner.Class())[own].IsTranslatable : owner.LocalName == "widget" && conventions.IsTranslatable(name));
+				property = Markup.NewProperty(owner, name, value, translatable);
+				var before = known != null ? description.PropertyBefore(owner, name) : own >= 0 ? owner.Elements("property").FirstOrDefault(p => LibraryIndex(owner, p.GetAttribute("name")) > own)
+					: name == "label" ? null : conventions.PropertyBefore(owner, name);
 				if(before != null)
 					Markup.Insert(owner, property, before);
 				else
@@ -468,7 +513,7 @@ namespace SteticDesigner.Core
 		public bool Accepts(XmlElement container)
 		{
 			string type = container.Class();
-			if(!type.StartsWith("Gtk.") && !type.StartsWith("Sample.Widgets.") && !conventions.HasChildren(type) || document.FindView(type) != null)
+			if(!type.StartsWith("Gtk.") && !type.StartsWith("Sample.Widgets.") && catalog.Find(type)?.Library?.AllowsChildren != true && !conventions.HasChildren(type) || document.FindView(type) != null)
 				return false;
 			if(new[] { "Gtk.Box", "Gtk.Table", "Gtk.Notebook", "Gtk.Fixed" }.Any(t => Is(container, t)))
 				return true;
@@ -476,7 +521,7 @@ namespace SteticDesigner.Core
 			int count = Slots(container).Count(c => c["widget"] != null);
 			if(Is(container, "Gtk.Paned"))
 				return count < 2;
-			bool single = singleChild.Contains(catalog.GtkBase(container.Class())) || container == Root && Is(container, "Gtk.Window") && !Is(container, "Gtk.Dialog");
+			bool single = EmptySlot.IsOpenButton(container) || singleChild.Contains(catalog.GtkBase(container.Class())) || container == Root && Is(container, "Gtk.Window") && !Is(container, "Gtk.Dialog");
 			return single && count == 0;
 		}
 
@@ -518,6 +563,8 @@ namespace SteticDesigner.Core
 		{
 			var description = ControlDescription.For(type, catalog);
 			bool isView = document.FindView(type) != null, isOwn = description?.Name == type;
+			if(!isView && !isOwn && LibraryDescription(type) is ControlDescription.LibraryVariant variant)
+				return CreateFromLibrary(type, variant, out content);
 			if(description?.HasSample != true || isView || !isOwn && type != "Sample.Widgets.x" + description.Name.Substring(4))
 				return content = CreateOther(type, isView);
 
@@ -543,12 +590,48 @@ namespace SteticDesigner.Core
 						text.InnerText = content.Id();
 				Imitate(content);
 			}
-			if(catalog.Is(type, "Gtk.RadioButton") && LastGroup() is string group) {
+			Finish(content);
+			return widget;
+		}
+
+		private void Finish(XmlElement content)
+		{
+			if(Is(content, "Gtk.RadioButton") && LastGroup() is string group) {
 				Write(content, "Group", group);
 				JoinGroup(content, group);
 			}
-			if(widget.Elements("node").Any() && !Root.Elements("action-group").Any())
+			if(content.Elements("node").Any() && !Root.Elements("action-group").Any())
 				Markup.InsertAfter(Root, Markup.New(Root, "action-group", "name", "Default"), null);
+		}
+
+		private ControlDescription.LibraryVariant LibraryDescription(string type) =>
+			catalog.Find(type)?.Library is LibraryControl library ? ControlDescription.Find(catalog.LibraryBase(type))?.InLibrary(library) : null;
+
+		/// <summary>A control of a library: what its class of GTK gives and the first values of its own properties.</summary>
+		private XmlElement CreateFromLibrary(string type, ControlDescription.LibraryVariant variant, out XmlElement content)
+		{
+			var widget = variant.NewControl(Root);
+			string known = catalog.LibraryBase(type), word = ShortName(known), name = ShortName(type);
+			content = Markup.Widgets(widget).First(w => w.Class() == known);
+			content.SetAttribute("class", type);
+			var taken = Ids();
+			foreach(var item in Markup.Widgets(widget)) {
+				string old = item.Id(), id = item == content ? UniqueId(name, true, taken) : NextId(WithoutNumber(old) == old ? old : WithoutNumber(old) + "1", taken);
+				taken.Add(id);
+				item.SetAttribute("id", id);
+				foreach(var node in item.Elements("node"))
+					node.SetAttribute("name", id);
+				// The text is the name of the control or the name of its class
+				foreach(var text in item.Elements("property").Where(p => p.GetAttribute("translatable") == "yes"))
+					text.InnerText = text.InnerText == old ? id : text.InnerText.Replace(word, name);
+			}
+			// Otherwise the generated code would create a plain combo box instead of the control and would not compile
+			if(content.Value("IsTextCombo") == "True")
+				Write(content, "IsTextCombo", "False");
+			foreach(var property in catalog.LibraryProperties(type))
+				if(content.Property(property.Name) == null && catalog.InitialValue(type, property.Name) is string value)
+					Markup.InsertAfter(content, Markup.NewProperty(content, property.Name, value), content.Elements("property").LastOrDefault());
+			Finish(content);
 			return widget;
 		}
 
@@ -564,7 +647,7 @@ namespace SteticDesigner.Core
 				Write(widget, usual.Key, usual.Value);
 		}
 
-		/// <summary>A control of a library: the original designer knows nothing about its first values.</summary>
+		/// <summary>A control about which its library says nothing.</summary>
 		private XmlElement CreateOther(string type, bool isView)
 		{
 			string id = UniqueId(ShortName(type), true);

@@ -28,7 +28,7 @@ namespace SteticDesigner.Core
 			foreach(var container in Markup.Widgets(root))
 				foreach(var child in EmptySlot.Children(container).Where(c => IsAutomatic(c) && c["widget"] != null))
 					if(IsBox(container))
-						result[child] = new bool?[] { Stretches(child, IsHorizontal(container)) };
+						result[child] = new bool?[] { Stretches(child, IsHorizontal(container), true) };
 					else if(IsTable(container))
 						result[child] = new[] { InTable(container, child, true), InTable(container, child, false) };
 			return result;
@@ -61,8 +61,8 @@ namespace SteticDesigner.Core
 		private bool IsHorizontal(XmlElement widget) => catalog.Is(widget.Class(), "Gtk.HBox");
 		private bool IsTable(XmlElement widget) => catalog.Is(widget.Class(), "Gtk.Table");
 
-		/// <summary>An empty place always stretches.</summary>
-		private bool Stretches(XmlElement child, bool horizontal)
+		/// <summary>An empty place always stretches. A new menu bar is selected while a box decides about it, and a selected one does not stretch.</summary>
+		private bool Stretches(XmlElement child, bool horizontal, bool inBox = false)
 		{
 			var widget = child["widget"];
 			if(widget == null)
@@ -70,10 +70,15 @@ namespace SteticDesigner.Core
 			string axis = horizontal ? "H" : "V", type = widget.Class();
 			var description = ControlDescription.For(type, catalog);
 			string own = description?.Name ?? "";
-			if(!EmptySlot.IsContainer(widget)) {
+			var library = own == type ? null : catalog.Find(type)?.Library;
+			if(!EmptySlot.IsContainer(widget) || own == "Gtk.Statusbar") {
+				if(own != type && widget.Value("HasLabel") == "False")
+					return true;
+				if(own != type && own != "Gtk.Bin" && library != null && description.InLibrary(library) is ControlDescription.LibraryVariant variant)
+					return (inBox ? variant.Stretch : variant.StretchInTable).Contains(axis);
 				if(own == "Gtk.Toolbar" || own == "Gtk.ScrolledWindow")
 					return own == "Gtk.ScrolledWindow" || (widget.Value("Orientation") != "Vertical") == horizontal;
-				return own == type ? description.Stretch.Contains(axis) : conventions.UsuallyStretches(type, horizontal);
+				return own == type ? (inBox ? description.Stretch : description.StretchInTable).Contains(axis) : conventions.UsuallyStretches(type, horizontal);
 			}
 			switch(own) {
 				case "Gtk.Notebook":
@@ -81,20 +86,26 @@ namespace SteticDesigner.Core
 				case "Gtk.Table":
 					return TableStretches(widget, horizontal);
 				case "Gtk.ScrolledWindow":
-					return true;
+					// Stetic knows that a container always stretches only for the classes of GTK themselves
+					if(library == null)
+						return true;
+					break;
 				case "Gtk.HPaned":
 				case "Gtk.HButtonBox":
-					if(horizontal)
+					if(horizontal && library == null)
 						return true;
 					break;
 				case "Gtk.VPaned":
 				case "Gtk.VButtonBox":
-					if(!horizontal)
+					if(!horizontal && library == null)
 						return true;
 					break;
 			}
 			// Along the container one stretching element is enough, across it all of them have to stretch. Only HBox counts as a horizontal one
 			var children = widget.Elements("child").Where(c => !c.HasAttribute("internal-child")).ToList();
+			// The button whose text has just been taken away has no place yet
+			if(children.Count == 0 && EmptySlot.IsOpenButton(widget))
+				return widget.Value("Type") != "Custom";
 			return IsHorizontal(widget) == horizontal ? children.Any(c => Stretches(c, horizontal)) : children.All(c => Stretches(c, horizontal));
 		}
 

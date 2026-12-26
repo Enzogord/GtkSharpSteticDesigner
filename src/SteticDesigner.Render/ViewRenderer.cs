@@ -409,6 +409,8 @@ namespace SteticDesigner.Render
 		private Gtk.Widget AddEmpty(Gtk.Container parent, EmptySlot slot)
 		{
 			// A composite control may fill the slot with its own contents
+			if(parent is Gtk.CheckButton check && check.Child != null)
+				check.Remove(check.Child);
 			if(parent is Gtk.Bin bin && bin.Child != null)
 				return null;
 			var area = CreateEmpty(slot);

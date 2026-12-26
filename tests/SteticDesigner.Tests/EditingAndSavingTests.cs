@@ -284,6 +284,23 @@ namespace SteticDesigner.Tests
 			Assert.That(model.Root.All().Any(n => n.IsEmpty) || model.Picture.Elements.Any(e => EmptySlot.IsSlot(e.Id)), Is.False);
 		}
 
+		[TestCase("Gtk.Button", "Type", "Custom"), TestCase("Gtk.CheckButton", "HasLabel", "False")]
+		public async Task ContentsOfButtonsAreDrawn(string type, string property, string value)
+		{
+			await Add(type);
+			string id = model.Selected.Id;
+			await model.EditAsync(e => {
+				e.SetProperty(id, property, value);
+				return id;
+			});
+			Assert.That(model.Picture.Elements.Single(e => e.Id == id + "/0").Width, Is.GreaterThanOrEqualTo(20));
+			await model.EditAsync(e => e.Add("Gtk.Entry", id + "/0"));
+			var entry = model.Picture.Elements.Single(e => e.Id == "entry1");
+			Assert.That(entry.Width, Is.GreaterThan(20));
+			Assert.That(model.Picture.ElementAt(entry.X + entry.Width / 2, entry.Y + entry.Height / 2), Is.EqualTo("entry1"));
+			Assert.That(model.Error, Is.Empty);
+		}
+
 		[Test]
 		public async Task TableCellsAreEmptyPlaces()
 		{

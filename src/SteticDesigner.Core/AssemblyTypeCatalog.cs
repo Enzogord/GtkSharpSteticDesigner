@@ -19,12 +19,14 @@ namespace SteticDesigner.Core
 		private readonly List<Assembly> assemblies = new List<Assembly>();
 		private readonly Resolver resolver;
 		private readonly Dictionary<string, ToolboxEntry> toolbox = new Dictionary<string, ToolboxEntry>();
+		private readonly HashSet<Assembly> described = new HashSet<Assembly>();
 		private readonly Dictionary<string, byte[]> icons = new Dictionary<string, byte[]>();
 
 		private sealed class ToolboxEntry
 		{
 			public Assembly Assembly;
 			public string Category, Icon;
+			public LibraryControl Control;
 		}
 
 		public AssemblyTypeCatalog(IEnumerable<string> gtkAssemblies, IEnumerable<string> libraries, IEnumerable<string> searchDirectories)
@@ -52,9 +54,63 @@ namespace SteticDesigner.Core
 			} catch(XmlException) {
 				return;
 			}
-			foreach(var item in xml.GetElementsByTagName("object").OfType<XmlElement>())
-				toolbox[item.GetAttribute("type")] = new ToolboxEntry { Assembly = assembly, Category = item.GetAttribute("palette-category"), Icon = item.GetAttribute("icon") };
+			described.Add(assembly);
+			foreach(var item in xml.GetElementsByTagName("object").OfType<XmlElement>()) {
+				string children = item.GetAttribute("allow-children");
+				var control = item.GetAttribute("base-type").Length == 0 ? null : new LibraryControl { Base = item.GetAttribute("base-type"), AllowsChildren = children != "false" && children != "no" };
+				control?.Properties.AddRange((item["itemgroups"]?.GetElementsByTagName("property").OfType<XmlElement>() ?? new XmlElement[0]).Select(p =>
+					new LibraryControl.Property { Name = p.GetAttribute("name"), IsTranslatable = p.HasAttribute("translatable") }));
+				toolbox[item.GetAttribute("type")] = new ToolboxEntry { Assembly = assembly, Category = item.GetAttribute("palette-category"), Icon = item.GetAttribute("icon"), Control = control };
+			}
 		}
+
+		#region Libraries without a description
+
+		private static readonly HashSet<string> editable = new HashSet<string>(("Boolean Char SByte Byte Int16 UInt16 Int32 UInt32 Int64 UInt64 Decimal Single Double DateTime String String[] TimeSpan").Split(' ').Select(t => "System." + t)) { "Gtk.Adjustment" };
+
+		private static IEnumerable<CustomAttributeData> Attributes(MemberInfo member, string name) =>
+			member.GetCustomAttributesData().Where(a => a.AttributeType.FullName == "System.ComponentModel." + name + "Attribute" && a.ConstructorArguments.Count > 0);
+
+		private static bool Flag(MemberInfo member, string name, bool other) => Attributes(member, name).Select(a => a.ConstructorArguments[0].Value).OfType<bool>().DefaultIfEmpty(other).Last();
+
+		private bool IsGtk(Assembly assembly) => assembly.GetName().Name.EndsWith("-sharp");
+
+		/// <summary>The control as Stetic itself describes it by the attributes of the class. Null if the class is not meant for the palette.</summary>
+		private LibraryControl Reflect(Type type)
+		{
+			if(IsGtk(type.Assembly) || described.Contains(type.Assembly) || type.IsAbstract || !type.IsClass || !assemblies.Contains(type.Assembly))
+				return null;
+			try {
+				var mark = Attributes(type, "ToolboxItem").LastOrDefault()?.ConstructorArguments[0];
+				if(mark != null && (mark.Value.Value == null || mark.Value.Value is false))
+					return null;
+				if(mark == null && (type.BaseType == null || type.BaseType.Assembly == type.Assembly || Find(type.BaseType.FullName)?.Library == null))
+					return null;
+				var control = new LibraryControl();
+				var groups = new List<KeyValuePair<string, List<LibraryControl.Property>>>();
+				for(var level = type; level != null; level = level.BaseType) {
+					if(level != type && (IsGtk(level.Assembly) || Find(level.FullName)?.Library != null)) {
+						control.Base = level.FullName;
+						break;
+					}
+					foreach(var property in level.GetProperties(Declared).Where(p => p.GetGetMethod() != null && p.GetSetMethod() != null && p.GetIndexParameters().Length == 0 && editable.Contains(TryName(() => p.PropertyType) ?? ""))) {
+						if(!Flag(property, "Browsable", true))
+							continue;
+						string category = Attributes(property, "Category").Select(a => a.ConstructorArguments[0].Value as string).LastOrDefault() ?? "";
+						if(groups.All(g => g.Key != category))
+							groups.Add(new KeyValuePair<string, List<LibraryControl.Property>>(category, new List<LibraryControl.Property>()));
+						groups.First(g => g.Key == category).Value.Add(new LibraryControl.Property { Name = property.Name, IsTranslatable = Flag(property, "Localizable", false) });
+					}
+				}
+				control.Properties.AddRange(groups.SelectMany(g => g.Value));
+				return control.Base == null ? null : control;
+			} catch(FileNotFoundException) {
+				// The attributes or a base class come from an assembly that is not available
+				return null;
+			}
+		}
+
+		#endregion
 
 		public override SteticDocument BuiltMarkup(string name)
 		{
@@ -122,6 +178,7 @@ namespace SteticDesigner.Core
 				}
 				return result;
 			}
+			result.Library = toolbox.TryGetValue(name, out entry) && entry.Assembly == type.Assembly ? entry.Control : Reflect(type);
 			result.HasDefaultConstructor = type.GetConstructors().Any(c => c.GetParameters().All(p => p.IsOptional));
 			foreach(var property in type.GetProperties(Declared).Where(p => p.GetIndexParameters().Length == 0)) {
 				string propertyType = TryName(() => property.PropertyType);

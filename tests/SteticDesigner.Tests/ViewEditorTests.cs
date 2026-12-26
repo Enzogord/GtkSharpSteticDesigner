@@ -147,6 +147,44 @@ namespace SteticDesigner.Tests
 		private string Children(string id) => string.Join(" ", editor.Find(id).Elements("child").Select(c => c["widget"]?.Id() ?? "_"));
 		private string Pack(string id, string name) => ((XmlElement)editor.Find(id).ParentNode)["packing"]?.Value(name);
 		private string Names(string id) => string.Join(" ", editor.Find(id).Elements("property").Select(p => p.GetAttribute("name")));
+
+		[TestCase("Gtk.Button"), TestCase("Gtk.ToggleButton")]
+		public void ButtonTakesContentsInsteadOfText(string type)
+		{
+			string id = editor.Add(type, "a", Place.After);
+			Assert.That(editor.Accepts(editor.Find(id)), Is.False);
+			editor.SetProperty(id, "Type", "Custom");
+			Assert.That(Names(id), Is.EqualTo("MemberName CanFocus Type"));
+			Assert.That(EmptySlot.Of(editor.Find(id)).Single().Id, Is.EqualTo(id + "/0"));
+			string box = editor.Add("Gtk.HBox", id + "/0"), image = editor.Add("Gtk.Image", box + "/0");
+			Assert.That(Children(id), Is.EqualTo(box));
+			Assert.That(editor.Accepts(editor.Find(id)), Is.False);
+			Assert.That(ViewCodeGenerator.Generate(view.Element, catalog).Code, Does.Contain($"this.{id}.Add(this.{box});"));
+			editor.Delete(box);
+			Assert.That(Children(id), Is.EqualTo("_"));
+			editor.Add("Gtk.Entry", id + "/0");
+			editor.SetProperty(id, "Type", "TextOnly");
+			Assert.That(Children(id), Is.Empty);
+			Assert.That(editor.Find(id).Value("Label"), Is.EqualTo(id));
+		}
+
+		[TestCase("Gtk.CheckButton"), TestCase("Gtk.RadioButton")]
+		public void CheckButtonTakesContentsInsteadOfLabel(string type)
+		{
+			string id = editor.Add(type, "a", Place.After);
+			editor.SetProperty(id, "Label", "Text");
+			editor.SetProperty(id, "HasLabel", "False");
+			Assert.That(Children(id), Is.EqualTo("_"));
+			Assert.That(Pack(id, "Expand"), Is.Not.EqualTo("False"), "an empty place stretches");
+			string image = editor.Add("Gtk.Image", id + "/0");
+			Assert.That(Children(id), Is.EqualTo(image));
+			Assert.That(Pack(id, "Expand"), Is.EqualTo("False"));
+			Assert.That(ViewCodeGenerator.Generate(view.Element, catalog).Code, Does.Contain($"this.{id}.Remove(this.{id}.Child);"));
+			editor.SetProperty(id, "HasLabel", "True");
+			Assert.That(Children(id), Is.Empty);
+			Assert.That(editor.Find(id).Value("Label"), Is.EqualTo("Text"));
+		}
+
 		private void Fails(TestDelegate edit, string part)
 		{
 			string before = view.Element.OuterXml;
@@ -538,6 +576,88 @@ namespace SteticDesigner.Tests
 			Assert.That(Get(PropertyGroup.Packing, "Expand").Value, Is.EqualTo("False"));
 			Assert.That(Get(PropertyGroup.Event, "Clicked").IsUsual);
 			Assert.That(list.Select(e => e.Name), Does.Not.Contain("MemberName").And.Not.Contain("AutoSize"));
+		}
+	}
+
+	/// <summary>Controls of a library that tells Stetic about them.</summary>
+	public class LibraryControlTests
+	{
+		private const string Library = "T|My.Gauge|Gtk.DrawingArea|0|1|\nL|Gtk.DrawingArea|0\nS|Level|0\nS|Caption|1\nS|Kind|0\nS|Shadow|0\nS|IsOn|0\nS|Total|0\n"
+			+ "P|Caption|System.String|1\nP|IsOn|System.Boolean|1\nP|Kind|My.Kind|1\nP|Level|System.Int32|1\nP|Shadow|Gtk.ShadowType|1\nP|Total|System.Int32|0\n"
+			+ "T|My.Kind|System.Enum|1|0|\nV|First|0\n"
+			+ "T|My.Special|My.Gauge|0|1|\nL|My.Gauge|0\nS|Date|0\nP|Date|System.DateTime|1\n"
+			+ "T|My.Holder|Gtk.EventBox|0|1|\nL|Gtk.EventBox|1\n"
+			+ "T|My.Closed|Gtk.EventBox|0|1|\nL|Gtk.EventBox|0\n"
+			+ "T|My.List|Gtk.ComboBox|0|1|\nL|Gtk.ComboBox|0\n"
+			+ "T|My.Press|Gtk.Button|0|1|\nL|Gtk.Button|0\n";
+
+		private TypeCatalog catalog;
+		private SteticDocument document;
+		private ViewEditor editor;
+
+		[SetUp]
+		public void SetUp()
+		{
+			catalog = new SnapshotTypeCatalog(new System.IO.StringReader(Fixture.Get("Sample").Text("types.txt") + Library));
+			document = SteticDocument.Parse("<stetic-interface><widget class=\"Gtk.Bin\" id=\"My.View\" design-size=\"300 200\"><property name=\"MemberName\" /><child><widget class=\"Gtk.VBox\" id=\"box\"><property name=\"MemberName\" /></widget></child></widget></stetic-interface>");
+			editor = new ViewEditor(document, document.Views[0], catalog, new Conventions(document, catalog));
+		}
+
+		private string Values(string id) => string.Join(" ", editor.Find(id).Elements("property").Skip(1).Select(p => p.GetAttribute("name") + "=" + p.InnerText + (p.HasAttribute("translatable") ? "~" : "")));
+
+		[Test]
+		public void FirstValuesAreThoseOfStetic()
+		{
+			Assert.That(editor.Add("My.Gauge", "box"), Is.EqualTo("gauge1"));
+			Assert.That(Values("gauge1"), Is.EqualTo("Level=0 Shadow=None IsOn=False"), "texts, unknown types and properties without a setter are not written");
+			editor.Add("My.Special", "box");
+			Assert.That(Values("special1"), Is.EqualTo("Level=0 Shadow=None IsOn=False Date=0"));
+			editor.Add("My.Press", "box");
+			Assert.That(Values("press1"), Is.EqualTo("CanFocus=True Type=TextOnly Label=press~ UseUnderline=True"));
+			editor.Add("My.List", "box");
+			Assert.That(Values("list1"), Does.StartWith("IsTextCombo=False"));
+			Assert.That(ViewCodeGenerator.Generate(document.Views[0].Element, catalog).Code, Does.Contain("this.list1 = new global::My.List();"));
+		}
+
+		[Test]
+		public void PropertiesKeepTheirOrderAndReset()
+		{
+			editor.Add("My.Gauge", "box");
+			editor.SetProperty("gauge1", "Caption", "Text");
+			editor.SetProperty("gauge1", "Level", "5");
+			editor.SetProperty("gauge1", "Tooltip", "Hint");
+			Assert.That(Values("gauge1"), Is.EqualTo("Tooltip=Hint~ Level=5 Caption=Text~ Shadow=None IsOn=False"));
+			editor.SetProperty("gauge1", "Level", "0", true);
+			Assert.That(Values("gauge1"), Does.Contain("Level=0"), "Stetic writes the default value too");
+			editor.SetProperty("gauge1", "Level", "7");
+			editor.ResetProperty("gauge1", "Level");
+			editor.ResetProperty("gauge1", "Caption");
+			Assert.That(Values("gauge1"), Is.EqualTo("Tooltip=Hint~ Level=0 Shadow=None IsOn=False"));
+		}
+
+		[Test]
+		public void LibraryDecidesAboutContents()
+		{
+			editor.Add("My.Holder", "box");
+			editor.Add("My.Closed", "box");
+			Assert.That(editor.Accepts(editor.Find("holder1")) && !editor.Accepts(editor.Find("closed1")));
+			editor.Add("Gtk.Label", "holder1/0");
+			editor.Delete("label1");
+			Assert.That(EmptySlot.Of(editor.Find("holder1")).Count, Is.EqualTo(1));
+			Assert.That(EmptySlot.Of(editor.Find("closed1")), Is.Empty);
+		}
+
+		[Test]
+		public void SnapshotKeepsTheLibrary()
+		{
+			foreach(var line in Library.Split('\n').Where(l => l.StartsWith("T|")))
+				catalog.Find(line.Split('|')[1]);
+			var writer = new System.IO.StringWriter();
+			catalog.WriteSnapshot(writer);
+			var copy = new SnapshotTypeCatalog(new System.IO.StringReader(writer.ToString()));
+			Assert.That(copy.LibraryProperties("My.Special").Select(p => p.Name + p.IsTranslatable), Is.EqualTo(new[] { "LevelFalse", "CaptionTrue", "KindFalse", "ShadowFalse", "IsOnFalse", "DateFalse" }));
+			Assert.That(copy.LibraryBase("My.Special"), Is.EqualTo("Gtk.DrawingArea"));
+			Assert.That(copy.LibraryBase("Gtk.Label"), Is.Null);
 		}
 	}
 

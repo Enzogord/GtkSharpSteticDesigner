@@ -69,12 +69,14 @@ namespace SteticDesigner.Core
 			if(catalog.Is(type, "Gtk.RadioButton"))
 				Add("Group", PropertyKind.Choice, Markup.Widgets(root).Select(w => w.Value("Group")).Where(g => g != null).Distinct().ToArray());
 			else if(catalog.Is(type, "Gtk.Button") && !catalog.Is(type, "Gtk.CheckButton")) {
-				Add("Type", PropertyKind.Choice, "TextOnly", "TextAndIcon", "StockItem");
+				Add("Type", PropertyKind.Choice, "TextOnly", "TextAndIcon", "StockItem", "Custom");
 				Add("Icon", PropertyKind.Image);
 				Add("StockId", PropertyKind.Text);
 				if((widget.ParentNode?.ParentNode as XmlElement)?.ParentNode is XmlElement holder && holder.GetAttribute("internal-child") == "ActionArea")
 					Add("ResponseId", PropertyKind.Text);
 			}
+			if(catalog.Is(type, "Gtk.CheckButton"))
+				Add("HasLabel", PropertyKind.Flag);
 			if(catalog.Is(type, "Gtk.ComboBox") && widget.Value("IsTextCombo") == "True")
 				Add("Items", PropertyKind.Text);
 			if(catalog.FindProperty(type, "Adjustment") != null && (catalog.Is(type, "Gtk.Range") || catalog.Is(type, "Gtk.SpinButton")))

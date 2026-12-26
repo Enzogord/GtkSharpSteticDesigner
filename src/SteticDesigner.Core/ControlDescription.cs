@@ -37,14 +37,35 @@ namespace SteticDesigner.Core
 			}
 		}
 
+		/// <summary>What a control of a library takes from this class.</summary>
+		public sealed class LibraryVariant
+		{
+			private readonly XmlElement sample;
+
+			internal LibraryVariant(XmlElement xml)
+			{
+				Stretch = xml.GetAttribute("stretch");
+				StretchInTable = xml.HasAttribute("table") ? xml.GetAttribute("table") : Stretch;
+				sample = xml["widget"];
+			}
+
+			public string Stretch { get; }
+			public string StretchInTable { get; }
+			public XmlElement NewControl(XmlElement near) => (XmlElement)near.OwnerDocument.ImportNode(sample, true);
+		}
+
 		private static readonly Lazy<Dictionary<string, ControlDescription>> all = new Lazy<Dictionary<string, ControlDescription>>(Load);
 		private readonly Dictionary<string, Property> properties;
 		private readonly XmlElement sample;
+		private readonly LibraryVariant open, closed;
 
 		private ControlDescription(XmlElement xml)
 		{
 			Name = xml.GetAttribute("name");
 			Stretch = xml.GetAttribute("stretch");
+			StretchInTable = xml.HasAttribute("table") ? xml.GetAttribute("table") : Stretch;
+			open = xml["open"] == null ? null : new LibraryVariant(xml["open"]);
+			closed = xml["closed"] == null ? null : new LibraryVariant(xml["closed"]);
 			properties = xml.Elements("property").Select((p, i) => new Property {
 				Name = p.GetAttribute("name"), Type = p.GetAttribute("type"), IsTranslatable = p.HasAttribute("translatable"), Default = p.HasAttribute("default") ? p.GetAttribute("default") : null,
 				Reset = p.HasAttribute("reset") ? p.GetAttribute("reset") : null, Index = i
@@ -55,6 +76,8 @@ namespace SteticDesigner.Core
 		public string Name { get; }
 		/// <summary>The directions in which a new control takes the free space: "H", "V", "HV" or nothing.</summary>
 		public string Stretch { get; }
+		/// <summary>The same in a cell of a table and in nested containers. Only an empty menu bar has a difference.</summary>
+		public string StretchInTable { get; }
 		public bool HasSample => sample != null;
 
 		private static Dictionary<string, ControlDescription> Load()
@@ -70,6 +93,9 @@ namespace SteticDesigner.Core
 		/// <summary>The description of the class or of its nearest base class.</summary>
 		public static ControlDescription For(string type, TypeCatalog catalog) =>
 			Find(type) ?? catalog.Chain(type).Select(t => Find(t.Name)).FirstOrDefault(d => d != null);
+
+		/// <summary>What a control of a library made from this class looks like, null if it is not known.</summary>
+		public LibraryVariant InLibrary(LibraryControl control) => control.AllowsChildren ? open : closed;
 
 		public Property FindProperty(string name) => properties.TryGetValue(name, out var result) ? result : null;
 

@@ -13,6 +13,22 @@ namespace SteticDesigner.Core
 		public bool CanWrite;
 	}
 
+	/// <summary>What a control library tells Stetic about its control.</summary>
+	public sealed class LibraryControl
+	{
+		public sealed class Property
+		{
+			public string Name;
+			public bool IsTranslatable;
+		}
+
+		/// <summary>The class whose behaviour and properties the control takes.</summary>
+		public string Base;
+		public bool AllowsChildren;
+		/// <summary>Own properties in the order in which Stetic writes them.</summary>
+		public readonly List<Property> Properties = new List<Property>();
+	}
+
 	/// <summary>What the generator needs to know about a type. Does not depend on a loaded GTK.</summary>
 	public sealed class CatalogType
 	{
@@ -25,6 +41,8 @@ namespace SteticDesigner.Core
 		public string PackingType;
 		/// <summary>The palette group from the Category attribute of the class itself.</summary>
 		public string Category;
+		/// <summary>Null for the controls of GTK and for the classes that Stetic does not offer.</summary>
+		public LibraryControl Library;
 		public readonly Dictionary<string, CatalogProperty> Properties = new Dictionary<string, CatalogProperty>();
 		/// <summary>Event name and handler type in C# notation.</summary>
 		public readonly Dictionary<string, string> Events = new Dictionary<string, string>();
@@ -65,6 +83,45 @@ namespace SteticDesigner.Core
 		public CatalogProperty FindProperty(string type, string property) =>
 			Chain(type).Select(t => t.Properties.TryGetValue(property, out var p) ? p : null).FirstOrDefault(p => p != null);
 
+		/// <summary>The class of GTK from which Stetic makes a control of a library, null for other classes.</summary>
+		public string LibraryBase(string type)
+		{
+			string name = type;
+			for(int i = 0; i < 50 && Find(name)?.Library is LibraryControl library; i++)
+				name = library.Base;
+			return name != type && name != null && name.StartsWith("Gtk.") ? name : null;
+		}
+
+		/// <summary>The properties that a control has besides those of GTK, in the order of the markup.</summary>
+		public IReadOnlyList<LibraryControl.Property> LibraryProperties(string type)
+		{
+			var levels = new List<IEnumerable<LibraryControl.Property>>();
+			for(string name = type; levels.Count < 50 && Find(name)?.Library is LibraryControl library; name = library.Base)
+				levels.Insert(0, library.Properties);
+			return levels.SelectMany(l => l).GroupBy(p => p.Name).Select(g => g.First()).Where(p => FindProperty(type, p.Name)?.CanWrite == true).ToList();
+		}
+
+		/// <summary>
+		/// The value that Stetic writes for a property of a library until it is changed. Null if nothing is written: for texts and objects,
+		/// and for the types of the library itself, which Stetic does not know.
+		/// </summary>
+		public string InitialValue(string type, string property)
+		{
+			string name = FindProperty(type, property)?.Type;
+			switch(name) {
+				case "System.Boolean":
+					return "False";
+				case "System.Guid":
+					return Guid.Empty.ToString();
+				case "System.SByte": case "System.Byte": case "System.Int16": case "System.UInt16": case "System.Int32": case "System.UInt32": case "System.Int64": case "System.UInt64":
+				case "System.Single": case "System.Double": case "System.Decimal": case "System.DateTime": case "System.TimeSpan":
+					return "0";
+			}
+			if(name == null || !name.StartsWith("System.") && !new[] { "Gtk", "Gdk", "Pango", "Atk", "GLib" }.Contains(name.Substring(0, Math.Max(0, name.LastIndexOf('.')))) || Find(name)?.IsEnum != true)
+				return null;
+			return Find(name).EnumValues.Where(v => v.Value == 0).Select(v => v.Key).FirstOrDefault() ?? "0";
+		}
+
 		public string FindEvent(string type, string name) =>
 			Chain(type).Select(t => t.Events.TryGetValue(name, out var e) ? e : null).FirstOrDefault(e => e != null);
 
@@ -78,6 +135,11 @@ namespace SteticDesigner.Core
 		{
 			foreach(var type in types.Values.Where(t => t != null).OrderBy(t => t.Name, StringComparer.Ordinal)) {
 				writer.Write("T|{0}|{1}|{2}|{3}|{4}{5}\n", type.Name, type.Base, type.IsEnum ? 1 : 0, type.HasDefaultConstructor ? 1 : 0, type.PackingType, type.Category == null ? "" : "|" + type.Category);
+				if(type.Library != null) {
+					writer.Write("L|{0}|{1}\n", type.Library.Base, type.Library.AllowsChildren ? 1 : 0);
+					foreach(var p in type.Library.Properties)
+						writer.Write("S|{0}|{1}\n", p.Name, p.IsTranslatable ? 1 : 0);
+				}
 				foreach(var p in type.Properties.Values.OrderBy(p => p.Name, StringComparer.Ordinal))
 					writer.Write("P|{0}|{1}|{2}\n", p.Name, p.Type, p.CanWrite ? 1 : 0);
 				foreach(var e in type.Events.OrderBy(e => e.Key, StringComparer.Ordinal))
@@ -104,6 +166,12 @@ namespace SteticDesigner.Core
 					case "T":
 						current = new CatalogType { Name = f[1], Base = Text(2), IsEnum = f[3] == "1", HasDefaultConstructor = f[4] == "1", PackingType = Text(5), Category = f.Length > 6 ? Text(6) : null };
 						all[current.Name] = current;
+						break;
+					case "L":
+						current.Library = new LibraryControl { Base = f[1], AllowsChildren = f[2] == "1" };
+						break;
+					case "S":
+						current.Library.Properties.Add(new LibraryControl.Property { Name = f[1], IsTranslatable = f[2] == "1" });
 						break;
 					case "P":
 						current.Properties[f[1]] = new CatalogProperty { Name = f[1], Type = f[2], CanWrite = f[3] == "1" };

@@ -142,9 +142,9 @@ namespace SteticDesigner.Core
 		private static string Value(XmlElement element, string name) => Property(element, name)?.InnerText;
 		private static string Class(XmlElement widget) => widget.GetAttribute("class");
 
-		/// <summary>Stetic creates the Viewport inside a ScrolledWindow itself and does not let it be selected.</summary>
+		/// <summary>Stetic does not let viewports be selected, so they have no name in the code.</summary>
 		private bool IsUnselectable(XmlElement widget) =>
-			widget != root && Class(widget) == "Gtk.Viewport" && widget.ParentNode?.ParentNode is XmlElement parent && catalog.Is(Class(parent), "Gtk.ScrolledWindow");
+			widget != root && catalog.Is(Class(widget), "Gtk.Viewport");
 
 		private string[][] ConstructorArguments(string type)
 		{
