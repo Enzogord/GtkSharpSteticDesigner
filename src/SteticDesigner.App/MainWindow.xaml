@@ -316,7 +316,6 @@
         </TabItem>
         <TabItem x:Name="ControlsPage" Header="Controls">
           <DockPanel Margin="4">
-            <TextBlock DockPanel.Dock="Top" Text="Drag a control onto the picture, or over the Structure tab and onto the tree. A double click adds it to the selected element." TextWrapping="Wrap" Margin="0,0,0,6" />
             <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Find a control" />
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
               <TextBlock Text="Groups" VerticalAlignment="Center" Margin="0,0,6,0" />
