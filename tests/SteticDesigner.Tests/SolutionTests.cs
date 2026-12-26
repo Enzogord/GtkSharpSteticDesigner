@@ -791,6 +791,19 @@ namespace SteticDesigner.Tests
 				var arrows = AllVisuals(list).OfType<System.Windows.Controls.Primitives.ToggleButton>().ToList();
 				Assert.That(arrows.SelectMany(AllVisuals).OfType<System.Windows.Controls.TextBlock>(), Is.Empty, "the name is not a part of the arrow");
 				RightClick("App");
+				// The mouse over a row is the same for a project and a view
+				var mouseOver = (DependencyPropertyKey)typeof(UIElement).GetField("IsMouseOverPropertyKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+				string Colors(DependencyObject row) => AllVisuals(row).OfType<System.Windows.Controls.Border>().Select(b => b.Background + " " + b.BorderBrush).First();
+				var project = AllVisuals(list).OfType<System.Windows.Controls.Border>().Single(b => b.Name == "Row" && ((System.Windows.Data.CollectionViewGroup)b.DataContext).Name == lib);
+				var usual = (UIElement)list.ItemContainerGenerator.ContainerFromItem(Item("Lib.Panel"));
+				Assert.That(Colors(project), Is.EqualTo("#00FFFFFF #00FFFFFF"));
+				project.SetValue(mouseOver, true);
+				usual.SetValue(mouseOver, true);
+				Assert.That(Colors(project), Is.EqualTo(Colors(usual)).And.Not.EqualTo("#00FFFFFF #00FFFFFF"));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "project-hover.png"));
+				project.ClearValue(mouseOver);
+				usual.ClearValue(mouseOver);
+				Assert.That(Colors(project), Is.EqualTo("#00FFFFFF #00FFFFFF"));
 				var arrow = arrows.Single(a => ((System.Windows.Data.CollectionViewGroup)a.DataContext).Name == lib);
 				Mouse(AllVisuals(arrow).OfType<System.Windows.Shapes.Path>().Single(), System.Windows.Input.MouseButton.Left, true);
 				Assert.That(Projects(), Is.EqualTo("App"), "the arrow does not select");

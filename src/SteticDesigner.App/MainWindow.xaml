@@ -89,13 +89,18 @@
         <Setter.Value>
           <ControlTemplate TargetType="Expander">
             <DockPanel>
-              <DockPanel DockPanel.Dock="Top">
-                <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Template="{StaticResource ArrowButton}" AutomationProperties.Name="{Binding Name.Name, StringFormat=Expand {0}}" />
-                <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
-              </DockPanel>
+              <Border x:Name="Row" DockPanel.Dock="Top" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                <DockPanel>
+                  <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Template="{StaticResource ArrowButton}" AutomationProperties.Name="{Binding Name.Name, StringFormat=Expand {0}}" />
+                  <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
               <ContentPresenter x:Name="Contents" Visibility="Collapsed" />
             </DockPanel>
             <ControlTemplate.Triggers>
+              <!-- The colors of the rows of a list -->
+              <Trigger SourceName="Row" Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#1F26A0DA" /><Setter TargetName="Row" Property="BorderBrush" Value="#A826A0DA" /></Trigger>
+              <DataTrigger Binding="{Binding Name.IsSelected}" Value="True"><Setter TargetName="Row" Property="Background" Value="#3D26A0DA" /><Setter TargetName="Row" Property="BorderBrush" Value="#26A0DA" /></DataTrigger>
               <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Contents" Property="Visibility" Value="Visible" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -121,18 +126,12 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="GroupItem">
-            <Grid Margin="0,1">
-              <Border x:Name="Frame" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=Title}" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" />
-              <Expander Style="{StaticResource ProjectExpander}" IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}">
-                <Expander.Header>
-                  <TextBlock x:Name="Title" Padding="0,3" FontWeight="SemiBold"><Run Text="{Binding Name.Name, Mode=OneWay}" /> <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=({0})}" Foreground="#5F6B76" /> <Run Text="{Binding Name.Note, Mode=OneWay}" Foreground="#8A5200" FontWeight="Normal" /></TextBlock>
-                </Expander.Header>
-                <ItemsPresenter Margin="12,0,0,0" />
-              </Expander>
-            </Grid>
-            <ControlTemplate.Triggers>
-              <DataTrigger Binding="{Binding Name.IsSelected}" Value="True"><Setter TargetName="Frame" Property="Background" Value="#CBE8F6" /><Setter TargetName="Frame" Property="BorderBrush" Value="#26A0DA" /></DataTrigger>
-            </ControlTemplate.Triggers>
+            <Expander Style="{StaticResource ProjectExpander}" IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}" Margin="0,1">
+              <Expander.Header>
+                <TextBlock Padding="0,2" FontWeight="SemiBold"><Run Text="{Binding Name.Name, Mode=OneWay}" /> <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=({0})}" Foreground="#5F6B76" /> <Run Text="{Binding Name.Note, Mode=OneWay}" Foreground="#8A5200" FontWeight="Normal" /></TextBlock>
+              </Expander.Header>
+              <ItemsPresenter Margin="12,0,0,0" />
+            </Expander>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
