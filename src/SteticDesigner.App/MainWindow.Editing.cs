@@ -43,8 +43,18 @@ namespace SteticDesigner.App
 			return await model.SaveAsync();
 		}
 
-		private async void OnUndo(object sender, ExecutedRoutedEventArgs e) => await model.UndoAsync();
-		private async void OnRedo(object sender, ExecutedRoutedEventArgs e) => await model.RedoAsync();
+		private async void OnUndo(object sender, ExecutedRoutedEventArgs e)
+		{
+			CommitInput();
+			await model.UndoAsync();
+		}
+
+		private async void OnRedo(object sender, ExecutedRoutedEventArgs e)
+		{
+			CommitInput();
+			await model.RedoAsync();
+		}
+
 		private async void OnDelete(object sender, ExecutedRoutedEventArgs e) => await model.DeleteAsync();
 		private async void OnMoveUp(object sender, ExecutedRoutedEventArgs e) => await MoveAsync(-1);
 		private async void OnMoveDown(object sender, ExecutedRoutedEventArgs e) => await MoveAsync(1);
@@ -170,9 +180,10 @@ namespace SteticDesigner.App
 				await model.CommitAsync(row, dialog.Value);
 		}
 
-		private static void CommitInput()
+		/// <summary>Applies the text of the focused property field. An open menu takes only the keyboard focus from it.</summary>
+		private void CommitInput()
 		{
-			if(Keyboard.FocusedElement is TextBox box) {
+			if((Keyboard.FocusedElement as TextBox ?? FocusManager.GetFocusedElement(this) as TextBox) is TextBox box) {
 				box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
 				if(box.TemplatedParent is ComboBox combo)
 					combo.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();

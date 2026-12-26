@@ -24,7 +24,7 @@ If a view file is passed, that view opens at once. A click on the picture or on 
 Every two seconds the designer checks the opened files on disk:
 - If another program has changed `gui.stetic`, the solution or its projects, a bar at the bottom offers to reload them. Unsaved changes are kept; conflicts are shown separately. "Not now" hides the bar until the next change
 - Rebuilt libraries are picked up without asking. If that changes the generated code of some views, they are listed with the reason, for example a property that no longer exists. "Update the code" writes the new code of these views, "Dismiss" leaves the files as they are. Only changes made while the designer is open are found; `stetic check` compares everything
-- F5 re-reads everything at once
+- "Reload project" in the File menu (F5) re-reads everything at once
 
 A solution opens all its projects that have `gui.stetic`:
 - Views are listed by project, and the search covers all of them. The header of a project shows its unsaved views and the git submodule it is in

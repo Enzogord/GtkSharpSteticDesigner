@@ -32,6 +32,8 @@ namespace SteticDesigner.App
 		public MainWindow(string renderer)
 		{
 			InitializeComponent();
+			// Undo of the menu is always about the view, not about the text of the focused field
+			UndoItem.CommandTarget = RedoItem.CommandTarget = this;
 			model = new DesignerModel(new RenderClient(renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 			model.PropertyChanged += OnModelChanged;
 			model.ConfirmReplacing = update => new CodeUpdateDialog(new[] { update }, CodeQuestion.Edit) { Owner = this }.ShowDialog() == true;
@@ -298,7 +300,19 @@ namespace SteticDesigner.App
 		private async void OnEmptyClick(object sender, RoutedEventArgs e) => await model.SetShowEmptyAsync(EmptyBox.IsChecked == true);
 		private async void OnHiddenClick(object sender, RoutedEventArgs e) => await model.SetShowHiddenAsync(HiddenBox.IsChecked == true);
 
-		private async void OnRefresh(object sender, ExecutedRoutedEventArgs e) => await model.ReloadLibrariesAsync();
+		private void CanRefresh(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.OpenedFile != null;
+
+		private async void OnRefresh(object sender, ExecutedRoutedEventArgs e)
+		{
+			CommitInput();
+			await model.ReloadLibrariesAsync();
+		}
+
+		private void OnExit(object sender, RoutedEventArgs e)
+		{
+			CommitInput();
+			Close();
+		}
 
 		private async void OnOpen(object sender, ExecutedRoutedEventArgs e)
 		{

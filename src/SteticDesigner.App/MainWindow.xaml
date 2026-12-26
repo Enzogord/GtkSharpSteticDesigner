@@ -91,7 +91,7 @@
     <KeyBinding Key="Down" Modifiers="Alt" Command="ComponentCommands.MoveDown" />
   </Window.InputBindings>
   <Window.CommandBindings>
-    <CommandBinding Command="Refresh" Executed="OnRefresh" />
+    <CommandBinding Command="Refresh" CanExecute="CanRefresh" Executed="OnRefresh" />
     <CommandBinding Command="{x:Static local:MainWindow.OpenControlCommand}" CanExecute="CanOpenControl" Executed="OnOpenControl" />
     <CommandBinding Command="{x:Static local:MainWindow.BackCommand}" CanExecute="CanGoBack" Executed="OnBack" />
     <CommandBinding Command="Open" Executed="OnOpen" />
@@ -107,13 +107,21 @@
     <CommandBinding Command="ComponentCommands.MoveDown" CanExecute="CanEdit" Executed="OnMoveDown" />
   </Window.CommandBindings>
   <DockPanel>
-    <DockPanel DockPanel.Dock="Top" Margin="8" LastChildFill="False">
-      <Button Command="Open" Content="Open..." ToolTip="Ctrl+O. A solution or a project. You can also drop a file or a project folder on the window" />
+    <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="Transparent" Padding="4,2">
+      <MenuItem Header="_File">
+        <MenuItem Command="Open" Header="_Open..." InputGestureText="Ctrl+O" ToolTip="A solution or a project. You can also drop a file or a project folder on the window" />
+        <MenuItem Command="Save" Header="_Save" InputGestureText="Ctrl+S" ToolTip="Write the markup and the code of the changed views of all projects" />
+        <MenuItem Command="Refresh" Header="_Reload project" InputGestureText="F5" ToolTip="Re-read the markup, and the libraries after building the project" />
+        <Separator />
+        <MenuItem x:Name="ExitItem" Header="E_xit" InputGestureText="Alt+F4" Click="OnExit" />
+      </MenuItem>
+      <MenuItem Header="_Edit">
+        <MenuItem x:Name="UndoItem" Command="Undo" Header="_Undo" InputGestureText="Ctrl+Z" />
+        <MenuItem x:Name="RedoItem" Command="Redo" Header="_Redo" InputGestureText="Ctrl+Y" />
+      </MenuItem>
+    </Menu>
+    <DockPanel DockPanel.Dock="Top" Margin="8,4,8,8" LastChildFill="False">
       <Button x:Name="BackButton" Command="{x:Static local:MainWindow.BackCommand}" Content="← Back" ToolTip="Alt+Left. Return to the view the control was opened from" Visibility="Collapsed" />
-      <Button Command="Save" Content="Save" ToolTip="Ctrl+S. Write the markup and the code of the changed views of all projects" />
-      <Button Command="Undo" Content="Undo" ToolTip="Ctrl+Z" />
-      <Button Command="Redo" Content="Redo" ToolTip="Ctrl+Y" />
-      <Button Command="Refresh" Content="Refresh" ToolTip="F5. Re-read the markup, and the libraries after building the project" />
       <CheckBox x:Name="HiddenBox" Content="Show hidden elements" VerticalAlignment="Center" Margin="6,0" Click="OnHiddenClick" />
       <CheckBox x:Name="EmptyBox" Content="Show empty slots" IsChecked="True" VerticalAlignment="Center" Margin="6,0" Click="OnEmptyClick" ToolTip="Slots of containers that have nothing in them yet. They are not visible in the program" />
     </DockPanel>

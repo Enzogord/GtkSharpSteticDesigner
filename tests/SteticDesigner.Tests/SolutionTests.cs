@@ -460,6 +460,75 @@ namespace SteticDesigner.Tests
 			}
 		}
 
+		private static IEnumerable<DependencyObject> AllVisuals(DependencyObject from) =>
+			new[] { from }.Concat(Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(from)).SelectMany(i => AllVisuals(System.Windows.Media.VisualTreeHelper.GetChild(from, i))));
+
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void MenuRunsItsCommands()
+		{
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				opened.ConfirmReplacing = update => true;
+				System.Windows.Controls.MenuItem Item(string header) => window.MainMenu.Items.OfType<System.Windows.Controls.MenuItem>().SelectMany(m => m.Items.OfType<System.Windows.Controls.MenuItem>()).Single(i => (string)i.Header == header);
+				void Click(string header)
+				{
+					((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.MenuItemAutomationPeer(Item(header))).Invoke();
+					WindowPicture.Wait(Task.Delay(700));
+				}
+				// The items of a closed menu are not updated, so their commands are asked
+				string Enabled() => string.Join(" ", new[] { "_Open...", "_Save", "_Reload project", "E_xit", "_Undo", "_Redo" }.Where(h =>
+					!(Item(h).Command is System.Windows.Input.RoutedCommand command) || command.CanExecute(null, Item(h).CommandTarget ?? window)));
+				string Text() => opened.Details.Single(r => r.Name == "LabelProp").Value;
+
+				Assert.That(window.MainMenu.Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header), Is.EqualTo(new[] { "_File", "_Edit" }));
+				Assert.That(Enabled(), Is.EqualTo("_Open... E_xit"));
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("App.Other"));
+				WindowPicture.Wait(opened.SelectAsync("label1"));
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(Enabled(), Is.EqualTo("_Open... _Reload project E_xit"));
+				WindowPicture.Wait(opened.CommitAsync(opened.Details.Single(r => r.Name == "LabelProp"), "First"));
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(Enabled(), Is.EqualTo("_Open... _Save _Reload project E_xit _Undo"));
+
+				// The text that is still being typed is applied first, and undo takes back exactly it
+				var field = AllVisuals(window.DetailGrid).OfType<System.Windows.Controls.TextBox>().Single(b => b.DataContext is DetailRow row && row.Name == "LabelProp");
+				System.Windows.Input.FocusManager.SetFocusedElement(window, field);
+				field.Text = "Second";
+				Click("_Undo");
+				Assert.That(Text(), Is.EqualTo("First"));
+				Click("_Redo");
+				Assert.That(Text(), Is.EqualTo("Second"));
+				window.CenterTabs.SelectedIndex = 2;
+				System.Windows.Input.FocusManager.SetFocusedElement(window, window.CodeTab.Box.TextArea);
+				Click("_Undo");
+				Assert.That(Text(), Is.EqualTo("First"), "the menu also works from the text tabs");
+
+				Click("_Save");
+				Assert.That(opened.Error, Is.Empty);
+				Assert.That(File.ReadAllText(AppStetic), Does.Contain(">First<"));
+				File.WriteAllText(AppStetic, File.ReadAllText(AppStetic).Replace(">First<", ">Outside<"));
+				Click("_Reload project");
+				WindowPicture.Wait(Task.Delay(1500));
+				Assert.That(opened.Root.All().Single(n => n.Id == "label1"), Is.Not.Null);
+				WindowPicture.Wait(opened.SelectAsync("label1"));
+				Assert.That(Text(), Is.EqualTo("Outside"));
+
+				window.CenterTabs.SelectedIndex = 0;
+				WindowPicture.Wait(Task.Delay(300));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "menu.png"));
+				bool closed = false;
+				window.Closed += (s, e) => closed = true;
+				Click("E_xit");
+				Assert.That(closed);
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
 		private static void Git(string folder, string arguments)
 		{
 			var info = new ProcessStartInfo("git", "-c user.name=Test -c user.email=test@example.com -c core.autocrlf=false -c core.fsmonitor=false " + arguments) { WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
