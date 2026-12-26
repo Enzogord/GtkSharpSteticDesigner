@@ -39,7 +39,7 @@ namespace SteticDesigner.Core
 			var images = new List<ProjectImage>();
 			foreach(var item in nodes.Where(e => e.LocalName == "EmbeddedResource" && e.HasAttribute("Include"))) {
 				string Metadata(string name) => item.HasAttribute(name) ? item.GetAttribute(name) : item.ChildNodes.OfType<XmlElement>().FirstOrDefault(e => e.LocalName == name)?.InnerText;
-				string include = Unescape(item.GetAttribute("Include")).Replace('/', '\\');
+				string include = ProjectText.Unescape(item.GetAttribute("Include")).Replace('/', '\\');
 				// Wildcards and MSBuild properties cannot be resolved here
 				if(include.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || include.IndexOfAny("*?;:".ToCharArray()) >= 0 || include.Contains("$("))
 					continue;
@@ -113,29 +113,13 @@ namespace SteticDesigner.Core
 
 		private ProjectImage Image(string name, string file) => new ProjectImage { Name = name, File = file, Folder = Relative(Path.GetDirectoryName(file)) ?? "" };
 
-		/// <summary>The project text with one more line. The rest of the file is not touched, so the git history stays clean.</summary>
 		private byte[] WithItem(string include)
 		{
-			var bytes = File.ReadAllBytes(ProjectFile);
-			bool bom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-			string text = new UTF8Encoding(false, true).GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0));
-			string line = text.Contains("\r\n") ? "\r\n" : "\n";
-			string item = "<EmbeddedResource Include=\"" + SecurityElement.Escape(Escape(include)) + "\" />";
-			// Items inside comments must not be found, and the positions must stay the same
-			string visible = Regex.Replace(text, "<!--.*?-->", m => new string(' ', m.Length), RegexOptions.Singleline);
-			var items = Regex.Matches(visible, @"(?<indent>[ \t]*)<EmbeddedResource\s[^>]*?(?:/>|>.*?</EmbeddedResource\s*>)", RegexOptions.Singleline).Cast<Match>().ToList();
-			string folder = Path.GetDirectoryName(include) + "\\";
-			var after = items.LastOrDefault(m => Regex.IsMatch(m.Value, "^\\s*<EmbeddedResource\\s+Include=\"" + Regex.Escape(folder) + "[^\"\\\\]*\"")) ?? items.LastOrDefault();
-			if(after != null) {
-				text = text.Insert(after.Index + after.Length, line + after.Groups["indent"].Value + item);
-			} else {
-				int end = visible.LastIndexOf("</Project>", StringComparison.Ordinal);
-				if(end < 0)
-					throw new EditException("Could not find where to add the picture in " + ProjectFile);
-				text = text.Insert(end, "  <ItemGroup>" + line + "    " + item + line + "  </ItemGroup>" + line);
-			}
-			new XmlDocument().LoadXml(text);
-			return new UTF8Encoding(bom).GetPreamble().Concat(new UTF8Encoding(false).GetBytes(text)).ToArray();
+			string folder = Path.GetDirectoryName(include);
+			return ProjectText.WithItems(ProjectFile, "EmbeddedResource", new[] { include }, items => {
+				int same = items.ToList().FindLastIndex(i => ProjectText.FolderOf(i).Equals(folder, StringComparison.OrdinalIgnoreCase));
+				return same < 0 ? items.Count - 1 : same;
+			});
 		}
 
 		private string Relative(string path)
@@ -153,20 +137,7 @@ namespace SteticDesigner.Core
 				path = path.Substring(path.IndexOf('\\') + 1);
 			var parts = path.Split('\\');
 			return string.Join(".", new[] { rootNamespace }.Where(n => n.Length > 0)
-				.Concat(parts.Take(parts.Length - 1).Select(f => string.Join(".", f.Split('.').Select(Identifier)))).Concat(new[] { parts.Last() }));
+				.Concat(parts.Take(parts.Length - 1).Select(ProjectText.NamespaceOf)).Concat(new[] { parts.Last() }));
 		}
-
-		private static string Identifier(string name)
-		{
-			if(name.Length == 0)
-				return name;
-			string result = Regex.Replace(name, @"[^\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Cf}\p{Pc}]", "_");
-			if(!Regex.IsMatch(name, @"^[\p{L}\p{Nl}\p{Pc}]") && result[0] != '_')
-				result = "_" + result;
-			return result == "_" ? "__" : result;
-		}
-
-		private static string Escape(string text) => Regex.Replace(text, @"[%$@;'()*?]", m => "%" + ((int)m.Value[0]).ToString("x2"));
-		private static string Unescape(string text) => Regex.Replace(text, "%([0-9a-fA-F]{2})", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
 	}
 }

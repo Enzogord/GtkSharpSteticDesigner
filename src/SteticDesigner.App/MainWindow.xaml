@@ -108,6 +108,7 @@
     <KeyBinding Key="F12" Command="{x:Static local:MainWindow.OpenControlCommand}" />
     <KeyBinding Key="Left" Modifiers="Alt" Command="{x:Static local:MainWindow.BackCommand}" />
     <KeyBinding Key="O" Modifiers="Control" Command="Open" />
+    <KeyBinding Key="N" Modifiers="Control" Command="New" />
     <KeyBinding Key="F" Modifiers="Control" Command="Find" />
     <KeyBinding Key="Up" Modifiers="Alt" Command="ComponentCommands.MoveUp" />
     <KeyBinding Key="Down" Modifiers="Alt" Command="ComponentCommands.MoveDown" />
@@ -117,6 +118,7 @@
     <CommandBinding Command="{x:Static local:MainWindow.OpenControlCommand}" CanExecute="CanOpenControl" Executed="OnOpenControl" />
     <CommandBinding Command="{x:Static local:MainWindow.BackCommand}" CanExecute="CanGoBack" Executed="OnBack" />
     <CommandBinding Command="Open" Executed="OnOpen" />
+    <CommandBinding Command="New" CanExecute="CanRefresh" Executed="OnNewView" />
     <CommandBinding Command="Find" Executed="OnFind" />
     <CommandBinding Command="Save" CanExecute="CanSave" Executed="OnSave" />
     <CommandBinding Command="Undo" CanExecute="CanUndo" Executed="OnUndo" />
@@ -131,6 +133,7 @@
   <DockPanel>
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="Transparent" Padding="4,2">
       <MenuItem Header="_File">
+        <MenuItem Command="New" Header="_New view..." InputGestureText="Ctrl+N" ToolTip="Create a widget, a dialog or a window in an opened project" />
         <MenuItem Command="Open" Header="_Open..." InputGestureText="Ctrl+O" ToolTip="A solution or a project. You can also drop a file or a project folder on the window" />
         <MenuItem Command="Save" Header="_Save" InputGestureText="Ctrl+S" ToolTip="Write the markup and the code of the changed views of all projects" />
         <MenuItem Command="Refresh" Header="_Reload project" InputGestureText="F5" ToolTip="Re-read the markup, and the libraries after building the project" />
@@ -243,6 +246,8 @@
         <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ListBox.ContextMenu>
             <ContextMenu>
+              <MenuItem x:Name="NewViewItem" Header="New view..." Click="OnNewViewNear" ToolTip="Create a view in the same project and folder" />
+              <Separator />
               <MenuItem x:Name="OpenLocationItem" Header="Open the code file location" Click="OnOpenLocation" />
               <Separator />
               <MenuItem x:Name="UpdateSelectedItem" Header="Update the code" Click="OnUpdateSelected" ToolTip="Write the code files of the selected views again from the markup" />

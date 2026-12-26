@@ -1,6 +1,6 @@
 # Stetic designer for GTK# 2.12.45
 
-Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Creating, renaming and deleting views, menus and action icons are not supported yet.
+Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Renaming and deleting views, menus and action icons are not supported yet.
 
 Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`, and the examples of non-Latin text in `tests/SteticDesigner.ReferenceTests`.
 
@@ -32,6 +32,7 @@ A solution opens all its projects that have `gui.stetic`:
 - Views are listed by project, and the search covers all of them. The header of a project shows its unsaved views and the git submodule it is in
 - Icons before a view show the state of its code file in git: modified, added (also untracked), deleted, staged. "≠" marks a view whose code file does not match the saved markup, and the number of such views in all projects is on its filter button. Marked views are bold, and the tooltip gives the details. Git is only read, and submodules are included
 - The buttons under the search box show only the views with that mark, and their tooltips name the marks. Several pressed buttons add up: a view with any of these marks is shown. The search works together with them: a view must match both
+- "New view..." in the File menu (Ctrl+N) and in the context menu of the views list creates a widget, a dialog or a window from the templates of MonoDevelop. It writes the class, its generated half, the lines in the csproj and in `gui.stetic` at once, so Undo does not take it back. Existing files are never replaced, and if something fails, the project is left as it was. Unsaved edits of other views stay unsaved
 - "Open the code file location" in the context menu of the views list shows the generated file of the view in Explorer
 - To bring outdated code in line with the markup, press "Update the code" on the Code tab, or select views in the list (Ctrl and Shift work, the context menu can select all outdated ones) and choose "Update the code" there. Only the code files are written. If event handlers or elements would disappear from the code because the markup does not have them, a list of them is shown first, and such views are not selected. The same question is asked on saving
 - The Stetic and Code tabs highlight the syntax with AvalonEdit (MIT, the license is in `licenses`)

@@ -570,6 +570,94 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test, RequiresThread(ApartmentState.STA)]
+		public void DialogCreatesAViewInTheProject()
+		{
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				opened.ConfirmReplacing = update => true;
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("App.Other"));
+				WindowPicture.Wait(opened.EditAsync(e => { e.SetProperty("label1", "LabelProp", "Unsaved"); return null; }));
+				string solution = File.ReadAllText(Solution);
+
+				NewViewDialog NewDialog()
+				{
+					var created = new NewViewDialog(opened, opened.CurrentItem) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false };
+					created.Show();
+					WindowPicture.Wait(Task.Delay(200));
+					return created;
+				}
+				var dialog = NewDialog();
+				Assert.That(((KeyValuePair<string, string>)dialog.ProjectBox.SelectedItem).Key, Is.EqualTo("App"));
+				Assert.That(new[] { dialog.SpaceBox.Text, dialog.Message.Text, dialog.CreateButton.IsEnabled + "" }, Is.EqualTo(new[] { "App", "", "False" }));
+				dialog.NameBox.Text = "Other";
+				Assert.That(dialog.Message.Text, Is.EqualTo("The project already has App.Other"));
+				dialog.NameBox.Text = "Details";
+				dialog.FolderBox.Text = @"Views\Main";
+				Assert.That(dialog.SpaceBox.Text, Is.EqualTo("App.Views.Main"));
+				dialog.SpaceBox.Text = "App.Views";
+				dialog.FolderBox.Text = "Views";
+				dialog.FolderBox.Text = @"Views\Main";
+				Assert.That(dialog.SpaceBox.Text, Is.EqualTo("App.Views.Main"), "a namespace equal to the usual one follows the folder again");
+				dialog.SpaceBox.Text = "App.Mine";
+				dialog.FolderBox.Text = "Views";
+				Assert.That(dialog.SpaceBox.Text, Is.EqualTo("App.Mine"));
+				Assert.That(dialog.CreateButton.IsEnabled);
+				WindowPicture.Wait(Task.Delay(300));
+				WindowPicture.Save(dialog, Path.Combine(TestContext.CurrentContext.WorkDirectory, "new-view.png"));
+				opened.Search = "other";
+				var creating = dialog.CreateAsync();
+				WindowPicture.Wait(creating);
+				Assert.That(creating.Result, dialog.Message.Text);
+				WindowPicture.Wait(Task.Delay(300));
+
+				Assert.That(opened.Error, Is.Empty);
+				Assert.That(opened.CurrentView, Is.EqualTo("App.Mine.Details"));
+				Assert.That(opened.Views, Does.Contain("App.Mine.Details"));
+				Assert.That(File.Exists(Path.Combine(temp.Root, @"App\Views\Details.cs")) && File.Exists(AppCode("App.Mine.Details")));
+				Assert.That(opened.ModifiedViews, Is.EqualTo(new[] { "App.Other" }), "the unsaved edit is kept");
+				Assert.That(File.ReadAllText(AppStetic), Does.Not.Contain("Unsaved"));
+				Assert.That(opened.SavedCodeText, Is.EqualTo(opened.CodeText));
+				Assert.That(opened.Root.All().Any(n => n.IsEmpty), "there is a place for the contents");
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "new-view-opened.png"));
+
+				// The files written here are not somebody else's changes
+				WindowPicture.Wait(Task.Delay(4500));
+				Assert.That(new[] { window.ChangedBar.Visibility, window.ConflictBar.Visibility, window.ImpactBar.Visibility }, Is.All.EqualTo(Visibility.Collapsed));
+				Assert.That(File.ReadAllText(Solution), Is.EqualTo(solution));
+
+				foreach(var kind in new[] { 1, 2 }) {
+					dialog = NewDialog();
+					Assert.That(dialog.FolderBox.Text, Is.EqualTo("Views"), "the folder of the open view");
+					dialog.KindBox.SelectedIndex = kind;
+					dialog.NameBox.Text = "Kind" + kind;
+					creating = dialog.CreateAsync();
+					WindowPicture.Wait(creating);
+					Assert.That(creating.Result, dialog.Message.Text);
+					Assert.That(opened.Error + opened.Picture?.Error, Is.Empty);
+					Assert.That(opened.Picture.Png, Is.Not.Empty);
+					WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "new-view-" + kind + ".png"));
+					if(kind == 1) {
+						var buttons = opened.Picture.Elements.Single(e => e.Id == "dialog1_ActionArea");
+						Assert.That(buttons.Y + buttons.Height, Is.EqualTo(opened.Picture.Height), "the buttons are at the bottom");
+						Assert.That(buttons.Height, Is.LessThan(60));
+					}
+					string slot = opened.Root.All().First(n => n.IsEmpty).Id;
+					WindowPicture.Wait(opened.EditAsync(e => e.Add("Gtk.Label", slot)));
+					Assert.That(opened.Error, Is.Empty);
+				}
+				WindowPicture.Wait(opened.SaveAsync());
+				Assert.That(opened.Error, Is.Empty);
+				Assert.That(opened.IsModified, Is.False);
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
 		public void MenuRunsItsCommands()
 		{
 			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
@@ -589,7 +677,7 @@ namespace SteticDesigner.Tests
 					WindowPicture.Wait(Task.Delay(700));
 				}
 				// The items of a closed menu are not updated, so their commands are asked
-				string Enabled() => string.Join(" ", new[] { "_Open...", "_Save", "_Reload project", "E_xit", "_Undo", "_Redo" }.Where(h =>
+				string Enabled() => string.Join(" ", new[] { "_New view...", "_Open...", "_Save", "_Reload project", "E_xit", "_Undo", "_Redo" }.Where(h =>
 					!(Item(h).Command is System.Windows.Input.RoutedCommand command) || command.CanExecute(null, Item(h).CommandTarget ?? window)));
 				string Text() => opened.Details.Single(r => r.Name == "LabelProp").Value;
 
@@ -599,10 +687,10 @@ namespace SteticDesigner.Tests
 				WindowPicture.Wait(opened.ShowAsync("App.Other"));
 				WindowPicture.Wait(opened.SelectAsync("label1"));
 				WindowPicture.Wait(Task.Delay(300));
-				Assert.That(Enabled(), Is.EqualTo("_Open... _Reload project E_xit"));
+				Assert.That(Enabled(), Is.EqualTo("_New view... _Open... _Reload project E_xit"));
 				WindowPicture.Wait(opened.CommitAsync(opened.Details.Single(r => r.Name == "LabelProp"), "First"));
 				WindowPicture.Wait(Task.Delay(300));
-				Assert.That(Enabled(), Is.EqualTo("_Open... _Save _Reload project E_xit _Undo"));
+				Assert.That(Enabled(), Is.EqualTo("_New view... _Open... _Save _Reload project E_xit _Undo"));
 
 				// The text that is still being typed is applied first, and undo takes back exactly it
 				var field = AllVisuals(window.DetailGrid).OfType<System.Windows.Controls.TextBox>().Single(b => b.DataContext is DetailRow row && row.Name == "LabelProp");

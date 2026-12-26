@@ -1952,6 +1952,37 @@ namespace SteticDesigner.App
 
 		#endregion
 
+		#region New views
+
+		/// <summary>The opened projects by name, in the order of the list of views.</summary>
+		public IReadOnlyList<KeyValuePair<string, string>> SteticProjects => projects.OrderBy(p => p != Biggest).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(p => new KeyValuePair<string, string>(p.Name, p.SteticFile)).ToList();
+		public SteticDocument DocumentOf(string steticFile) => projects.First(p => p.SteticFile == steticFile).Document;
+
+		/// <summary>
+		/// Creates a view on disk at once and opens it. Unsaved edits of other views stay unsaved. Throws an exception if nothing has been created.
+		/// </summary>
+		public async Task CreateViewAsync(string steticFile, NewView view)
+		{
+			var opened = projects.First(p => p.SteticFile == steticFile);
+			var types = (await ToolsAsync(opened)).Catalog;
+			string code = await Task.Run(() => view.Create(types));
+			if(!projects.Contains(opened) || !await ReloadAsync(opened))
+				return;
+			var created = opened.Document.FindView(view.Id);
+			if(created == null)
+				return;
+			if(opened.Accepted != null)
+				opened.Accepted[view.Id] = opened.Current[view.Id] = new SnapshotEntry(created.SavedMarkup, code, null);
+			// The new view must be seen in the list
+			if(!Matches(view.Id, search))
+				Search = "";
+			Filter = ViewMarks.None;
+			await ShowAsync(opened, view.Id);
+			await RefreshMarksAsync();
+		}
+
+		#endregion
+
 		#region Saving
 
 		/// <summary>Writes the markup and the code of the changed views. The code is always regenerated from the markup.</summary>

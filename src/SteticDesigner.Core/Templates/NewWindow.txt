@@ -1,0 +1,8 @@
+<widget class="Gtk.Window" id="{id}" design-size="400 300">
+    <property name="MemberName" />
+    <property name="Title" translatable="yes">{name}</property>
+    <property name="WindowPosition">CenterOnParent</property>
+    <child>
+      <placeholder />
+    </child>
+  </widget>

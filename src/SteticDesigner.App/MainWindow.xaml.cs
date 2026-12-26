@@ -364,6 +364,15 @@ namespace SteticDesigner.App
 
 		private void CanRefresh(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.OpenedFile != null;
 
+		private void OnNewView(object sender, ExecutedRoutedEventArgs e) => AskNewView(model.CurrentItem);
+		private void OnNewViewNear(object sender, RoutedEventArgs e) => AskNewView(menuView ?? model.CurrentItem);
+
+		private void AskNewView(ViewItem near)
+		{
+			CommitInput();
+			new NewViewDialog(model, near) { Owner = this }.ShowDialog();
+		}
+
 		private async void OnRefresh(object sender, ExecutedRoutedEventArgs e)
 		{
 			CommitInput();

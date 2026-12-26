@@ -220,7 +220,11 @@ namespace SteticDesigner.Render
 			if(type != null && typeof(Gtk.Window).IsAssignableFrom(type) && uint.TryParse(Value(view, "BorderWidth"), out var border))
 				box.BorderWidth = border;
 			foreach(var child in Children(view, "child").Where(c => c["widget"] != null))
-				box.PackStart(Create(child["widget"], depth), true, true, 0);
+				// The buttons of a dialog are at its bottom, everything else belongs to the contents
+				if(child.GetAttribute("internal-child") == "ActionArea")
+					box.PackEnd(Create(child["widget"], depth), false, true, 0);
+				else
+					box.PackStart(Create(child["widget"], depth), true, true, 0);
 			if(showEmpty && depth == 0)
 				foreach(var slot in EmptySlot.Of(view))
 					box.PackStart(CreateEmpty(slot), true, true, 0);

@@ -125,6 +125,22 @@ namespace SteticDesigner.Core
 			return hasBom ? new byte[] { 0xEF, 0xBB, 0xBF }.Concat(body).ToArray() : body;
 		}
 
+		/// <summary>The file on disk with one more view at its end, where MonoDevelop puts new ones. The rest of the text stays as it is.</summary>
+		public byte[] SavedBytesWith(string markup)
+		{
+			markup = ("  " + markup).Replace("\r\n", "\n").Replace("\n", newLine);
+			string result;
+			int end = views.Count > 0 ? views.Max(v => v.Start + v.Length) : text.LastIndexOf("</stetic-interface", StringComparison.Ordinal);
+			if(views.Count > 0)
+				result = text.Insert(end, newLine + markup);
+			else if(end >= 0)
+				result = text.Insert(end, (end > 0 && text[end - 1] == '\n' ? "" : newLine) + markup + newLine);
+			else
+				result = text.Substring(0, text.LastIndexOf("/>", StringComparison.Ordinal)).TrimEnd() + ">" + newLine + markup + newLine + "</stetic-interface>" + newLine;
+			var body = new UTF8Encoding(false).GetBytes(result);
+			return hasBom ? new byte[] { 0xEF, 0xBB, 0xBF }.Concat(body).ToArray() : body;
+		}
+
 		public byte[] ToBytes()
 		{
 			var body = new UTF8Encoding(false).GetBytes(BuildText(false));

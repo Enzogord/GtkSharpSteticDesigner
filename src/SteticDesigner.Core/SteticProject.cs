@@ -53,7 +53,9 @@ namespace SteticDesigner.Core
 			var libraries = solution?.FindLibraries(file, document, problems) ?? FindLibraries(file, document, problems);
 			string gtk = FindGtk();
 			var gtkFiles = new[] { "gtk-sharp", "gdk-sharp", "glib-sharp", "atk-sharp", "pango-sharp" }.Select(n => Path.Combine(gtk, n + ".dll"));
-			return new SteticProject(file, document, new AssemblyTypeCatalog(gtkFiles, libraries, new string[0]), libraries, problems);
+			// Windows of GTK# refer to Mono.Cairo, and not every project has a copy of it next to its libraries
+			var own = new[] { "Mono.Cairo", "Mono.Posix" }.Select(n => Path.Combine(Path.GetDirectoryName(gtk), n)).Where(System.IO.Directory.Exists);
+			return new SteticProject(file, document, new AssemblyTypeCatalog(gtkFiles, libraries, own), libraries, problems);
 		}
 
 		/// <summary>Opens a project with a ready type catalog, without libraries.</summary>
