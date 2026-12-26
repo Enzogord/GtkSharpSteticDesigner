@@ -4,5 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Templates\*.txt" LogicalName="%(Filename)" />
+    <EmbeddedResource Include="Templates\Controls.xml" LogicalName="Controls" />
   </ItemGroup>
 </Project>

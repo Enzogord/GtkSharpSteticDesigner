@@ -1,0 +1,2236 @@
+<controls>
+  <control name="Gtk.Action">
+    <property name="Name" type="System.String" />
+    <property name="Type" type="Stetic.Wrapper.Action+ActionType" />
+    <property name="Accelerator" type="System.String" />
+    <property name="HideIfEmpty" type="System.Boolean" default="True" />
+    <property name="IsImportant" type="System.Boolean" default="False" />
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="ShortLabel" type="System.String" translatable="true" />
+    <property name="StockId" type="System.String" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="VisibleHorizontal" type="System.Boolean" default="True" />
+    <property name="VisibleVertical" type="System.Boolean" default="True" />
+    <property name="VisibleOverflown" type="System.Boolean" default="True" />
+    <property name="DrawAsRadio" type="System.Boolean" />
+    <property name="Active" type="System.Boolean" />
+    <property name="Value" type="System.Int32" />
+    <property name="Group" type="System.String" />
+  </control>
+  <control name="Gtk.Alignment" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Xscale" type="System.Single" default="1" />
+    <property name="Yscale" type="System.Single" default="1" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="LeftPadding" type="System.UInt32" default="0" />
+    <property name="TopPadding" type="System.UInt32" default="0" />
+    <property name="RightPadding" type="System.UInt32" default="0" />
+    <property name="BottomPadding" type="System.UInt32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.Alignment" id="alignment1">
+        <property name="MemberName" />
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Arrow">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Xpad" type="System.Int32" default="0" />
+    <property name="Ypad" type="System.Int32" default="0" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="ArrowType" type="Gtk.ArrowType" default="Right" />
+    <property name="ShadowType" type="Gtk.ShadowType" default="Out" />
+    <new>
+      <widget class="Gtk.Arrow" id="arrow1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Bin">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.Box">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="Homogeneous" type="System.Boolean" />
+    <property name="Spacing" type="System.Int32" />
+    <property name="BorderWidth" type="System.UInt32" />
+  </control>
+  <control name="Gtk.Box+BoxChild">
+    <property name="PackType" type="Gtk.PackType" default="Start" />
+    <property name="Position" type="System.Int32" />
+    <property name="AutoSize" type="System.Boolean" />
+    <property name="Expand" type="System.Boolean" default="True" />
+    <property name="Fill" type="System.Boolean" default="True" />
+    <property name="Padding" type="System.UInt32" default="0" />
+  </control>
+  <control name="Gtk.Button">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="UseStock" type="System.Boolean" default="False" />
+    <property name="Type" type="Stetic.Wrapper.Button+ButtonType" />
+    <property name="StockId" type="System.String" />
+    <property name="Icon" type="Stetic.ImageInfo" />
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="UseUnderline" type="System.Boolean" default="False" />
+    <property name="IsDialogButton" type="System.Boolean" />
+    <property name="ResponseId" type="System.Int32" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <property name="Relief" type="Gtk.ReliefStyle" default="Normal" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.Button" id="button1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Type">TextOnly</property>
+        <property name="Label" translatable="yes">GtkButton</property>
+        <property name="UseUnderline">True</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.ButtonBox">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="Homogeneous" type="System.Boolean" />
+    <property name="Spacing" type="System.Int32" />
+    <property name="BorderWidth" type="System.UInt32" />
+    <property name="Size" type="System.Int32" />
+    <property name="LayoutStyle" type="Gtk.ButtonBoxStyle" />
+  </control>
+  <control name="Gtk.ButtonBox+ButtonBoxChild">
+    <property name="InDialog" type="System.Boolean" />
+    <property name="Secondary" type="System.Boolean" default="False" />
+    <property name="Position" type="System.Int32" default="0" />
+    <property name="Expand" type="System.Boolean" />
+    <property name="Fill" type="System.Boolean" />
+    <property name="Padding" type="System.UInt32" default="0" />
+  </control>
+  <control name="Gtk.Calendar">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="DisplayOptions" type="Gtk.CalendarDisplayOptions" />
+    <property name="ShowHeading" type="System.Boolean" default="True" />
+    <property name="ShowDayNames" type="System.Boolean" default="True" />
+    <property name="ShowWeekNumbers" type="System.Boolean" default="False" />
+    <property name="NoMonthChange" type="System.Boolean" default="False" />
+    <new>
+      <widget class="Gtk.Calendar" id="calendar1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="DisplayOptions">35</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.CheckButton" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="Active" type="System.Boolean" default="False" />
+    <property name="Inconsistent" type="System.Boolean" default="False" />
+    <property name="DrawIndicator" type="System.Boolean" />
+    <property name="HasLabel" type="System.Boolean" />
+    <property name="UseUnderline" type="System.Boolean" default="False" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <property name="Relief" type="Gtk.ReliefStyle" default="Normal" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.CheckButton" id="checkbutton1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Label" translatable="yes">checkbutton1</property>
+        <property name="DrawIndicator">True</property>
+        <property name="HasLabel">True</property>
+        <property name="UseUnderline">True</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.CheckMenuItem">
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="UseUnderline" type="System.Boolean" />
+    <property name="Accelerator" type="System.String" />
+    <property name="Active" type="System.Boolean" default="False" />
+    <property name="Inconsistent" type="System.Boolean" default="False" />
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.ColorButton">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" default="Pick a Color" />
+    <property name="UseAlpha" type="System.Boolean" default="False" />
+    <property name="Alpha" type="System.Int32" reset="-1" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <property name="Relief" type="Gtk.ReliefStyle" default="Normal" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.ColorButton" id="colorbutton1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Events">ButtonMotionMask, ButtonPressMask, ButtonReleaseMask</property>
+        <property name="Alpha">-1</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.ColorSelection" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="HasPalette" type="System.Boolean" default="False" />
+    <property name="HasOpacityControl" type="System.Boolean" reset="True" />
+    <new>
+      <widget class="Gtk.ColorSelection" id="colorselection1">
+        <property name="MemberName" />
+        <property name="HasOpacityControl">True</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.ColorSelectionDialog">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" />
+    <property name="Icon" type="Stetic.ImageInfo" />
+    <property name="Type" type="Gtk.WindowType" />
+    <property name="TypeHint" type="Gdk.WindowTypeHint" />
+    <property name="WindowPosition" type="Gtk.WindowPosition" />
+    <property name="Modal" type="System.Boolean" />
+    <property name="BorderWidth" type="System.UInt32" />
+    <property name="Resizable" type="System.Boolean" />
+    <property name="AllowGrow" type="System.Boolean" />
+    <property name="AllowShrink" type="System.Boolean" />
+    <property name="DefaultWidth" type="System.Int32" />
+    <property name="DefaultHeight" type="System.Int32" />
+    <property name="AcceptFocus" type="System.Boolean" />
+    <property name="Decorated" type="System.Boolean" />
+    <property name="DestroyWithParent" type="System.Boolean" />
+    <property name="Gravity" type="Gdk.Gravity" />
+    <property name="Role" type="System.String" />
+    <property name="SkipPagerHint" type="System.Boolean" />
+    <property name="SkipTaskbarHint" type="System.Boolean" />
+    <property name="FocusOnMap" type="System.Boolean" />
+    <property name="Buttons" type="System.Int32" />
+    <property name="HelpButton" type="System.Boolean" />
+    <property name="HasSeparator" type="System.Boolean" />
+  </control>
+  <control name="Gtk.ComboBox">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="IsTextCombo" type="System.Boolean" />
+    <property name="Items" type="System.String[]" translatable="true" />
+    <property name="Active" type="System.Int32" default="7" />
+    <property name="HasFrame" type="System.Boolean" default="True" />
+    <property name="AddTearoffs" type="System.Boolean" default="False" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <new>
+      <widget class="Gtk.ComboBox" id="combobox1">
+        <property name="MemberName" />
+        <property name="IsTextCombo">True</property>
+        <property name="Items" translatable="yes" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.ComboBoxEntry">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="IsTextCombo" type="System.Boolean" />
+    <property name="Items" type="System.String[]" translatable="true" />
+    <property name="Active" type="System.Int32" default="7" />
+    <property name="HasFrame" type="System.Boolean" default="True" />
+    <property name="AddTearoffs" type="System.Boolean" default="False" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <new>
+      <widget class="Gtk.ComboBoxEntry" id="comboboxentry1">
+        <property name="MemberName" />
+        <property name="IsTextCombo">True</property>
+        <property name="Items" translatable="yes" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Container">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.Dialog">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" />
+    <property name="Icon" type="Stetic.ImageInfo" />
+    <property name="Type" type="Gtk.WindowType" default="Toplevel" />
+    <property name="TypeHint" type="Gdk.WindowTypeHint" default="Normal" />
+    <property name="WindowPosition" type="Gtk.WindowPosition" default="None" />
+    <property name="Modal" type="System.Boolean" default="False" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <property name="Resizable" type="System.Boolean" default="True" />
+    <property name="AllowGrow" type="System.Boolean" default="True" />
+    <property name="AllowShrink" type="System.Boolean" default="False" />
+    <property name="DefaultWidth" type="System.Int32" default="-1" />
+    <property name="DefaultHeight" type="System.Int32" default="-1" />
+    <property name="AcceptFocus" type="System.Boolean" default="True" />
+    <property name="Decorated" type="System.Boolean" default="True" />
+    <property name="DestroyWithParent" type="System.Boolean" default="False" />
+    <property name="Gravity" type="Gdk.Gravity" default="NorthWest" />
+    <property name="Role" type="System.String" />
+    <property name="SkipPagerHint" type="System.Boolean" default="False" />
+    <property name="SkipTaskbarHint" type="System.Boolean" default="False" />
+    <property name="FocusOnMap" type="System.Boolean" default="True" />
+    <property name="Buttons" type="System.Int32" />
+    <property name="HelpButton" type="System.Boolean" />
+    <property name="HasSeparator" type="System.Boolean" default="True" />
+  </control>
+  <control name="Gtk.DrawingArea" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <new>
+      <widget class="Gtk.DrawingArea" id="drawingarea1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Entry" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Text" type="System.String" translatable="true" default="" />
+    <property name="IsEditable" type="System.Boolean" />
+    <property name="WidthChars" type="System.Int32" default="-1" />
+    <property name="MaxLength" type="System.Int32" default="0" />
+    <property name="HasFrame" type="System.Boolean" default="True" />
+    <property name="ActivatesDefault" type="System.Boolean" default="False" />
+    <property name="Visibility" type="System.Boolean" default="True" />
+    <property name="InvisibleChar" type="System.Char" reset="●" />
+    <property name="Xalign" type="System.Single" default="0" />
+    <new>
+      <widget class="Gtk.Entry" id="entry1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="IsEditable">True</property>
+        <property name="InvisibleChar">●</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.EventBox" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="AboveChild" type="System.Boolean" default="False" />
+    <property name="VisibleWindow" type="System.Boolean" default="True" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.EventBox" id="eventbox1">
+        <property name="MemberName" />
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Expander" stretch="V">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Expanded" type="System.Boolean" default="False" />
+    <property name="Spacing" type="System.Int32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.Expander" id="expander1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <widget class="Gtk.Label" id="GtkLabel">
+            <property name="MemberName" />
+            <property name="LabelProp" translatable="yes">GtkExpander</property>
+            <property name="UseUnderline">True</property>
+          </widget>
+          <packing>
+            <property name="type">label_item</property>
+          </packing>
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.FileChooserButton" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" default="Select a File" />
+    <property name="Action" type="Gtk.FileChooserAction" default="Save" />
+    <property name="LocalOnly" type="System.Boolean" default="True" />
+    <property name="SelectMultiple" type="System.Boolean" default="False" />
+    <property name="WidthChars" type="System.Int32" default="-1" />
+    <property name="ShowHidden" type="System.Boolean" default="False" />
+    <property name="DoOverwriteConfirmation" type="System.Boolean" default="False" />
+    <new>
+      <widget class="Gtk.FileChooserButton" id="filechooserbutton1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.FileChooserDialog">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" />
+    <property name="Icon" type="Stetic.ImageInfo" />
+    <property name="Type" type="Gtk.WindowType" />
+    <property name="TypeHint" type="Gdk.WindowTypeHint" />
+    <property name="WindowPosition" type="Gtk.WindowPosition" />
+    <property name="Modal" type="System.Boolean" />
+    <property name="BorderWidth" type="System.UInt32" />
+    <property name="Resizable" type="System.Boolean" />
+    <property name="AllowGrow" type="System.Boolean" />
+    <property name="AllowShrink" type="System.Boolean" />
+    <property name="DefaultWidth" type="System.Int32" />
+    <property name="DefaultHeight" type="System.Int32" />
+    <property name="AcceptFocus" type="System.Boolean" />
+    <property name="Decorated" type="System.Boolean" />
+    <property name="DestroyWithParent" type="System.Boolean" />
+    <property name="Gravity" type="Gdk.Gravity" />
+    <property name="Role" type="System.String" />
+    <property name="SkipPagerHint" type="System.Boolean" />
+    <property name="SkipTaskbarHint" type="System.Boolean" />
+    <property name="FocusOnMap" type="System.Boolean" />
+    <property name="Buttons" type="System.Int32" />
+    <property name="HelpButton" type="System.Boolean" />
+    <property name="HasSeparator" type="System.Boolean" />
+    <property name="Action" type="Gtk.FileChooserAction" />
+    <property name="LocalOnly" type="System.Boolean" />
+    <property name="SelectMultiple" type="System.Boolean" />
+    <property name="ShowHidden" type="System.Boolean" />
+    <property name="DoOverwriteConfirmation" type="System.Boolean" />
+  </control>
+  <control name="Gtk.FileChooserWidget" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Action" type="Gtk.FileChooserAction" default="Open" />
+    <property name="LocalOnly" type="System.Boolean" default="True" />
+    <property name="SelectMultiple" type="System.Boolean" default="False" />
+    <property name="ShowHidden" type="System.Boolean" default="False" />
+    <property name="DoOverwriteConfirmation" type="System.Boolean" default="False" />
+    <new>
+      <widget class="Gtk.FileChooserWidget" id="filechooserwidget1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Fixed" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="HasWindow" type="System.Boolean" />
+    <new>
+      <widget class="Gtk.Fixed" id="fixed1">
+        <property name="MemberName" />
+        <property name="HasWindow">False</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Fixed+FixedChild">
+    <property name="X" type="System.Int32" default="0" />
+    <property name="Y" type="System.Int32" default="0" />
+  </control>
+  <control name="Gtk.FontButton">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" default="Pick a Font" />
+    <property name="FontName" type="System.String" default="Sans 12" />
+    <property name="ShowSize" type="System.Boolean" default="True" />
+    <property name="ShowStyle" type="System.Boolean" default="True" />
+    <property name="UseFont" type="System.Boolean" default="False" />
+    <property name="UseSize" type="System.Boolean" default="False" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <property name="Relief" type="Gtk.ReliefStyle" default="Normal" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.FontButton" id="fontbutton1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.FontSelection" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="FontName" type="System.String" default="Arial Bold Italic 14" />
+    <property name="PreviewText" type="System.String" translatable="true" default="abcdefghijk ABCDEFGHIJK" />
+    <new>
+      <widget class="Gtk.FontSelection" id="fontselection1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.FontSelectionDialog">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" />
+    <property name="Icon" type="Stetic.ImageInfo" />
+    <property name="Type" type="Gtk.WindowType" />
+    <property name="TypeHint" type="Gdk.WindowTypeHint" />
+    <property name="WindowPosition" type="Gtk.WindowPosition" />
+    <property name="Modal" type="System.Boolean" />
+    <property name="BorderWidth" type="System.UInt32" />
+    <property name="Resizable" type="System.Boolean" />
+    <property name="AllowGrow" type="System.Boolean" />
+    <property name="AllowShrink" type="System.Boolean" />
+    <property name="DefaultWidth" type="System.Int32" />
+    <property name="DefaultHeight" type="System.Int32" />
+    <property name="AcceptFocus" type="System.Boolean" />
+    <property name="Decorated" type="System.Boolean" />
+    <property name="DestroyWithParent" type="System.Boolean" />
+    <property name="Gravity" type="Gdk.Gravity" />
+    <property name="Role" type="System.String" />
+    <property name="SkipPagerHint" type="System.Boolean" />
+    <property name="SkipTaskbarHint" type="System.Boolean" />
+    <property name="FocusOnMap" type="System.Boolean" />
+    <property name="Buttons" type="System.Int32" />
+    <property name="HelpButton" type="System.Boolean" />
+    <property name="HasSeparator" type="System.Boolean" />
+  </control>
+  <control name="Gtk.Frame" stretch="V">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="ShadowType" type="Gtk.ShadowType" default="EtchedIn" />
+    <property name="LabelXalign" type="System.Single" default="0" />
+    <property name="LabelYalign" type="System.Single" default="0.5" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.Frame" id="frame1">
+        <property name="MemberName" />
+        <property name="ShadowType">None</property>
+        <child>
+          <widget class="Gtk.Alignment" id="GtkAlignment">
+            <property name="MemberName" />
+            <property name="Xalign">0</property>
+            <property name="Yalign">0</property>
+            <property name="LeftPadding">12</property>
+            <child>
+              <placeholder />
+            </child>
+          </widget>
+        </child>
+        <child>
+          <widget class="Gtk.Label" id="GtkLabel">
+            <property name="MemberName" />
+            <property name="LabelProp" translatable="yes">&lt;b&gt;GtkFrame&lt;/b&gt;</property>
+            <property name="UseMarkup">True</property>
+          </widget>
+          <packing>
+            <property name="type">label_item</property>
+          </packing>
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.HBox" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Homogeneous" type="System.Boolean" default="False" />
+    <property name="Spacing" type="System.Int32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.HBox" id="hbox1">
+        <property name="MemberName" />
+        <property name="Spacing">6</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.HButtonBox" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Homogeneous" type="System.Boolean" default="False" />
+    <property name="Spacing" type="System.Int32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <property name="Size" type="System.Int32" />
+    <property name="LayoutStyle" type="Gtk.ButtonBoxStyle" default="DefaultStyle" />
+    <new>
+      <widget class="Gtk.HButtonBox" id="hbuttonbox1">
+        <property name="MemberName" />
+        <property name="Size">0</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.HPaned" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Position" type="System.Int32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.HPaned" id="hpaned1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.HScale" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="UpdatePolicy" type="Gtk.UpdateType" default="Continuous" />
+    <property name="Inverted" type="System.Boolean" default="False" />
+    <property name="Lower" type="System.Double" default="0" />
+    <property name="Upper" type="System.Double" reset="100" />
+    <property name="PageIncrement" type="System.Double" reset="10" />
+    <property name="PageSize" type="System.Double" default="0" />
+    <property name="StepIncrement" type="System.Double" reset="1" />
+    <property name="Value" type="System.Double" default="0" />
+    <property name="DrawValue" type="System.Boolean" />
+    <property name="Digits" type="System.Int32" reset="0" />
+    <property name="ValuePos" type="Gtk.PositionType" />
+    <new>
+      <widget class="Gtk.HScale" id="hscale1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Upper">100</property>
+        <property name="PageIncrement">10</property>
+        <property name="StepIncrement">1</property>
+        <property name="DrawValue">True</property>
+        <property name="Digits">0</property>
+        <property name="ValuePos">Top</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.HScrollbar" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="UpdatePolicy" type="Gtk.UpdateType" default="Continuous" />
+    <property name="Inverted" type="System.Boolean" default="False" />
+    <property name="Lower" type="System.Double" default="0" />
+    <property name="Upper" type="System.Double" reset="100" />
+    <property name="PageIncrement" type="System.Double" reset="10" />
+    <property name="PageSize" type="System.Double" reset="10" />
+    <property name="StepIncrement" type="System.Double" reset="1" />
+    <property name="Value" type="System.Double" default="0" />
+    <new>
+      <widget class="Gtk.HScrollbar" id="hscrollbar1">
+        <property name="MemberName" />
+        <property name="Upper">100</property>
+        <property name="PageIncrement">10</property>
+        <property name="PageSize">10</property>
+        <property name="StepIncrement">1</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.HSeparator" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <new>
+      <widget class="Gtk.HSeparator" id="hseparator1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.IconView" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Columns" type="System.Int32" default="-1" />
+    <property name="ColumnSpacing" type="System.Int32" default="6" />
+    <property name="ItemWidth" type="System.Int32" default="-1" />
+    <property name="Margin" type="System.Int32" default="6" />
+    <property name="Orientation" type="Gtk.Orientation" default="Vertical" />
+    <property name="Reorderable" type="System.Boolean" default="False" />
+    <property name="RowSpacing" type="System.Int32" default="6" />
+    <property name="SelectionMode" type="Gtk.SelectionMode" default="Single" />
+    <property name="Spacing" type="System.Int32" default="0" />
+    <new>
+      <widget class="Gtk.IconView" id="iconview1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Image">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Xpad" type="System.Int32" default="0" />
+    <property name="Ypad" type="System.Int32" default="0" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="Pixbuf" type="Stetic.ImageInfo" />
+    <new>
+      <widget class="Gtk.Image" id="image1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.ImageMenuItem">
+    <property name="Image" type="System.String" />
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="UseUnderline" type="System.Boolean" />
+    <property name="Accelerator" type="System.String" />
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.Label">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Xpad" type="System.Int32" default="0" />
+    <property name="Ypad" type="System.Int32" default="0" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="LabelProp" type="System.String" translatable="true" default="" />
+    <property name="UseMarkup" type="System.Boolean" default="False" />
+    <property name="UseUnderline" type="System.Boolean" default="False" />
+    <property name="Wrap" type="System.Boolean" default="False" />
+    <property name="MnemonicWidget" type="System.String" />
+    <property name="Justify" type="Gtk.Justification" default="Left" />
+    <property name="Selectable" type="System.Boolean" default="False" />
+    <property name="Ellipsize" type="Pango.EllipsizeMode" default="None" />
+    <property name="WidthChars" type="System.Int32" default="-1" />
+    <property name="MaxWidthChars" type="System.Int32" default="-1" />
+    <property name="SingleLineMode" type="System.Boolean" default="False" />
+    <property name="Angle" type="System.Double" default="0" />
+    <new>
+      <widget class="Gtk.Label" id="label1">
+        <property name="MemberName" />
+        <property name="LabelProp" translatable="yes">label1</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Menu">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.MenuBar">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="PackDirection" type="Gtk.PackDirection" default="Ltr" />
+    <property name="ChildPackDirection" type="Gtk.PackDirection" default="Ltr" />
+    <new>
+      <widget class="Gtk.MenuBar" id="menubar1">
+        <property name="MemberName" />
+        <node name="menubar1" type="Menubar" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.MenuItem">
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="UseUnderline" type="System.Boolean" />
+    <property name="HasSubmenu" type="System.Boolean" />
+    <property name="Accelerator" type="System.String" />
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.Misc">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="Xpad" type="System.Int32" />
+    <property name="Ypad" type="System.Int32" />
+    <property name="Xalign" type="System.Single" />
+    <property name="Yalign" type="System.Single" />
+  </control>
+  <control name="Gtk.NodeView" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="EnableSearch" type="System.Boolean" default="True" />
+    <property name="FixedHeightMode" type="System.Boolean" default="False" />
+    <property name="HeadersVisible" type="System.Boolean" default="True" />
+    <property name="Reorderable" type="System.Boolean" default="False" />
+    <property name="RulesHint" type="System.Boolean" default="False" />
+    <property name="SearchColumn" type="System.Int32" default="-1" />
+    <property name="Model" type="Gtk.TreeModel" />
+    <property name="HeadersClickable" type="System.Boolean" default="False" />
+    <property name="HoverSelection" type="System.Boolean" default="False" />
+    <property name="HoverExpand" type="System.Boolean" default="False" />
+    <new>
+      <widget class="Gtk.ScrolledWindow" id="GtkScrolledWindow">
+        <property name="MemberName" />
+        <property name="ShadowType">In</property>
+        <child>
+          <widget class="Gtk.NodeView" id="nodeview1">
+            <property name="MemberName" />
+            <property name="CanFocus">True</property>
+            <property name="ShowScrollbars">True</property>
+          </widget>
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Notebook" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="CurrentPage" type="System.Int32" />
+    <property name="EnablePopup" type="System.Boolean" default="False" />
+    <property name="TabPos" type="Gtk.PositionType" default="Top" />
+    <property name="ShowBorder" type="System.Boolean" default="True" />
+    <property name="ShowTabs" type="System.Boolean" default="True" />
+    <property name="Scrollable" type="System.Boolean" default="False" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.Notebook" id="notebook1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="CurrentPage">0</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <widget class="Gtk.Label" id="label1">
+            <property name="MemberName" />
+            <property name="LabelProp" translatable="yes">page1</property>
+          </widget>
+          <packing>
+            <property name="type">tab</property>
+          </packing>
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Notebook+NotebookChild">
+    <property name="Position" type="System.Int32" default="0" />
+    <property name="TabPack" type="Gtk.PackType" default="Start" />
+    <property name="TabExpand" type="System.Boolean" default="False" />
+    <property name="TabFill" type="System.Boolean" default="True" />
+    <property name="MenuLabel" type="System.String" translatable="true" />
+  </control>
+  <control name="Gtk.OptionMenu">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Active" type="System.Int32" />
+  </control>
+  <control name="Gtk.Paned">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="Position" type="System.Int32" />
+    <property name="BorderWidth" type="System.UInt32" />
+  </control>
+  <control name="Gtk.Paned+PanedChild">
+    <property name="Resize" type="System.Boolean" />
+    <property name="Shrink" type="System.Boolean" default="True" />
+  </control>
+  <control name="Gtk.ProgressBar" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Orientation" type="Gtk.ProgressBarOrientation" default="LeftToRight" />
+    <property name="Text" type="System.String" translatable="true" />
+    <property name="Fraction" type="System.Double" default="0" />
+    <property name="PulseStep" type="System.Double" default="0.1" />
+    <property name="Ellipsize" type="Pango.EllipsizeMode" default="None" />
+    <new>
+      <widget class="Gtk.ProgressBar" id="progressbar1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.RadioButton" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="Active" type="System.Boolean" reset="True" />
+    <property name="Inconsistent" type="System.Boolean" default="False" />
+    <property name="DrawIndicator" type="System.Boolean" />
+    <property name="HasLabel" type="System.Boolean" />
+    <property name="UseUnderline" type="System.Boolean" default="False" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <property name="Relief" type="Gtk.ReliefStyle" default="Normal" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <property name="Group" type="System.String" />
+    <new>
+      <widget class="Gtk.RadioButton" id="radiobutton1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Label" translatable="yes">radiobutton1</property>
+        <property name="Active">True</property>
+        <property name="DrawIndicator">True</property>
+        <property name="HasLabel">True</property>
+        <property name="UseUnderline">True</property>
+        <property name="Group">group1</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Range">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="UpdatePolicy" type="Gtk.UpdateType" />
+    <property name="Inverted" type="System.Boolean" />
+    <property name="Lower" type="System.Double" />
+    <property name="Upper" type="System.Double" />
+    <property name="PageIncrement" type="System.Double" />
+    <property name="PageSize" type="System.Double" />
+    <property name="StepIncrement" type="System.Double" />
+    <property name="Value" type="System.Double" />
+  </control>
+  <control name="Gtk.Scale">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+    <property name="UpdatePolicy" type="Gtk.UpdateType" />
+    <property name="Inverted" type="System.Boolean" />
+    <property name="Lower" type="System.Double" />
+    <property name="Upper" type="System.Double" />
+    <property name="PageIncrement" type="System.Double" />
+    <property name="PageSize" type="System.Double" />
+    <property name="StepIncrement" type="System.Double" />
+    <property name="Value" type="System.Double" />
+    <property name="DrawValue" type="System.Boolean" />
+    <property name="Digits" type="System.Int32" />
+    <property name="ValuePos" type="Gtk.PositionType" />
+  </control>
+  <control name="Gtk.ScrolledWindow" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="VscrollbarPolicy" type="Gtk.PolicyType" default="Automatic" />
+    <property name="HscrollbarPolicy" type="Gtk.PolicyType" default="Automatic" />
+    <property name="ShadowType" type="Gtk.ShadowType" default="None" />
+    <property name="WindowPlacement" type="Gtk.CornerType" default="TopLeft" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.ScrolledWindow" id="scrolledwindow1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="ShadowType">In</property>
+        <child>
+          <widget class="Gtk.Viewport" id="GtkViewport">
+            <property name="MemberName" />
+            <property name="ShadowType">None</property>
+            <child>
+              <placeholder />
+            </child>
+          </widget>
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.SeparatorMenuItem">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.SpinButton">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Lower" type="System.Double" default="0" />
+    <property name="Upper" type="System.Double" reset="100" />
+    <property name="PageIncrement" type="System.Double" reset="10" />
+    <property name="PageSize" type="System.Double" default="0" />
+    <property name="StepIncrement" type="System.Double" reset="1" />
+    <property name="ClimbRate" type="System.Double" reset="1" />
+    <property name="Digits" type="System.UInt32" default="0" />
+    <property name="Numeric" type="System.Boolean" reset="True" />
+    <property name="SnapToTicks" type="System.Boolean" default="False" />
+    <property name="UpdatePolicy" type="Gtk.SpinButtonUpdatePolicy" default="Always" />
+    <property name="Value" type="System.Double" default="0" />
+    <property name="Wrap" type="System.Boolean" default="False" />
+    <new>
+      <widget class="Gtk.SpinButton" id="spinbutton1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Upper">100</property>
+        <property name="PageIncrement">10</property>
+        <property name="StepIncrement">1</property>
+        <property name="ClimbRate">1</property>
+        <property name="Numeric">True</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Statusbar" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Homogeneous" type="System.Boolean" default="False" />
+    <property name="Spacing" type="System.Int32" reset="2" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <property name="HasResizeGrip" type="System.Boolean" default="True" />
+    <new>
+      <widget class="Gtk.Statusbar" id="statusbar1">
+        <property name="MemberName" />
+        <property name="Spacing">6</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Table" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="NRows" type="System.UInt32" default="1" />
+    <property name="NColumns" type="System.UInt32" default="1" />
+    <property name="Homogeneous" type="System.Boolean" default="False" />
+    <property name="RowSpacing" type="System.UInt32" default="0" />
+    <property name="ColumnSpacing" type="System.UInt32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.Table" id="table1">
+        <property name="MemberName" />
+        <property name="NRows">3</property>
+        <property name="NColumns">3</property>
+        <property name="RowSpacing">6</property>
+        <property name="ColumnSpacing">6</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Table+TableChild">
+    <property name="TopAttach" type="System.UInt32" default="0" />
+    <property name="BottomAttach" type="System.UInt32" default="1" />
+    <property name="LeftAttach" type="System.UInt32" default="0" />
+    <property name="RightAttach" type="System.UInt32" default="1" />
+    <property name="XPadding" type="System.UInt32" default="0" />
+    <property name="YPadding" type="System.UInt32" default="0" />
+    <property name="AutoSize" type="System.Boolean" />
+    <property name="XOptions" type="Gtk.AttachOptions" default="Expand, Fill" />
+    <property name="YOptions" type="Gtk.AttachOptions" default="Expand, Fill" />
+    <property name="XExpand" type="System.Boolean" />
+    <property name="XFill" type="System.Boolean" />
+    <property name="XShrink" type="System.Boolean" />
+    <property name="YExpand" type="System.Boolean" />
+    <property name="YFill" type="System.Boolean" />
+    <property name="YShrink" type="System.Boolean" />
+  </control>
+  <control name="Gtk.TextView" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Editable" type="System.Boolean" default="True" />
+    <property name="CursorVisible" type="System.Boolean" default="True" />
+    <property name="Overwrite" type="System.Boolean" default="False" />
+    <property name="AcceptsTab" type="System.Boolean" default="True" />
+    <property name="Tabs" type="Pango.TabArray" />
+    <property name="Text" type="System.String" translatable="true" />
+    <property name="Justification" type="Gtk.Justification" default="Left" />
+    <property name="WrapMode" type="Gtk.WrapMode" default="None" />
+    <property name="PixelsAboveLines" type="System.Int32" default="0" />
+    <property name="PixelsBelowLines" type="System.Int32" default="0" />
+    <property name="PixelsInsideWrap" type="System.Int32" default="0" />
+    <property name="LeftMargin" type="System.Int32" default="0" />
+    <property name="RightMargin" type="System.Int32" default="0" />
+    <property name="Indent" type="System.Int32" default="0" />
+    <new>
+      <widget class="Gtk.ScrolledWindow" id="GtkScrolledWindow">
+        <property name="MemberName" />
+        <property name="ShadowType">In</property>
+        <child>
+          <widget class="Gtk.TextView" id="textview1">
+            <property name="MemberName" />
+            <property name="CanFocus">True</property>
+            <property name="ShowScrollbars">True</property>
+            <property name="Text" translatable="yes" />
+          </widget>
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.ToggleButton">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="UseStock" type="System.Boolean" default="False" />
+    <property name="Type" type="Stetic.Wrapper.Button+ButtonType" />
+    <property name="StockId" type="System.String" />
+    <property name="Icon" type="Stetic.ImageInfo" />
+    <property name="Label" type="System.String" translatable="true" />
+    <property name="UseUnderline" type="System.Boolean" default="False" />
+    <property name="IsDialogButton" type="System.Boolean" />
+    <property name="ResponseId" type="System.Int32" />
+    <property name="FocusOnClick" type="System.Boolean" default="True" />
+    <property name="Relief" type="Gtk.ReliefStyle" default="Normal" />
+    <property name="Xalign" type="System.Single" default="0.5" />
+    <property name="Yalign" type="System.Single" default="0.5" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <property name="Active" type="System.Boolean" default="False" />
+    <property name="Inconsistent" type="System.Boolean" default="False" />
+    <new>
+      <widget class="Gtk.ToggleButton" id="togglebutton1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Type">TextOnly</property>
+        <property name="Label" translatable="yes">GtkToggleButton</property>
+        <property name="UseUnderline">True</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Toolbar" stretch="H">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Orientation" type="Gtk.Orientation" default="Horizontal" />
+    <property name="ShowArrow" type="System.Boolean" reset="False" />
+    <property name="Tooltips" type="System.Boolean" default="False" />
+    <property name="ButtonStyle" type="Stetic.Wrapper.ActionToolbarWrapper+ToolbarStyle" default="Default" />
+    <property name="ToolbarStyle" type="Gtk.ToolbarStyle" default="Both" />
+    <property name="ButtonIconSize" type="Stetic.Wrapper.ActionToolbarWrapper+ToolbarIconSize" default="Menu" />
+    <property name="IconSize" type="Gtk.IconSize" />
+    <new>
+      <widget class="Gtk.Toolbar" id="toolbar1">
+        <property name="MemberName" />
+        <property name="ShowArrow">False</property>
+        <node name="toolbar1" type="Toolbar" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.TreeView" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="EnableSearch" type="System.Boolean" default="True" />
+    <property name="FixedHeightMode" type="System.Boolean" default="False" />
+    <property name="HeadersVisible" type="System.Boolean" default="True" />
+    <property name="Reorderable" type="System.Boolean" default="False" />
+    <property name="RulesHint" type="System.Boolean" default="False" />
+    <property name="SearchColumn" type="System.Int32" default="-1" />
+    <property name="Model" type="Gtk.TreeModel" />
+    <property name="HeadersClickable" type="System.Boolean" default="False" />
+    <property name="HoverSelection" type="System.Boolean" default="False" />
+    <property name="HoverExpand" type="System.Boolean" default="False" />
+    <new>
+      <widget class="Gtk.ScrolledWindow" id="GtkScrolledWindow">
+        <property name="MemberName" />
+        <property name="ShadowType">In</property>
+        <child>
+          <widget class="Gtk.TreeView" id="treeview1">
+            <property name="MemberName" />
+            <property name="CanFocus">True</property>
+            <property name="ShowScrollbars">True</property>
+          </widget>
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.VBox" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Homogeneous" type="System.Boolean" default="False" />
+    <property name="Spacing" type="System.Int32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.VBox" id="vbox2">
+        <property name="MemberName" />
+        <property name="Spacing">6</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.VButtonBox" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Homogeneous" type="System.Boolean" default="False" />
+    <property name="Spacing" type="System.Int32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <property name="Size" type="System.Int32" />
+    <property name="LayoutStyle" type="Gtk.ButtonBoxStyle" default="DefaultStyle" />
+    <new>
+      <widget class="Gtk.VButtonBox" id="vbuttonbox1">
+        <property name="MemberName" />
+        <property name="Size">0</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.VPaned" stretch="HV">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Position" type="System.Int32" default="0" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <new>
+      <widget class="Gtk.VPaned" id="vpaned1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <child>
+          <placeholder />
+        </child>
+        <child>
+          <placeholder />
+        </child>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.VScale" stretch="V">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="UpdatePolicy" type="Gtk.UpdateType" default="Continuous" />
+    <property name="Inverted" type="System.Boolean" default="False" />
+    <property name="Lower" type="System.Double" default="0" />
+    <property name="Upper" type="System.Double" reset="100" />
+    <property name="PageIncrement" type="System.Double" reset="10" />
+    <property name="PageSize" type="System.Double" default="0" />
+    <property name="StepIncrement" type="System.Double" reset="1" />
+    <property name="Value" type="System.Double" default="0" />
+    <property name="DrawValue" type="System.Boolean" />
+    <property name="Digits" type="System.Int32" reset="0" />
+    <property name="ValuePos" type="Gtk.PositionType" />
+    <new>
+      <widget class="Gtk.VScale" id="vscale1">
+        <property name="MemberName" />
+        <property name="CanFocus">True</property>
+        <property name="Upper">100</property>
+        <property name="PageIncrement">10</property>
+        <property name="StepIncrement">1</property>
+        <property name="DrawValue">True</property>
+        <property name="Digits">0</property>
+        <property name="ValuePos">Top</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.VScrollbar" stretch="V">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="UpdatePolicy" type="Gtk.UpdateType" default="Continuous" />
+    <property name="Inverted" type="System.Boolean" default="False" />
+    <property name="Lower" type="System.Double" default="0" />
+    <property name="Upper" type="System.Double" reset="100" />
+    <property name="PageIncrement" type="System.Double" reset="10" />
+    <property name="PageSize" type="System.Double" reset="10" />
+    <property name="StepIncrement" type="System.Double" reset="1" />
+    <property name="Value" type="System.Double" default="0" />
+    <new>
+      <widget class="Gtk.VScrollbar" id="vscrollbar1">
+        <property name="MemberName" />
+        <property name="Upper">100</property>
+        <property name="PageIncrement">10</property>
+        <property name="PageSize">10</property>
+        <property name="StepIncrement">1</property>
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.VSeparator" stretch="V">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <new>
+      <widget class="Gtk.VSeparator" id="vseparator1">
+        <property name="MemberName" />
+      </widget>
+    </new>
+  </control>
+  <control name="Gtk.Viewport">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="ShadowType" type="Gtk.ShadowType" default="In" />
+  </control>
+  <control name="Gtk.Widget">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" />
+    <property name="HeightRequest" type="System.Int32" />
+    <property name="Visible" type="System.Boolean" />
+    <property name="Sensitive" type="System.Boolean" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" />
+    <property name="CanFocus" type="System.Boolean" />
+    <property name="Events" type="Gdk.EventMask" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" />
+    <property name="GeneratePublic" type="System.Boolean" />
+    <property name="Name" type="System.String" />
+  </control>
+  <control name="Gtk.Window">
+    <property name="MemberName" type="System.String" />
+    <property name="WidthRequest" type="System.Int32" default="-1" />
+    <property name="HeightRequest" type="System.Int32" default="-1" />
+    <property name="Visible" type="System.Boolean" default="True" />
+    <property name="Sensitive" type="System.Boolean" default="True" />
+    <property name="Tooltip" type="System.String" translatable="true" />
+    <property name="CanDefault" type="System.Boolean" default="False" />
+    <property name="InWindow" type="System.Boolean" />
+    <property name="HasDefault" type="System.Boolean" default="False" />
+    <property name="CanFocus" type="System.Boolean" default="False" />
+    <property name="Events" type="Gdk.EventMask" default="0" />
+    <property name="ExtensionEvents" type="Gdk.ExtensionMode" default="None" />
+    <property name="IsScrollable" type="System.Boolean" />
+    <property name="ShowScrollbars" type="System.Boolean" default="False" />
+    <property name="GeneratePublic" type="System.Boolean" default="True" />
+    <property name="Name" type="System.String" />
+    <property name="Title" type="System.String" translatable="true" />
+    <property name="Icon" type="Stetic.ImageInfo" />
+    <property name="Type" type="Gtk.WindowType" default="Toplevel" />
+    <property name="TypeHint" type="Gdk.WindowTypeHint" default="Normal" />
+    <property name="WindowPosition" type="Gtk.WindowPosition" default="None" />
+    <property name="Modal" type="System.Boolean" default="False" />
+    <property name="BorderWidth" type="System.UInt32" default="0" />
+    <property name="Resizable" type="System.Boolean" default="True" />
+    <property name="AllowGrow" type="System.Boolean" default="True" />
+    <property name="AllowShrink" type="System.Boolean" default="False" />
+    <property name="DefaultWidth" type="System.Int32" default="-1" />
+    <property name="DefaultHeight" type="System.Int32" default="-1" />
+    <property name="AcceptFocus" type="System.Boolean" default="True" />
+    <property name="Decorated" type="System.Boolean" default="True" />
+    <property name="DestroyWithParent" type="System.Boolean" default="False" />
+    <property name="Gravity" type="Gdk.Gravity" default="NorthWest" />
+    <property name="Role" type="System.String" />
+    <property name="SkipPagerHint" type="System.Boolean" default="False" />
+    <property name="SkipTaskbarHint" type="System.Boolean" default="False" />
+    <property name="FocusOnMap" type="System.Boolean" default="True" />
+  </control>
+</controls>

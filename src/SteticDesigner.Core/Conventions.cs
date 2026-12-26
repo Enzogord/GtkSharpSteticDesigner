@@ -110,18 +110,15 @@ namespace SteticDesigner.Core
 				.Where(g => g.Count() >= list.Count * 0.8).Select(g => g.Key).ToList();
 		}
 
-		/// <summary>The most frequent packing of such a control in such a container, without coordinates.</summary>
-		public IReadOnlyList<KeyValuePair<string, string>> UsualPacking(string type, string container) => Cached("packing|" + type + "|" + container, () => FindUsualPacking(type, container));
+		/// <summary>Whether a control of a library takes the free space of a box. Only its library knows it, so the views of the project are asked.</summary>
+		public bool UsuallyStretches(string type, bool horizontal) => Cached("stretch|" + horizontal + "|" + type, () => {
+			if(!samples.TryGetValue(type, out var own))
+				return (object)false;
+			var packings = own.Select(w => w.ParentNode as XmlElement)
+				.Where(c => c?["packing"]?.Value("AutoSize") == "True" && c.ParentNode is XmlElement parent && catalog.Is(parent.Class(), horizontal ? "Gtk.HBox" : "Gtk.VBox"))
+				.Select(c => c["packing"].Value("Expand") != "False").ToList();
+			return packings.Count(p => p) > packings.Count(p => !p);
+		}) is true;
 
-		private IReadOnlyList<KeyValuePair<string, string>> FindUsualPacking(string type, string container)
-		{
-			string parentGtk = catalog.GtkBase(container);
-			return Samples(type).Select(w => w.ParentNode as XmlElement)
-				.Where(c => c?["packing"]?.Value("AutoSize") == "True" && c.ParentNode is XmlElement parent && catalog.GtkBase(parent.Class()) == parentGtk)
-				.Select(c => c["packing"].Elements("property").Where(p => !IsCoordinate(p.GetAttribute("name"))).Select(p => new KeyValuePair<string, string>(p.GetAttribute("name"), p.InnerText)).ToList())
-				.GroupBy(p => string.Join(";", p)).OrderByDescending(g => g.Count()).FirstOrDefault()?.First();
-		}
-
-		internal static bool IsCoordinate(string name) => name == "Position" || name.EndsWith("Attach") || name == "PackType" || name == "Padding" || name == "X" || name == "Y";
 	}
 }

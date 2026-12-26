@@ -1812,7 +1812,7 @@ namespace SteticDesigner.App
 		public Task<bool> CommitAsync(DetailRow row, string value)
 		{
 			string id = Selected.Id, name = row.Entry.Name;
-			bool reset = value.Length == 0 || value == row.Entry.Default;
+			bool reset = value.Length == 0;
 			return EditAsync(e => {
 				switch(row.Entry.Group) {
 					case PropertyGroup.Element when name == "DesignWidth" || name == "DesignHeight":
@@ -1827,7 +1827,7 @@ namespace SteticDesigner.App
 						e.ResetProperty(id, name);
 						break;
 					case PropertyGroup.Property:
-						e.SetProperty(id, name, value);
+						e.SetProperty(id, name, value, value == row.Entry.Default);
 						break;
 					case PropertyGroup.Packing when reset:
 						e.ResetPacking(id, name);
@@ -1906,7 +1906,7 @@ namespace SteticDesigner.App
 		{
 			get {
 				var parent = Root?.All().FirstOrDefault(n => n.Children.Contains(Selected));
-				return parent != null && ready != null && ready.Catalog.Is(parent.Type, "Gtk.Box");
+				return parent != null && ready != null && (ready.Catalog.Is(parent.Type, "Gtk.Box") || ready.Catalog.Is(parent.Type, "Gtk.Notebook"));
 			}
 		}
 

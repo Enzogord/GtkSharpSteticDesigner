@@ -291,7 +291,7 @@ namespace SteticDesigner.Tests
 			string table = model.Selected.Id;
 			await model.SelectAsync(table + "/1,0");
 			Assert.That(model.SelectedCell, Is.EqualTo(Tuple.Create(table, 1, 0)));
-			Assert.That(model.Picture.Elements.Count(e => EmptySlot.IsSlot(e.Id) && e.Id.StartsWith(table)), Is.EqualTo(4));
+			Assert.That(model.Picture.Elements.Count(e => EmptySlot.IsSlot(e.Id) && e.Id.StartsWith(table)), Is.EqualTo(9));
 		}
 
 		[Test]
@@ -367,6 +367,9 @@ namespace SteticDesigner.Tests
 			await Add();
 			await model.DeleteAsync();
 			Assert.That(model.Selected.Id, Is.EqualTo(Box));
+			var empty = model.Selected.Children.Last(c => EmptySlot.IsSlot(c.Id));
+			await model.SelectAsync(empty.Id);
+			await model.DeleteAsync();
 			Assert.That(model.IsModified, Is.False, "adding and deleting leave no trace");
 		}
 	}

@@ -297,8 +297,12 @@ namespace SteticDesigner.Tests
 			string first = editor.Add("Gtk.Entry", box);
 			Assert.That(Children(box), Is.EqualTo(first + " _ " + last));
 			editor.Move(first, box + "/1");
-			Assert.That(Children(box), Is.EqualTo(first + " " + last), "the slot the element left disappears");
-			Assert.That(Pack(last, "Position"), Is.EqualTo("1"));
+			Assert.That(Children(box), Is.EqualTo("_ " + first + " " + last), "the element leaves an empty place");
+			foreach(var id in new[] { box + "/0", first, box + "/0", last })
+				editor.Delete(id);
+			Assert.That(Children(box), Is.EqualTo("_"));
+			editor.Delete(box + "/0");
+			Assert.That(Children("box"), Does.Not.Contain(box), "without places the box is deleted too");
 		}
 
 		[Test]
@@ -323,14 +327,14 @@ namespace SteticDesigner.Tests
 			editor.Add("Gtk.HPaned", "page1/0");
 			Assert.That(Empty("hpaned1"), Is.EqualTo("hpaned1/0 hpaned1/1"));
 			editor.Add("Gtk.Frame", "hpaned1/0");
-			Assert.That(Empty("frame1"), Is.EqualTo("frame1/0"));
-			editor.Add("Gtk.ScrolledWindow", "frame1/0");
-			string label = editor.Add("Gtk.Label", "scrolledwindow1/0");
+			Assert.That(Children("frame1") + " | " + Empty("GtkAlignment"), Is.EqualTo("GtkAlignment GtkLabel | GtkAlignment/0"));
+			editor.Add("Gtk.ScrolledWindow", "GtkAlignment/0");
+			string label = editor.Add("Gtk.Label", "GtkViewport/0");
 			Assert.That(Children("scrolledwindow1") + " " + Children("GtkViewport"), Is.EqualTo("GtkViewport " + label));
 			Assert.That(Empty("scrolledwindow1") + Empty("frame1") + Empty("a"), Is.Empty);
 			Fails(() => editor.Move("hpaned1", "frame1"), "inside itself");
 			editor.Delete("frame1");
-			Fails(() => editor.Delete("hpaned1/0"), "container is empty");
+			Fails(() => editor.Delete("hpaned1/0"), "cannot be deleted");
 		}
 
 		[Test]
@@ -343,7 +347,12 @@ namespace SteticDesigner.Tests
 			editor.MoveBy(id, -1);
 			Assert.That(Children("tabs"), Is.EqualTo(id + " label1 page1 title1"));
 			editor.Delete("page1");
+			Assert.That(Children("tabs"), Is.EqualTo(id + " label1 _ title1"), "the page stays until its empty place is deleted");
+			editor.Delete("tabs/1");
 			Assert.That(Children("tabs"), Is.EqualTo(id + " label1"));
+			string empty = editor.InsertEmpty(id, true);
+			Assert.That(empty + ": " + Children("tabs"), Is.EqualTo("tabs/1: " + id + " label1 _ label2"));
+			Assert.That(editor.Find("tabs").Value("CurrentPage"), Is.EqualTo("1"));
 			Fails(() => editor.Delete("label1"), "together with its page");
 		}
 
@@ -357,7 +366,56 @@ namespace SteticDesigner.Tests
 			Assert.That(Children(scroll), Is.EqualTo("GtkViewport"));
 			Assert.That(Children("GtkViewport"), Is.EqualTo(inner));
 			editor.Delete(inner);
-			Assert.That(Children(scroll), Is.Empty);
+			Assert.That(Children(scroll) + " | " + Children("GtkViewport"), Is.EqualTo("GtkViewport | _"));
+			editor.Delete("GtkViewport/0");
+			editor.Delete(tree);
+			Assert.That(view.Element.OuterXml, Does.Not.Contain("ScrolledWindow"));
+		}
+
+		[Test]
+		public void StretchingContentsChangePackingAround()
+		{
+			string row = editor.Add("Gtk.HBox", "box");
+			Assert.That(Pack(row, "Expand"), Is.Null, "empty places stretch");
+			string entry = editor.Add("Gtk.Entry", row + "/0");
+			Assert.That(Pack(entry, "Expand"), Is.Null);
+			editor.Delete(row + "/2");
+			editor.Delete(row + "/1");
+			Assert.That(Pack(row, "Expand") + Pack(row, "Fill"), Is.EqualTo("FalseFalse"), "an entry stretches only along the row");
+			editor.SetProperty(editor.Add("Gtk.TextView", row), "ShowScrollbars", "False");
+			Assert.That(Children(row), Is.EqualTo("entry1 textview1"));
+			editor.SetPacking("entry1", "Expand", "False");
+			Assert.That(Pack("entry1", "AutoSize"), Is.EqualTo("False"), "the packing is chosen by hand now");
+			Assert.That(Pack("b", "Expand"), Is.Null, "the packing that no edit touches stays");
+		}
+
+		[Test]
+		public void LinkedProperties()
+		{
+			string first = editor.Add("Gtk.RadioButton", "box"), second = editor.Add("Gtk.RadioButton", "box");
+			Assert.That(editor.Find(first).Value("Active") + editor.Find(second).Value("Active"), Is.EqualTo("True"));
+			editor.SetProperty(second, "Group", "other");
+			Assert.That(editor.Find(second).Value("Active"), Is.EqualTo("True"));
+
+			editor.SetProperty(first, "Group", "other");
+			editor.SetProperty(first, "Active", "True");
+			Assert.That(editor.Find(second).Value("Active"), Is.Null, "only one button of a group is active");
+
+			string buttons = editor.Add("Gtk.HButtonBox", "box");
+			editor.SetProperty(buttons, "Size", "3");
+			Assert.That(Children(buttons), Is.EqualTo("button1 button2 button3"));
+			editor.SetProperty(buttons, "Size", "1");
+			Assert.That(Children(buttons), Is.EqualTo("button1"));
+			editor.SetProperty("button1", "HasDefault", "True");
+			Assert.That(editor.Find("button1").Value("CanDefault"), Is.EqualTo("True"));
+
+			string scale = editor.Add("Sample.Widgets.xSpinButton", "box");
+			editor.SetProperty(scale, "Upper", "007.50");
+			Assert.That(editor.Find(scale).Value("Upper"), Is.EqualTo("7.5"));
+			editor.ResetProperty(scale, "Upper");
+			Assert.That(editor.Find(scale).Value("Upper"), Is.EqualTo("100"));
+			editor.SetProperty(scale, "Numeric", "False", true);
+			Assert.That(editor.Find(scale).Value("Numeric"), Is.EqualTo("False"), "the value chosen by the user is not replaced by that of a new control");
 		}
 
 		[Test]
@@ -383,8 +441,8 @@ namespace SteticDesigner.Tests
 			editor.MoveBy("a", 100);
 			Assert.That(Children("box"), Is.EqualTo("b tabs table a"));
 			editor.Move("b", "page1");
-			Assert.That(Children("box") + " | " + Children("page1"), Is.EqualTo("tabs table a | b"));
-			Assert.That(Pack("tabs", "Position"), Is.EqualTo("0"));
+			Assert.That(Children("box") + " | " + Children("page1"), Is.EqualTo("_ tabs table a | b"));
+			Assert.That(Pack("tabs", "Position"), Is.EqualTo("1"));
 			editor.Move("a", "table");
 			Assert.That(Pack("a", "Expand"), Is.Null);
 			Assert.That(Pack("a", "XOptions"), Is.EqualTo("Fill"));
@@ -398,11 +456,14 @@ namespace SteticDesigner.Tests
 		public void DeleteClearsReferencesAndPositions()
 		{
 			editor.Delete("a");
+			Assert.That(Children("box"), Is.EqualTo("_ b table tabs"), "an empty place is left");
+			editor.Delete("box/0");
 			Assert.That(Children("box"), Is.EqualTo("b table tabs"));
 			Assert.That(Pack("b", "Position"), Is.EqualTo("0"));
 			Assert.That(editor.Find("b").Property("MnemonicWidget"), Is.Null);
 			editor.Delete("box");
-			Assert.That(view.Element["child"], Is.Null);
+			Assert.That(view.Element["child"]["widget"], Is.Null);
+			Fails(() => editor.Delete("My.View/0"), "at least one place");
 			Assert.That(editor.Add("Gtk.VBox", "My.View"), Is.EqualTo("vbox1"));
 		}
 
@@ -444,9 +505,13 @@ namespace SteticDesigner.Tests
 			editor.SetPacking("cell", "BottomAttach", "3");
 			editor.DeleteLine("table", false, 1);
 			Assert.That(new[] { Pack("cell", "BottomAttach"), editor.Find("table").Value("NRows") }, Is.EqualTo(new[] { "2", "2" }));
-			Fails(() => editor.DeleteLine("table", true, 1), "cell");
 			editor.DeleteLine("table", true, 0);
 			Assert.That(Pack("cell", "LeftAttach"), Is.Null);
+			editor.DeleteLine("table", false, 0);
+			Assert.That(Pack("cell", "BottomAttach"), Is.Null, "the cell becomes smaller");
+			editor.InsertLine("table", false, 1);
+			editor.DeleteLine("table", false, 0);
+			Assert.That(Children("table"), Is.EqualTo("_"), "the elements of the line are deleted");
 			Fails(() => editor.DeleteLine("table", true, 0), "last row");
 		}
 
@@ -556,7 +621,10 @@ namespace SteticDesigner.Tests
 			var document = fixture.NewDocument();
 			var view = document.FindView("Sample.OrderDialog");
 			var editor = new ViewEditor(document, view, catalog, new Conventions(document, catalog));
-			editor.Delete(editor.Add("Gtk.Entry", "hbox1", Place.Inside));
+			string id = editor.Add("Gtk.Entry", "hbox1", Place.Inside);
+			int index = EmptySlot.Children(editor.Find("hbox1")).FindIndex(c => c["widget"]?.Id() == id);
+			editor.Delete(id);
+			editor.Delete("hbox1/" + index);
 			Assert.That(view.IsModified, Is.False);
 		}
 	}

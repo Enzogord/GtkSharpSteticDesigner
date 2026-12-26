@@ -29,13 +29,12 @@ namespace SteticDesigner.Core
 
 		/// <summary>The renderer does not draw larger pictures.</summary>
 		public const int MaxDesignSize = 8000;
-		/// <summary>MonoDevelop created a new box with this many slots.</summary>
-		private const int NewBoxSlots = 3;
 
 		private readonly SteticView view;
 		private readonly SteticDocument document;
 		private readonly TypeCatalog catalog;
 		private readonly Conventions conventions;
+		private readonly PackingRules packing;
 		private readonly Stack<string> undo = new Stack<string>();
 		private readonly Stack<string> redo = new Stack<string>();
 
@@ -45,6 +44,7 @@ namespace SteticDesigner.Core
 			this.view = view;
 			this.catalog = catalog;
 			this.conventions = conventions;
+			packing = new PackingRules(catalog, conventions);
 		}
 
 		/// <summary>The same view in a re-read file; the edit history is kept.</summary>
@@ -77,10 +77,12 @@ namespace SteticDesigner.Core
 		{
 			string before = Root.OuterXml;
 			var problemsBefore = Problems();
+			var choices = packing.Choices(Root);
 			try {
 				T result = edit();
 				if(Root.OuterXml == before)
 					return result;
+				packing.Apply(Root, choices, WritePacking);
 				var problem = Problems().Except(problemsBefore).FirstOrDefault();
 				if(problem != null)
 					throw new EditException(problem);
@@ -114,8 +116,13 @@ namespace SteticDesigner.Core
 
 		#region Properties and events
 
-		public void SetProperty(string id, string name, string value) => Change(() => {
+		/// <summary>isDefault says that the control has this value without the markup. Such a value of a library control is not written.</summary>
+		public void SetProperty(string id, string name, string value, bool isDefault = false) => Change(() => {
 			var widget = Find(id);
+			if(isDefault && Describe(widget)?.FindProperty(name) == null) {
+				Erase(widget, name);
+				return;
+			}
 			if(name == "MnemonicWidget" && Markup.Widgets(Root).All(w => w.Id() != value))
 				throw new EditException("There is no element " + value);
 			bool button = catalog.Is(widget.Class(), "Gtk.Button") && !catalog.Is(widget.Class(), "Gtk.CheckButton");
@@ -123,14 +130,116 @@ namespace SteticDesigner.Core
 				ButtonKind(widget, value);
 				return;
 			}
+			if(name == "ShowScrollbars") {
+				ShowScrollbars(widget, value == "True");
+				return;
+			}
+			if((name == "NRows" || name == "NColumns") && Is(widget, "Gtk.Table")) {
+				if(!int.TryParse(value, out int count) || count < 1)
+					throw new EditException("A table needs at least one row and one column");
+				for(int i = Number(widget, name, 1) - 1; i >= count; i--)
+					RemoveLine(widget, name == "NColumns", i);
+			}
+			if(Is(widget, "Gtk.ButtonBox") && name == "Size") {
+				ResizeButtons(widget, Count(value));
+				return;
+			}
+			if(Is(widget, "Gtk.Dialog") && (name == "Buttons" || name == "HelpButton")) {
+				DialogButtons(widget, name, value);
+				return;
+			}
+			// Stetic shows this property of a toolbar under another name
+			if(name == "ButtonIconSize" && Is(widget, "Gtk.Toolbar")) {
+				if(value == "Default") {
+					Erase(widget, "IconSize");
+					return;
+				}
+				name = "IconSize";
+			}
+			if(name == "CurrentPage" && Is(widget, "Gtk.Notebook") && int.TryParse(value, out int page))
+				value = Math.Max(0, Math.Min(page, Slots(widget).Count - 1)).ToString(CultureInfo.InvariantCulture);
 			Write(widget, name, value);
 			if(name == "NRows" || name == "NColumns")
 				SyncCells(widget);
+			if(name == "Group" && Is(widget, "Gtk.RadioButton"))
+				JoinGroup(widget, value);
+			if(name == "Active" && value == "True" && Is(widget, "Gtk.RadioButton") && widget.Value("Group") is string group)
+				foreach(var other in Markup.Widgets(Root).Where(w => w != widget && Is(w, "Gtk.RadioButton") && w.Value("Group") == group))
+					Erase(other, "Active");
+			if(name == "Alpha" && Is(widget, "Gtk.ColorButton"))
+				if(value == "-1")
+					Erase(widget, "UseAlpha");
+				else
+					Write(widget, "UseAlpha", "True");
+			if(Is(widget, "Gtk.Calendar") && calendarOptions.TryGetValue(name, out int option)) {
+				int shown = Number(widget, "DisplayOptions", 0);
+				Write(widget, "DisplayOptions", (value == "True" ? shown | option : shown & ~option).ToString(CultureInfo.InvariantCulture));
+			}
+			if(name == "HasDefault" && value == "True")
+				Write(widget, "CanDefault", "True");
+			if(name == "CanDefault" && value == "False")
+				Erase(widget, "HasDefault");
 			if(button && name == "Icon" && widget.Value("Type") != "TextAndIcon")
 				ButtonKind(widget, "TextAndIcon");
-			if(button && name == "StockId" && widget.Value("Type") != "StockItem")
+			if(button && name == "StockId")
 				ButtonKind(widget, "StockItem");
 		});
+
+		private static readonly Dictionary<string, int> calendarOptions = new Dictionary<string, int> { ["ShowHeading"] = 1, ["ShowDayNames"] = 2, ["NoMonthChange"] = 4, ["ShowWeekNumbers"] = 8 };
+
+		private static int Count(string value) =>
+			int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int count) && count >= 0 && count <= 100 ? count : throw new EditException("The number of buttons must be from 0 to 100");
+
+		/// <summary>The first button of a group is the active one.</summary>
+		private void JoinGroup(XmlElement radio, string group)
+		{
+			var others = Markup.Widgets(Root).Where(w => w != radio && Is(w, "Gtk.RadioButton") && w.Value("Group") == group).ToList();
+			if(others.Count == 0)
+				Write(radio, "Active", "True");
+			else if(others.Any(o => o.Value("Active") == "True"))
+				Erase(radio, "Active");
+		}
+
+		/// <summary>Adds new buttons to the end or deletes the last ones.</summary>
+		private void ResizeButtons(XmlElement box, int count)
+		{
+			var buttons = Slots(box);
+			foreach(var extra in buttons.Skip(count))
+				if(extra["widget"] != null)
+					Remove(extra);
+				else
+					Markup.Remove(extra);
+			for(int i = buttons.Count; i < count; i++) {
+				var child = Markup.New(Root, "child");
+				child.AppendChild(Create("Gtk.Button", out var button));
+				if(((XmlElement)box.ParentNode).GetAttribute("internal-child") == "ActionArea")
+					Write(button, "ResponseId", "0");
+				Attach(child, box.Id(), Place.Inside);
+			}
+			Write(box, "Size", count.ToString(CultureInfo.InvariantCulture));
+		}
+
+		private void DialogButtons(XmlElement dialog, string name, string value)
+		{
+			var box = dialog.Elements("child").FirstOrDefault(c => c.GetAttribute("internal-child") == "ActionArea")?["widget"] ?? throw new EditException("The dialog has no place for buttons");
+			var help = Slots(box).FirstOrDefault(c => c["widget"]?.Value("StockId") == "gtk-help");
+			if(name == "Buttons") {
+				ResizeButtons(box, Math.Max(1, Count(value)) + (help == null ? 0 : 1));
+			} else if(value != "True" && help != null) {
+				Remove(help);
+			} else if(value == "True" && help == null) {
+				var child = Markup.New(Root, "child");
+				child.AppendChild(Create("Gtk.Button", out var button));
+				ButtonKind(button, "StockItem");
+				Write(button, "StockId", "gtk-help");
+				Write(button, "label", "gtk-help");
+				Write(button, "ResponseId", "-11");
+				Attach(child, box.Id(), Place.Inside);
+				MoveTo(child, 0);
+				Write(box, "Size", Slots(box).Count.ToString(CultureInfo.InvariantCulture));
+			}
+			Write(dialog, name, name == "Buttons" ? Math.Max(1, Count(value)).ToString(CultureInfo.InvariantCulture) : value);
+		}
 
 		/// <summary>Changes the size of the view in the designer. Null keeps that side as it is.</summary>
 		public void Resize(int? width, int? height) => Change(() => {
@@ -148,25 +257,38 @@ namespace SteticDesigner.Core
 				throw new EditException("Button kind: TextOnly, TextAndIcon, StockItem or Custom");
 			if(kind == "Custom" && widget.Value("Type") != "Custom")
 				throw new EditException("A button with custom contents cannot be created");
+			bool isStock = widget.Value("Type") == "StockItem";
 			Write(widget, "Type", kind);
 			if(kind == "StockItem") {
+				Erase(widget, "Label", "Icon", "UseUnderline", "label");
 				Write(widget, "UseStock", "True");
 				if(widget.Value("StockId") == null)
 					Write(widget, "StockId", "gtk-ok");
-				Erase(widget, "Label", "Icon");
+				Write(widget, "label", widget.Value("StockId"));
 				return;
 			}
 			Erase(widget, "UseStock", "StockId", "label");
 			if(widget.Property("Label") == null)
 				Write(widget, "Label", widget.Id());
+			if(isStock)
+				Write(widget, "UseUnderline", "True");
 			if(kind == "TextOnly")
 				Erase(widget, "Icon");
 		}
 
-		/// <summary>Removes the property from the markup; the control keeps its own value.</summary>
+		/// <summary>Removes the property from the markup or returns it to the value that a new control has.</summary>
 		public void ResetProperty(string id, string name) => Change(() => {
 			var widget = Find(id);
-			Erase(widget, name);
+			if(name == "ShowScrollbars") {
+				ShowScrollbars(widget, false);
+				return;
+			}
+			if(Describe(widget)?.FindProperty(name)?.Reset is string value)
+				Write(widget, name, value);
+			else
+				Erase(widget, name);
+			if(name == "Alpha")
+				Erase(widget, "UseAlpha");
 			if(name == "NRows" || name == "NColumns")
 				SyncCells(widget);
 		});
@@ -187,39 +309,59 @@ namespace SteticDesigner.Core
 			}
 			if(name.EndsWith("Attach") && (!uint.TryParse(value, out uint attach) || attach > 200))
 				throw new EditException("A table cell is given by a whole number");
-			Write(packing, name, value);
+			// Stetic chooses the packing itself while AutoSize is on
+			if(packing.Property("AutoSize") != null && (name == "Expand" || name == "Fill" || name.EndsWith("Options")))
+				Write(packing, "AutoSize", "False");
+			string packType = packing.Value("PackType") ?? "Start";
+			WritePacking(packing, name, value);
+			if(name == "PackType" && value != packType && Is(parent, "Gtk.Box") && !Is(parent, "Gtk.ButtonBox")) {
+				// Stetic writes the elements packed from the end after all the others
+				var others = Slots(parent).Where(c => c != child).ToList();
+				int first = others.FindIndex(c => c["packing"]?.Value("PackType") == "End");
+				MoveTo(child, first < 0 ? others.Count : first);
+			}
 			if(name.EndsWith("Attach")) {
 				CheckCell(parent, packing);
 				SyncCells(parent);
 			}
-			if(name == "XOptions" || name == "YOptions")
-				SyncOptions(packing, name.Substring(0, 1));
-			// Stetic chooses the packing itself while AutoSize is on
-			if(packing.Property("AutoSize") != null && (name == "Expand" || name == "Fill" || name.EndsWith("Options")))
-				Write(packing, "AutoSize", "False");
 		});
+
+		private static readonly string[] options = { "Expand", "Shrink", "Fill" };
+
+		/// <summary>The options of a table cell are written twice: together and one by one.</summary>
+		private void WritePacking(XmlElement packing, string name, string value)
+		{
+			string axis = name.Substring(0, 1);
+			bool one = options.Any(o => name == "X" + o || name == "Y" + o);
+			if(!one && name != "XOptions" && name != "YOptions") {
+				Write(packing, name, value);
+				return;
+			}
+			var flags = new HashSet<string>((one ? packing.Value(axis + "Options") ?? "Expand, Fill" : value).Split(',', '|').Select(o => o.Trim()));
+			if(one && value == "True")
+				flags.Add(name.Substring(1));
+			else if(one)
+				flags.Remove(name.Substring(1));
+			string text = string.Join(", ", options.Where(flags.Contains));
+			Write(packing, axis + "Options", text.Length == 0 ? "0" : text);
+			foreach(var option in options)
+				Write(packing, axis + option, flags.Contains(option) ? "True" : "False");
+		}
 
 		public void ResetPacking(string id, string name) => Change(() => {
 			if(name == "Position")
 				throw new EditException("The position can only be changed");
 			if(ChildOf(Find(id))["packing"] is XmlElement packing) {
-				Erase(packing, name);
 				if(name == "XOptions" || name == "YOptions")
-					SyncOptions(packing, name.Substring(0, 1));
+					WritePacking(packing, name, "Expand, Fill");
+				else
+					Erase(packing, name);
 				if(name.EndsWith("Attach")) {
 					CheckCell((XmlElement)packing.ParentNode.ParentNode, packing);
 					SyncCells((XmlElement)packing.ParentNode.ParentNode);
 				}
 			}
 		});
-
-		private static void SyncOptions(XmlElement packing, string axis)
-		{
-			string options = packing.Value(axis + "Options") ?? "Expand, Fill";
-			foreach(var flag in new[] { "Expand", "Fill", "Shrink" })
-				if(packing.Property(axis + flag) is XmlElement property)
-					property.InnerText = options.Split(',', '|').Any(o => o.Trim() == flag) ? "True" : "False";
-		}
 
 		/// <summary>An empty handler removes the subscription.</summary>
 		public void SetSignal(string id, string name, string handler) => Change(() => {
@@ -250,6 +392,11 @@ namespace SteticDesigner.Core
 			if(Ids().Contains(name))
 				throw new EditException("The name " + name + " is already taken");
 			widget.SetAttribute("id", name);
+			if(widget.ParentNode.ParentNode is XmlElement table && Is(table, "Gtk.Table")) {
+				var cell = (XmlElement)widget.ParentNode;
+				Markup.Remove(cell);
+				InsertByName(table, cell);
+			}
 			foreach(var node in widget.Elements("node").Where(n => n.GetAttribute("name") == id))
 				node.SetAttribute("name", name);
 			foreach(var other in Markup.Widgets(Root).Where(w => w.Value("MnemonicWidget") == id))
@@ -262,12 +409,23 @@ namespace SteticDesigner.Core
 				throw new EditException("\"" + name + "\" is not a valid C# name");
 		}
 
+		private ControlDescription Describe(XmlElement owner) =>
+			owner.LocalName == "packing" ? ControlDescription.For(catalog.FindPackingType(((XmlElement)owner.ParentNode.ParentNode).Class()), catalog) : ControlDescription.For(owner.Class(), catalog);
+
+		/// <summary>Writes a property where Stetic would write it. A value that Stetic leaves out is left out here too.</summary>
 		private void Write(XmlElement owner, string name, string value)
 		{
+			var description = Describe(owner);
+			var known = description?.FindProperty(name);
+			value = known?.Normalize(value) ?? value;
+			if(known != null && known.Default == value) {
+				Erase(owner, name);
+				return;
+			}
 			var property = owner.Property(name);
 			if(property == null) {
-				property = Markup.NewProperty(owner, name, value, owner.LocalName == "widget" && conventions.IsTranslatable(name));
-				var before = conventions.PropertyBefore(owner, name);
+				property = Markup.NewProperty(owner, name, value, known?.IsTranslatable ?? owner.LocalName == "widget" && conventions.IsTranslatable(name));
+				var before = known != null ? description.PropertyBefore(owner, name) : name == "label" ? null : conventions.PropertyBefore(owner, name);
 				if(before != null)
 					Markup.Insert(owner, property, before);
 				else
@@ -314,10 +472,11 @@ namespace SteticDesigner.Core
 				return false;
 			if(new[] { "Gtk.Box", "Gtk.Table", "Gtk.Notebook", "Gtk.Fixed" }.Any(t => Is(container, t)))
 				return true;
+			container = Inner(container);
 			int count = Slots(container).Count(c => c["widget"] != null);
 			if(Is(container, "Gtk.Paned"))
 				return count < 2;
-			bool single = singleChild.Contains(catalog.GtkBase(type)) || container == Root && Is(container, "Gtk.Window") && !Is(container, "Gtk.Dialog");
+			bool single = singleChild.Contains(catalog.GtkBase(container.Class())) || container == Root && Is(container, "Gtk.Window") && !Is(container, "Gtk.Dialog");
 			return single && count == 0;
 		}
 
@@ -328,17 +487,12 @@ namespace SteticDesigner.Core
 			if(catalog.Find(type) != null && !catalog.Is(type, "Gtk.Widget") || catalog.Is(type, "Gtk.Window"))
 				throw new EditException(type + " cannot be placed inside a view");
 			CheckNesting(type);
-			var widget = Create(type);
-			var content = widget;
+			var widget = Create(type, out var content);
 			var slot = Slot(targetId);
-			if(scrollable.Any(t => t != "Gtk.Viewport" && catalog.Is(type, t)) && !Is(slot?.Item1 ?? Destination(targetId, ref place), "Gtk.ScrolledWindow")) {
-				widget = Markup.New(Root, "widget", "class", "Gtk.ScrolledWindow", "id", UniqueId("GtkScrolledWindow", false));
-				widget.AppendChild(Markup.NewProperty(widget, "MemberName", ""));
-				widget.AppendChild(Markup.NewProperty(widget, "ShadowType", "In"));
-				var inner = Markup.New(widget, "child");
-				inner.AppendChild(content);
-				widget.AppendChild(inner);
-			}
+			var container = slot?.Item1 ?? Destination(targetId, ref place);
+			// Its own scrolled window is not needed inside another one
+			if(widget != content && ScrolledWindowOf(container) != null)
+				widget = content;
 			var child = Markup.New(Root, "child");
 			child.AppendChild(widget);
 			Attach(child, targetId, place, slot);
@@ -359,41 +513,77 @@ namespace SteticDesigner.Core
 			}
 		}
 
-		private XmlElement Create(string type)
+		/// <summary>A new control as the original designer creates it, together with its first contents and with a scrolled window around it if it usually has one.</summary>
+		private XmlElement Create(string type, out XmlElement content)
 		{
-			string id = UniqueId(type.Substring(type.LastIndexOf('.') + 1).ToLowerInvariant(), true);
+			var description = ControlDescription.For(type, catalog);
+			bool isView = document.FindView(type) != null, isOwn = description?.Name == type;
+			if(description?.HasSample != true || isView || !isOwn && type != "Sample.Widgets.x" + description.Name.Substring(4))
+				return content = CreateOther(type, isView);
+
+			var widget = description.NewControl(Root);
+			content = Markup.Widgets(widget).First(w => w.Class() == description.Name);
+			if(!isOwn) {
+				content.SetAttribute("class", type);
+				content.SetAttribute("id", ShortName(type) + "1");
+			}
+			var taken = Ids();
+			foreach(var item in Markup.Widgets(widget)) {
+				string old = item.Id(), word = WithoutNumber(old), name = NextId(word == old ? old : word + "1", taken);
+				taken.Add(name);
+				item.SetAttribute("id", name);
+				foreach(var text in item.Elements("property").Where(p => p.GetAttribute("translatable") == "yes" && p.InnerText == old))
+					text.InnerText = name;
+				foreach(var node in item.Elements("node"))
+					node.SetAttribute("name", name);
+			}
+			if(!isOwn) {
+				foreach(var name in new[] { "Label", "LabelProp" })
+					if(content.Property(name) is XmlElement text)
+						text.InnerText = content.Id();
+				Imitate(content);
+			}
+			if(catalog.Is(type, "Gtk.RadioButton") && LastGroup() is string group) {
+				Write(content, "Group", group);
+				JoinGroup(content, group);
+			}
+			if(widget.Elements("node").Any() && !Root.Elements("action-group").Any())
+				Markup.InsertAfter(Root, Markup.New(Root, "action-group", "name", "Default"), null);
+			return widget;
+		}
+
+		private static string ShortName(string type) => type.Substring(type.LastIndexOf('.') + 1).ToLowerInvariant();
+
+		private string LastGroup() => Markup.Widgets(Root).Where(w => Is(w, "Gtk.RadioButton")).Select(w => w.Value("Group")).LastOrDefault(g => g != null);
+
+		/// <summary>Values that almost all controls of this class have in the project.</summary>
+		private void Imitate(XmlElement widget)
+		{
+			var personal = new[] { "MemberName", "Label", "LabelProp", "Text", "Type", "Icon", "StockId", "Group", "Tooltip", "Visible", "Sensitive", "WidthRequest", "HeightRequest", "NRows", "NColumns", "ShowScrollbars" };
+			foreach(var usual in conventions.UsualProperties(widget.Class()).Where(p => !personal.Contains(p.Key)))
+				Write(widget, usual.Key, usual.Value);
+		}
+
+		/// <summary>A control of a library: the original designer knows nothing about its first values.</summary>
+		private XmlElement CreateOther(string type, bool isView)
+		{
+			string id = UniqueId(ShortName(type), true);
 			var widget = Markup.New(Root, "widget", "class", type, "id", id);
 			widget.AppendChild(Markup.NewProperty(widget, "MemberName", ""));
 			void Set(string name, string value) => Write(widget, name, value);
-
-			var personal = new[] { "MemberName", "Label", "LabelProp", "Text", "Type", "Icon", "StockId", "Group", "Tooltip", "Visible", "Sensitive", "WidthRequest", "HeightRequest", "NRows", "NColumns" };
-			foreach(var usual in conventions.UsualProperties(type).Where(p => !personal.Contains(p.Key)))
-				Set(usual.Key, usual.Value);
+			Imitate(widget);
 			if(catalog.Is(type, "Gtk.CheckButton")) {
 				Set("Label", id);
 				Set("DrawIndicator", "True");
 				Set("UseUnderline", "True");
 				if(catalog.Is(type, "Gtk.RadioButton"))
-					Set("Group", Markup.Widgets(Root).Where(w => catalog.Is(w.Class(), "Gtk.RadioButton")).Select(w => w.Value("Group")).LastOrDefault(g => g != null) ?? "group1");
-			} else if(catalog.Is(type, "Gtk.Button") && catalog.FindProperty(type, "Label") != null && document.FindView(type) == null) {
+					Set("Group", LastGroup() ?? "group1");
+			} else if(catalog.Is(type, "Gtk.Button") && catalog.FindProperty(type, "Label") != null && !isView) {
 				Set("Type", "TextOnly");
 				Set("Label", id);
 				Set("UseUnderline", "True");
 			} else if(catalog.Is(type, "Gtk.Label")) {
 				Set("LabelProp", id);
-			} else if(catalog.Is(type, "Gtk.Table")) {
-				Set("NRows", "2");
-				Set("NColumns", "2");
-				Set("RowSpacing", "6");
-				Set("ColumnSpacing", "6");
-				SyncCells(widget);
-			} else if(type == "Gtk.VBox" || type == "Gtk.HBox" || type == "Sample.Widgets.xVBox" || type == "Sample.Widgets.xHBox") {
-				Set("Spacing", "6");
-				for(int i = 0; i < NewBoxSlots; i++)
-					widget.AppendChild(NewEmpty());
-			} else if(type == "Gtk.Frame" || type == "Gtk.Expander") {
-				var label = Label("GtkLabel", id, "label_item");
-				widget.AppendChild(label);
 			}
 			return widget;
 		}
@@ -422,6 +612,18 @@ namespace SteticDesigner.Core
 			while(taken.Contains(prefix + number))
 				number++;
 			return prefix + number;
+		}
+
+		private static string WithoutNumber(string name) => name.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+
+		/// <summary>The name itself if it is free, otherwise with the next free number.</summary>
+		private static string NextId(string name, ISet<string> taken)
+		{
+			string word = WithoutNumber(name);
+			int number = word.Length == name.Length ? 0 : int.Parse(name.Substring(word.Length), CultureInfo.InvariantCulture);
+			while(taken.Contains(name))
+				name = word + ++number;
+			return name;
 		}
 
 		/// <summary>The container and the empty slot by slot name, null for an ordinary element.</summary>
@@ -458,7 +660,57 @@ namespace SteticDesigner.Core
 			var target = Find(targetId);
 			if(place == Place.Auto)
 				place = target == Root || Accepts(target) ? Place.Inside : Place.After;
-			return place == Place.Inside ? target : (XmlElement)ChildOf(target).ParentNode;
+			return place == Place.Inside ? Inner(target) : (XmlElement)ChildOf(target).ParentNode;
+		}
+
+		/// <summary>The auxiliary viewport of a scrolled window or the alignment of a frame while it is empty.</summary>
+		private XmlElement Inner(XmlElement container)
+		{
+			var inside = Slots(container).FirstOrDefault()?["widget"];
+			return inside != null && (Is(container, "Gtk.ScrolledWindow") && Is(inside, "Gtk.Viewport") || Is(container, "Gtk.Frame") && Is(inside, "Gtk.Alignment")) && Slots(inside).All(c => c["widget"] == null) ? inside : container;
+		}
+
+		private bool IsScrollable(XmlElement widget) => scrollable.Any(t => Is(widget, t));
+
+		/// <summary>The scrolled window that shows the contents of the container: the container itself or the one around an auxiliary viewport.</summary>
+		private XmlElement ScrolledWindowOf(XmlElement container)
+		{
+			if(Is(container, "Gtk.Viewport") && container.ParentNode?.ParentNode is XmlElement parent && parent.LocalName == "widget")
+				container = parent;
+			return Is(container, "Gtk.ScrolledWindow") ? container : null;
+		}
+
+		private XmlElement NewWidget(string type, string id, string shadow, XmlElement contents)
+		{
+			var widget = Markup.New(Root, "widget", "class", type, "id", NextId(id, Ids()));
+			widget.AppendChild(Markup.NewProperty(widget, "MemberName", ""));
+			widget.AppendChild(Markup.NewProperty(widget, "ShadowType", shadow));
+			var child = Markup.New(Root, "child");
+			child.AppendChild(contents);
+			widget.AppendChild(child);
+			return widget;
+		}
+
+		private XmlElement NewViewport(XmlElement contents) => NewWidget("Gtk.Viewport", "GtkViewport", "None", contents);
+
+		/// <summary>Puts a control into a scrolled window of its own or takes it out.</summary>
+		private void ShowScrollbars(XmlElement widget, bool show)
+		{
+			var child = ChildOf(widget);
+			var scroll = ScrolledWindowOf((XmlElement)child.ParentNode);
+			Write(widget, "ShowScrollbars", show ? "True" : "False");
+			if(show && scroll == null) {
+				Replace(child, widget, w => NewWidget("Gtk.ScrolledWindow", "GtkScrolledWindow", "In", IsScrollable(w) ? w : NewViewport(w)));
+			} else if(!show && scroll != null && scroll != Root) {
+				child.RemoveChild(widget);
+				Replace(ChildOf(scroll), scroll, w => widget);
+			}
+		}
+
+		private static void Replace(XmlElement child, XmlElement old, Func<XmlElement, XmlElement> create)
+		{
+			child.RemoveChild(old);
+			Markup.InsertAfter(child, create(old), null);
 		}
 
 		private void Attach(XmlElement child, string targetId, Place place, Tuple<XmlElement, EmptySlot> target = null)
@@ -475,19 +727,22 @@ namespace SteticDesigner.Core
 			if(next != null && Role(next) != null)
 				throw new EditException("There is no room next to a label");
 
-			if(Is(container, "Gtk.ScrolledWindow") && !scrollable.Any(t => Is(widget, t))) {
-				var viewport = Markup.New(Root, "widget", "class", "Gtk.Viewport", "id", UniqueId("GtkViewport", false));
-				viewport.AppendChild(Markup.NewProperty(viewport, "MemberName", ""));
-				viewport.AppendChild(Markup.NewProperty(viewport, "ShadowType", "None"));
-				child.RemoveChild(widget);
-				if(child["packing"] != null)
-					child.RemoveChild(child["packing"]);
-				var inner = child;
-				inner.AppendChild(widget);
-				viewport.AppendChild(inner);
-				child = Markup.New(Root, "child");
-				child.AppendChild(viewport);
-				widget = viewport;
+			if(ScrolledWindowOf(container) is XmlElement scroll) {
+				if(IsScrollable(widget)) {
+					// It scrolls itself, so the empty viewport goes away
+					if(scroll != container) {
+						foreach(var old in Slots(scroll))
+							Markup.Remove(old);
+						container = scroll;
+						target = null;
+					}
+				} else if(scroll == container) {
+					child.RemoveChild(widget);
+					if(child["packing"] != null)
+						child.RemoveChild(child["packing"]);
+					widget = NewViewport(widget);
+					child.AppendChild(widget);
+				}
 			}
 
 			// Without an exact target the first empty slot is used. A new tab is always added at the end
@@ -497,20 +752,22 @@ namespace SteticDesigner.Core
 			SetPacking(child, container, slot);
 
 			if(slot?.Child != null) {
-				var title = Is(container, "Gtk.Notebook") && TabOf(slot.Child) == null ? Label("label", widget.Id(), "tab") : null;
+				var title = Is(container, "Gtk.Notebook") && TabOf(slot.Child) == null ? NewTab(container) : null;
 				Markup.Insert(container, child, slot.Child);
 				Markup.Remove(slot.Child);
 				if(title != null)
 					Markup.InsertAfter(container, title, child);
 			} else if(Is(container, "Gtk.Notebook")) {
 				var after = place == Place.Before ? Slots(container).TakeWhile(c => c != next).LastOrDefault() : place == Place.After ? next : null;
-				var tab = Label("label", widget.Id(), "tab");
+				var tab = NewTab(container);
 				var last = after == null ? null : TabOf(after) ?? after;
 				if(place == Place.Inside)
 					Markup.Insert(container, child, null);
 				else
 					Markup.InsertAfter(container, child, last ?? container.ChildNodes.OfType<XmlElement>().LastOrDefault(e => e.LocalName != "child"));
 				Markup.InsertAfter(container, tab, child);
+			} else if(Is(container, "Gtk.Table")) {
+				InsertByName(container, child);
 			} else if(place == Place.Before) {
 				Markup.Insert(container, child, next);
 			} else if(place == Place.After) {
@@ -522,33 +779,35 @@ namespace SteticDesigner.Core
 			Renumber(container);
 		}
 
+		private XmlElement NewTab(XmlElement notebook) =>
+			Label("label", "page" + (Slots(notebook).Count(c => TabOf(c) != null) + 1), "tab");
+
+		/// <summary>Stetic writes the empty cells of a table first and then its elements by name.</summary>
+		private static void InsertByName(XmlElement table, XmlElement child)
+		{
+			string name = child["widget"].Id();
+			Markup.Insert(table, child, table.Elements("child").FirstOrDefault(c => c["widget"] != null && string.Compare(c["widget"].Id(), name, StringComparison.InvariantCulture) > 0));
+		}
+
 		private static XmlElement TabOf(XmlElement page) =>
 			((XmlElement)page.ParentNode).Elements("child").SkipWhile(c => c != page).Skip(1).FirstOrDefault() is XmlElement next && Role(next) == "tab" ? next : null;
 
 		private void SetPacking(XmlElement child, XmlElement container, EmptySlot slot)
 		{
 			var old = child["packing"];
-			var type = child["widget"].Class();
 			var packing = Markup.New(child, "packing");
 			var values = new List<KeyValuePair<string, string>>();
 			void Add(string name, string value) => values.Add(new KeyValuePair<string, string>(name, value));
 
-			if(Is(container, "Gtk.Box")) {
+			if(Is(container, "Gtk.ButtonBox")) {
+				Add("Expand", "False");
+				Add("Fill", "False");
+			} else if(Is(container, "Gtk.Box")) {
 				Add("Position", "0");
-				if(old?.Property("Expand") != null || old?.Property("AutoSize") != null && old.Property("XOptions") == null) {
-					values.AddRange(old.Elements("property").Where(p => !Conventions.IsCoordinate(p.GetAttribute("name"))).Select(p => new KeyValuePair<string, string>(p.GetAttribute("name"), p.InnerText)));
-				} else if(Is(container, "Gtk.ButtonBox")) {
-					Add("Expand", "False");
-					Add("Fill", "False");
-				} else if(conventions.UsualPacking(type, container.Class()) is IReadOnlyList<KeyValuePair<string, string>> usual) {
-					values.AddRange(usual);
-				} else {
-					Add("AutoSize", "True");
-					if(!catalog.Is(type, "Gtk.Container") || catalog.Is(type, "Gtk.Button")) {
-						Add("Expand", "False");
-						Add("Fill", "False");
-					}
-				}
+				Add("AutoSize", "True");
+			} else if(Is(container, "Gtk.Paned")) {
+				if(Slots(container).TakeWhile(c => c != slot?.Child).All(c => c["widget"] == null))
+					Add("Resize", "False");
 			} else if(Is(container, "Gtk.Table")) {
 				var cell = slot?.IsCell == true ? Tuple.Create(slot.Row, slot.Column) : FreeCell(container);
 				if(cell.Item1 > 0) {
@@ -559,10 +818,7 @@ namespace SteticDesigner.Core
 					Add("LeftAttach", cell.Item2.ToString());
 					Add("RightAttach", (cell.Item2 + 1).ToString());
 				}
-				foreach(var pair in conventions.UsualPacking(type, container.Class()) ?? new[] {
-					"AutoSize=True", "XOptions=Fill", "YOptions=Fill", "XExpand=False", "XFill=True", "XShrink=False", "YExpand=False", "YFill=True", "YShrink=False"
-				}.Select(p => new KeyValuePair<string, string>(p.Split('=')[0], p.Split('=')[1])).ToList())
-					values.Add(pair);
+				Add("AutoSize", "True");
 			}
 			if(old != null)
 				child.RemoveChild(old);
@@ -652,27 +908,36 @@ namespace SteticDesigner.Core
 			SyncCells(table);
 		});
 
-		/// <summary>Deletes an empty row or column.</summary>
+		/// <summary>Deletes a row or a column together with its elements.</summary>
 		public void DeleteLine(string tableId, bool column, int index) => Change(() => {
 			var table = Table(tableId, column, index, 0);
 			string size = column ? "NColumns" : "NRows";
 			int count = Number(table, size, 1);
 			if(count < 2)
 				throw new EditException("This is the last row or column");
+			RemoveLine(table, column, index);
+			SyncCells(table);
+		});
+
+		/// <summary>The elements that are only in this row or column are deleted, the wider ones become smaller.</summary>
+		private void RemoveLine(XmlElement table, bool column, int index)
+		{
 			foreach(var child in Slots(table).Where(c => c["widget"] != null)) {
 				var cell = Cell(child["packing"]);
 				int start = column ? 2 : 0;
-				if(cell[start] == index && cell[start + 1] == index + 1)
-					throw new EditException("First move this element away: " + child["widget"].Id());
+				if(cell[start] == index && cell[start + 1] == index + 1) {
+					Remove(child);
+					continue;
+				}
 				if(cell[start] > index)
 					cell[start]--;
 				if(cell[start + 1] > index)
 					cell[start + 1]--;
 				SetCell(child, cell[0], cell[1], cell[2], cell[3]);
 			}
-			Write(table, size, (count - 1).ToString());
-			SyncCells(table);
-		});
+			string size = column ? "NColumns" : "NRows";
+			Write(table, size, (Number(table, size, 1) - 1).ToString());
+		}
 
 		private XmlElement Table(string id, bool column, int index, int extra)
 		{
@@ -717,6 +982,7 @@ namespace SteticDesigner.Core
 				return;
 			var tab = Is(container, "Gtk.Notebook") ? TabOf(child) : null;
 			var neighbour = slots[position];
+			var shown = Is(container, "Gtk.Notebook") ? slots.ElementAtOrDefault(Number(container, "CurrentPage", -1)) : null;
 			if(tab != null)
 				Markup.Remove(tab);
 			Markup.Remove(child);
@@ -726,6 +992,9 @@ namespace SteticDesigner.Core
 				Markup.InsertAfter(container, child, Is(container, "Gtk.Notebook") ? TabOf(neighbour) ?? neighbour : neighbour);
 			if(tab != null)
 				Markup.InsertAfter(container, tab, child);
+			// The page that was open stays open
+			if(shown != null)
+				Write(container, "CurrentPage", Slots(container).IndexOf(shown).ToString(CultureInfo.InvariantCulture));
 			Renumber(container);
 		}
 
@@ -756,11 +1025,11 @@ namespace SteticDesigner.Core
 			}
 			if(slot == null && destination == child.ParentNode && (Is(destination, "Gtk.Table") || place == Place.Inside))
 				return id;
+			child = Whole(child);
+			widget = child["widget"];
 			Detach(child);
 			var moved = Markup.New(Root, "child");
-			if(child["packing"] is XmlElement packing && Role(child) == null)
-				moved.AppendChild(packing);
-			moved.PrependChild(widget);
+			moved.AppendChild(widget);
 			Attach(moved, targetId, place, slot);
 			return id;
 		});
@@ -778,30 +1047,65 @@ namespace SteticDesigner.Core
 			SyncCells(table);
 		}
 
-		/// <summary>Takes an element out together with what is useless without it: its tab or an auxiliary viewport.</summary>
+		/// <summary>The element to take out: a control with its own scrolled window goes together with it.</summary>
+		private XmlElement Whole(XmlElement child)
+		{
+			if(child["widget"].Value("ShowScrollbars") == "True" && ScrolledWindowOf((XmlElement)child.ParentNode) is XmlElement scroll && scroll != Root)
+				return ChildOf(scroll);
+			return child;
+		}
+
+		/// <summary>Takes an element out. An empty place stays where it was, except in containers without empty places.</summary>
 		private void Detach(XmlElement child)
 		{
 			var container = (XmlElement)child.ParentNode;
 			if(Role(child) == "tab")
 				throw new EditException("A tab label is deleted together with its page");
-			if(Is(container, "Gtk.Notebook") && TabOf(child) is XmlElement tab)
-				Markup.Remove(tab);
-			Markup.Remove(child);
-			if(container.Class() == "Gtk.Viewport" && container != Root && container.ParentNode.ParentNode is XmlElement scroll && Is(scroll, "Gtk.ScrolledWindow"))
-				Markup.Remove((XmlElement)container.ParentNode);
-			SyncCells(container);
+			if(Role(child) == "label_item" || Is(container, "Gtk.Table") || Is(container, "Gtk.ButtonBox") || Is(container, "Gtk.Fixed") || !EmptySlot.IsContainer(container) && container != Root) {
+				Markup.Remove(child);
+				SyncCells(container);
+			} else {
+				var empty = NewEmpty();
+				if(Is(container, "Gtk.ScrolledWindow")) {
+					empty = Markup.New(Root, "child");
+					empty.AppendChild(NewViewport(Markup.New(Root, "placeholder")));
+				}
+				Markup.Insert(container, empty, child);
+				Markup.Remove(child);
+			}
 			Renumber(container);
+		}
+
+		/// <summary>Deletes an element, and the labels no longer point at it.</summary>
+		private void Remove(XmlElement child)
+		{
+			var removed = new HashSet<string>(Markup.Widgets(child["widget"]).Select(w => w.Id()));
+			var groups = Markup.Widgets(child["widget"]).Where(w => Is(w, "Gtk.RadioButton") && w.Value("Active") == "True").Select(w => w.Value("Group")).ToList();
+			Detach(child);
+			foreach(var next in groups.Select(g => Markup.Widgets(Root).FirstOrDefault(w => Is(w, "Gtk.RadioButton") && w.Value("Group") == g)).Where(w => w != null))
+				Write(next, "Active", "True");
+			foreach(var label in Markup.Widgets(Root).Where(w => w.Value("MnemonicWidget") is string target && removed.Contains(target)))
+				Erase(label, "MnemonicWidget");
 		}
 
 		/// <summary>Adds an empty slot next to a box element or another empty slot.</summary>
 		public string InsertEmpty(string targetId, bool after) => Change(() => {
 			var slot = Slot(targetId);
 			var container = slot?.Item1 ?? (XmlElement)ChildOf(Find(targetId)).ParentNode;
-			if(!Is(container, "Gtk.Box"))
-				throw new EditException("An empty slot can be added only to a box. Add a row or a column to a table instead");
+			bool isBook = Is(container, "Gtk.Notebook");
+			if(!Is(container, "Gtk.Box") && !isBook)
+				throw new EditException("An empty slot can be added only to a box or a notebook. Add a row or a column to a table instead");
 			var neighbour = slot == null ? ChildOf(Find(targetId)) : slot.Item2.Child;
 			var empty = NewEmpty();
-			if(neighbour == null) {
+			if(isBook) {
+				var title = NewTab(container);
+				if(neighbour == null || !after)
+					Markup.Insert(container, empty, neighbour ?? container.Elements("child").FirstOrDefault());
+				else
+					Markup.InsertAfter(container, empty, TabOf(neighbour) ?? neighbour);
+				Markup.InsertAfter(container, title, empty);
+				Write(container, "CurrentPage", Slots(container).IndexOf(empty).ToString(CultureInfo.InvariantCulture));
+			} else if(neighbour == null) {
 				// A box without children is already shown with one slot
 				Markup.Insert(container, NewEmpty(), container.Elements("child").FirstOrDefault());
 				Markup.Insert(container, empty, container.Elements("child").FirstOrDefault());
@@ -818,11 +1122,23 @@ namespace SteticDesigner.Core
 		{
 			if(slot.Item2.IsCell)
 				throw new EditException("A table cell can be removed only together with its row or column");
+			if(Is(slot.Item1, "Gtk.Paned"))
+				throw new EditException("The place of a paned container cannot be deleted");
+			// Without its last place the container goes too, as in Stetic
+			if(!Is(slot.Item1, "Gtk.Notebook") && (slot.Item2.Child == null || Slots(slot.Item1).Count == 1)) {
+				var container = ScrolledWindowOf(slot.Item1) ?? slot.Item1;
+				if(container == Root || container.ParentNode is XmlElement place && place.HasAttribute("internal-child"))
+					throw new EditException("The view needs at least one place");
+				Remove(ChildOf(container));
+				return;
+			}
 			if(slot.Item2.Child == null)
 				throw new EditException("The container is empty. Delete it as a whole or add contents");
 			if(Is(slot.Item1, "Gtk.Notebook") && TabOf(slot.Item2.Child) is XmlElement tab)
 				Markup.Remove(tab);
 			Markup.Remove(slot.Item2.Child);
+			if(Is(slot.Item1, "Gtk.Notebook") && Number(slot.Item1, "CurrentPage", 0) >= Slots(slot.Item1).Count)
+				Write(slot.Item1, "CurrentPage", Math.Max(0, Slots(slot.Item1).Count - 1).ToString(CultureInfo.InvariantCulture));
 			Renumber(slot.Item1);
 		}
 
@@ -831,11 +1147,7 @@ namespace SteticDesigner.Core
 				DeleteEmpty(slot);
 				return;
 			}
-			var child = ChildOf(Find(id));
-			var removed = new HashSet<string>(Markup.Widgets(child["widget"]).Select(w => w.Id()));
-			Detach(child);
-			foreach(var label in Markup.Widgets(Root).Where(w => w.Value("MnemonicWidget") is string target && removed.Contains(target)))
-				Erase(label, "MnemonicWidget");
+			Remove(Whole(ChildOf(Find(id))));
 		});
 
 		public string Copy(string id)
@@ -862,7 +1174,7 @@ namespace SteticDesigner.Core
 			var taken = Ids();
 			var names = new Dictionary<string, string>();
 			foreach(var item in widgets) {
-				string old = item.Id(), name = taken.Contains(old) ? UniqueId(old.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'), true, taken) : old;
+				string old = item.Id(), name = taken.Contains(old) ? UniqueId(WithoutNumber(old), true, taken) : old;
 				taken.Add(name);
 				names[old] = name;
 				item.SetAttribute("id", name);

@@ -55,6 +55,13 @@ namespace SteticDesigner.Core
 			return type.StartsWith("Sample.Widgets.x") ? type.Substring("Sample.Widgets.x".Length) : "";
 		}
 
+		/// <summary>A container that shows its contents in the markup, unlike a composite control.</summary>
+		internal static bool IsContainer(XmlElement widget)
+		{
+			string kind = Kind(widget.Class());
+			return kind == "Table" || kind == "HPaned" || kind == "VPaned" || kind == "Fixed" || single.Contains(kind) || lines.Contains(kind);
+		}
+
 		internal static bool IsTable(XmlElement container) => Kind(container.Class()) == "Table";
 
 		private static int Number(XmlElement owner, string name, int other) =>
