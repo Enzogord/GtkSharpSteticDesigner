@@ -464,6 +464,67 @@ namespace SteticDesigner.Tests
 			new[] { from }.Concat(Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(from)).SelectMany(i => AllVisuals(System.Windows.Media.VisualTreeHelper.GetChild(from, i))));
 
 		[Test, RequiresThread(ApartmentState.STA)]
+		public void StartPageOffersRecentProjects()
+		{
+			string file = Path.Combine(temp.Root, @"User\settings.xml"), missing = Path.Combine(temp.Root, @"Gone\gtk-gui\gui.stetic");
+			new UserSettings(file).Remember(missing);
+			MainWindow NewWindow()
+			{
+				var created = new MainWindow(Paths.Renderer, new UserSettings(file)) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+				created.Show();
+				created.UpdateLayout();
+				return created;
+			}
+			bool ShowsStart(MainWindow w)
+			{
+				Assert.That(new[] { w.Workspace.IsVisible, w.Toolbar.IsVisible }, Is.All.EqualTo(!w.StartPage.IsVisible));
+				return w.StartPage.IsVisible;
+			}
+			string Rows(MainWindow w) => string.Join(" ", w.RecentList.Items.Cast<RecentProject>().Select(p => p.Name));
+			void Press(MainWindow w, string name)
+			{
+				var button = AllVisuals(w.RecentList).OfType<System.Windows.Controls.Button>().Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == name);
+				((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.ButtonAutomationPeer(button)).Invoke();
+				WindowPicture.Wait(Task.Delay(300));
+			}
+			void WaitFor(Func<bool> done)
+			{
+				for(var watch = Stopwatch.StartNew(); !done() && watch.ElapsedMilliseconds < 10000;)
+					WindowPicture.Wait(Task.Delay(100));
+				Assert.That(done());
+			}
+			MainWindow first = NewWindow(), second = null;
+			try {
+				Assert.That(ShowsStart(first));
+				Press(first, "Gone");
+				var opened = (DesignerModel)first.DataContext;
+				WaitFor(() => opened.Error.Length > 0 && first.RecentPanel.IsVisible);
+				Assert.That(ShowsStart(first), "a project that is gone leaves the list on the screen");
+
+				WindowPicture.Wait(first.OpenAsync(Path.GetDirectoryName(Path.GetDirectoryName(AppStetic))));
+				Assert.That(ShowsStart(first), Is.False);
+				WindowPicture.Wait(first.OpenAsync(Solution));
+				Assert.That(opened.Error, Is.Empty);
+
+				second = NewWindow();
+				Assert.That(ShowsStart(second));
+				Assert.That(Rows(second), Is.EqualTo("All.sln App Gone"));
+				WindowPicture.Save(second, Path.Combine(TestContext.CurrentContext.WorkDirectory, "start.png"));
+				Press(second, "Remove Gone from the list");
+				Assert.That(Rows(second), Is.EqualTo("All.sln App"));
+				Press(second, "App");
+				WaitFor(() => !ShowsStart(second));
+				Assert.That(((DesignerModel)second.DataContext).OpenedFile, Is.EqualTo(AppStetic));
+				WaitFor(() => new UserSettings(file).RecentProjects[0].Name == "App");
+				Assert.That(new UserSettings(file).RecentProjects.Select(p => p.Path), Is.EqualTo(new[] { AppStetic, Solution }));
+			} finally {
+				first.Close();
+				second?.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
 		public void MenuRunsItsCommands()
 		{
 			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };

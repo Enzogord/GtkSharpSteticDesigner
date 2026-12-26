@@ -19,6 +19,8 @@ The program is `src/SteticDesigner.Cli/bin/Debug/net48/stetic.exe`. `check` only
 
 `src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [solution] [file or project folder]`
 
+Without arguments the window shows the projects and solutions opened before, the last one first. A click opens one, "✕" removes it from the list. The panels appear when something is opened. The list is kept in `%APPDATA%\SteticDesigner\settings.xml`, the place for all settings of the user.
+
 If a view file is passed, that view opens at once. A click on the picture or on a tree row selects an element and switches to its tab. 
 
 Every two seconds the designer checks the opened files on disk:

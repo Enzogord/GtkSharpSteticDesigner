@@ -86,7 +86,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="3">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="#E5F1FB" /><Setter TargetName="Frame" Property="BorderBrush" Value="#A9CDEB" /></Trigger>
@@ -142,7 +142,7 @@
         <MenuItem x:Name="RedoItem" Command="Redo" Header="_Redo" InputGestureText="Ctrl+Y" />
       </MenuItem>
     </Menu>
-    <DockPanel DockPanel.Dock="Top" Margin="8,2,8,6" LastChildFill="False">
+    <DockPanel x:Name="Toolbar" DockPanel.Dock="Top" Margin="8,2,8,6" LastChildFill="False" Visibility="Collapsed">
       <Button x:Name="UndoButton" Command="Undo" Style="{StaticResource ToolButton}" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo">
         <Path Style="{StaticResource ToolIcon}" Data="M5.5,2 L2,5.5 L5.5,9 M2,5.5 H9.5 A4,4 0 0 1 9.5,13.5 H5" />
       </Button>
@@ -189,7 +189,32 @@
         <TextBlock x:Name="ConflictText" VerticalAlignment="Center" TextWrapping="Wrap" />
       </DockPanel>
     </Border>
-    <Grid>
+    <!-- Until something is opened, this page takes the place of all panels -->
+    <Grid x:Name="StartPage" DockPanel.Dock="Top" Margin="60,30,60,20">
+      <TextBlock x:Name="OpeningText" Visibility="Collapsed" FontSize="16" Foreground="#3B444D" TextWrapping="Wrap" />
+      <DockPanel x:Name="RecentPanel" MaxWidth="900" HorizontalAlignment="Left">
+        <TextBlock DockPanel.Dock="Top" Text="Recent projects" FontSize="22" Margin="8,0,0,4" />
+        <TextBlock x:Name="StartHint" DockPanel.Dock="Top" Foreground="#5F6B76" TextWrapping="Wrap" Margin="8,0,0,12" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+          <ItemsControl x:Name="RecentList" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="✕" Click="OnForgetRecent" Style="{StaticResource ToolButton}" Focusable="True" VerticalAlignment="Center" ToolTip="Remove from the list. The project itself is not touched" AutomationProperties.Name="{Binding Name, StringFormat=Remove {0} from the list}" />
+                  <Button Click="OnOpenRecent" Style="{StaticResource ToolButton}" Width="NaN" Height="NaN" HorizontalContentAlignment="Stretch" Focusable="True" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
+                    <StackPanel Margin="7,6" MinWidth="500">
+                      <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="#1565C0" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Path}" Foreground="#5F6B76" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                  </Button>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+    <Grid x:Name="Workspace" Visibility="Collapsed">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="340" MinWidth="150" /><ColumnDefinition Width="5" /><ColumnDefinition MinWidth="200" />
         <ColumnDefinition Width="5" /><ColumnDefinition Width="370" MinWidth="200" />
@@ -301,7 +326,7 @@
             <Border Visibility="{Binding Visibility, ElementName=ResizeFrame}" IsHitTestVisible="False" Background="#0A4FC0" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="12,5" CornerRadius="4">
               <TextBlock x:Name="ResizeText" Foreground="White" FontSize="16" />
             </Border>
-            <TextBlock x:Name="Hint" Text="Open a solution or a project and select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
+            <TextBlock x:Name="Hint" Text="Select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
             <Border Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Background="#E6FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Padding="10,5" CornerRadius="4">
               <TextBlock Text="Drawing..." />
             </Border>

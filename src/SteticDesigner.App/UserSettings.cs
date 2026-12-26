@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Xml;
+using System.Xml.Linq;
+
+namespace SteticDesigner.App
+{
+	/// <summary>A solution or a project in the list of the start page.</summary>
+	public sealed class RecentProject
+	{
+		public RecentProject(string path)
+		{
+			Path = path;
+			// gui.stetic of a project is in its gtk-gui folder, the name of the project folder says more
+			var parts = path.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+			foreach(var common in new[] { "gui.stetic", "gtk-gui" }) {
+				if(parts.Count > 1 && parts.Last().Equals(common, StringComparison.OrdinalIgnoreCase))
+					parts.RemoveAt(parts.Count - 1);
+			}
+			Name = parts.LastOrDefault() ?? path;
+		}
+
+		public string Path { get; }
+		public string Name { get; }
+	}
+
+	/// <summary>
+	/// What the designer remembers about its user between starts. The file is read again before every change, because several designers
+	/// can be open, and elements unknown to this version are kept.
+	/// </summary>
+	public sealed class UserSettings
+	{
+		private const int MaxRecent = 20;
+		private const string Recent = "recent-projects";
+		private readonly string file;
+
+		public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SteticDesigner", "settings.xml");
+
+		/// <summary>Without a file the settings live as long as the window.</summary>
+		public UserSettings(string file = null)
+		{
+			this.file = file;
+			try {
+				Read(Load());
+			} catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				// The program works without the settings
+			}
+		}
+
+		public IReadOnlyList<RecentProject> RecentProjects { get; private set; } = new RecentProject[0];
+
+		/// <summary>Puts a solution or a project at the top of the list.</summary>
+		public void Remember(string path) => ChangeRecent(paths => new[] { path }.Concat(paths.Where(p => !IsSame(p, path))).Take(MaxRecent));
+
+		public void Forget(string path) => ChangeRecent(paths => paths.Where(p => !IsSame(p, path)));
+
+		private static bool IsSame(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+		private void ChangeRecent(Func<IEnumerable<string>, IEnumerable<string>> change)
+		{
+			var root = Load();
+			if(file != null)
+				Read(root);
+			var paths = change(RecentProjects.Select(p => p.Path)).ToList();
+			// The list on the screen is right even if the file cannot be written
+			RecentProjects = paths.Select(p => new RecentProject(p)).ToList();
+			root.Elements(Recent).Remove();
+			root.Add(new XElement(Recent, paths.Select(p => new XElement("project", new XAttribute("path", p)))));
+			Save(root);
+		}
+
+		private void Read(XElement root) =>
+			RecentProjects = root.Elements(Recent).Elements("project").Select(p => (string)p.Attribute("path")).Where(IsPath).Select(p => new RecentProject(p)).ToList();
+
+		private static bool IsPath(string path) => !string.IsNullOrWhiteSpace(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0 && Path.IsPathRooted(path);
+
+		private XElement Load()
+		{
+			try {
+				if(file != null && File.Exists(file))
+					return XElement.Load(file);
+			} catch(XmlException) {
+				// A damaged file must not stop the program. Saving leaves a copy of it
+			}
+			return new XElement("settings");
+		}
+
+		private void Save(XElement root)
+		{
+			if(file == null)
+				return;
+			Directory.CreateDirectory(Path.GetDirectoryName(file));
+			// The file is replaced as a whole, so that a failure in the middle does not damage it
+			string fresh = file + ".new";
+			root.Save(fresh);
+			if(File.Exists(file))
+				File.Replace(fresh, file, file + ".bak");
+			else
+				File.Move(fresh, file);
+		}
+	}
+}

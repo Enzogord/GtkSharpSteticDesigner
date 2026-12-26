@@ -27,10 +27,13 @@ namespace SteticDesigner.App
 		private bool updating;
 		private readonly string[] revealed = new string[3];
 
-		public MainWindow() : this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "render", "stetic-render.exe")) { }
+		private readonly UserSettings settings;
 
-		public MainWindow(string renderer)
+		public MainWindow() : this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "render", "stetic-render.exe"), new UserSettings(UserSettings.DefaultFile)) { }
+
+		public MainWindow(string renderer, UserSettings settings = null)
 		{
+			this.settings = settings ?? new UserSettings();
 			InitializeComponent();
 			// Undo of the menu and of the toolbar is always about the view, not about the text of the focused field
 			UndoItem.CommandTarget = RedoItem.CommandTarget = UndoButton.CommandTarget = RedoButton.CommandTarget = this;
@@ -38,6 +41,7 @@ namespace SteticDesigner.App
 			model.PropertyChanged += OnModelChanged;
 			model.ConfirmReplacing = update => new CodeUpdateDialog(new[] { update }, CodeQuestion.Edit) { Owner = this }.ShowDialog() == true;
 			DataContext = model;
+			ShowRecent();
 			pollTimer.Tick += async (s, e) => await model.PollAsync();
 			pollTimer.Start();
 			Closed += (s, e) => {
@@ -48,9 +52,39 @@ namespace SteticDesigner.App
 
 		public async Task OpenAsync(string path)
 		{
-			await model.OpenAsync(path);
+			OpeningText.Text = "Opening " + path + "...";
+			OpeningText.Visibility = Visibility.Visible;
+			RecentPanel.Visibility = Visibility.Collapsed;
+			try {
+				await model.OpenAsync(path);
+			} finally {
+				OpeningText.Visibility = Visibility.Collapsed;
+				RecentPanel.Visibility = Visibility.Visible;
+			}
+			if(!model.IsOpened(path))
+				return;
+			ChangeRecent(() => settings.Remember(model.OpenedFile));
 			var marking = MarkViewsAsync();
 		}
+
+		private void ShowRecent()
+		{
+			RecentList.ItemsSource = settings.RecentProjects;
+			StartHint.Text = (settings.RecentProjects.Count == 0 ? "Nothing has been opened yet. " : "") + "Choose File > Open (Ctrl+O), or drop a solution or a project folder here";
+		}
+
+		private void ChangeRecent(Action change)
+		{
+			try {
+				change();
+			} catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				model.Report("The list of recent projects could not be saved: " + ex.Message);
+			}
+			ShowRecent();
+		}
+
+		private async void OnOpenRecent(object sender, RoutedEventArgs e) => await OpenAsync(((RecentProject)((FrameworkElement)sender).DataContext).Path);
+		private void OnForgetRecent(object sender, RoutedEventArgs e) => ChangeRecent(() => settings.Forget(((RecentProject)((FrameworkElement)sender).DataContext).Path));
 
 		/// <summary>The state in git is known at once, and the comparison takes a few seconds for a big solution.</summary>
 		private async Task MarkViewsAsync()
@@ -65,6 +99,10 @@ namespace SteticDesigner.App
 			updating = true;
 			try {
 				switch(e.PropertyName) {
+					case nameof(DesignerModel.SteticFile):
+						StartPage.Visibility = model.OpenedFile == null ? Visibility.Visible : Visibility.Collapsed;
+						Workspace.Visibility = Toolbar.Visibility = model.OpenedFile == null ? Visibility.Collapsed : Visibility.Visible;
+						break;
 					case nameof(DesignerModel.ChangedOnDisk):
 						ChangedBar.Visibility = model.ChangedOnDisk.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 						ReloadButton.Content = model.IsSolution ? "Reload solution" : "Reload project";
