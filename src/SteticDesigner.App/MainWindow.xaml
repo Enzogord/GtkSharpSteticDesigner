@@ -97,6 +97,24 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- The same look for the buttons that stay pressed -->
+    <Style x:Key="ToolToggle" TargetType="ToggleButton">
+      <Setter Property="MinWidth" Value="28" /><Setter Property="Height" Value="26" /><Setter Property="Margin" Value="0,0,2,0" /><Setter Property="Padding" Value="6,0" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="3" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="#E5F1FB" /><Setter TargetName="Frame" Property="BorderBrush" Value="#A9CDEB" /></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Frame" Property="Background" Value="#CCE4F7" /><Setter TargetName="Frame" Property="BorderBrush" Value="#5B9BD0" /></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Background" Value="#B5D7F1" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="ToolIcon" TargetType="Path">
       <Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /><Setter Property="Stroke" Value="#1565C0" /><Setter Property="StrokeThickness" Value="1.8" />
       <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" /><Setter Property="StrokeLineJoin" Value="Round" />
@@ -231,8 +249,8 @@
           <TextBlock Text="Find a view" VerticalAlignment="Center" />
         </DockPanel>
         <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
-        <WrapPanel x:Name="FilterPanel" DockPanel.Dock="Top" Margin="0,0,0,2" ToggleButton.Click="OnFilterClick">
-          <WrapPanel.Resources><Style TargetType="ToggleButton"><Setter Property="Padding" Value="8,5" /><Setter Property="Margin" Value="0,0,4,4" /><Setter Property="MinWidth" Value="32" /></Style></WrapPanel.Resources>
+        <WrapPanel x:Name="FilterPanel" DockPanel.Dock="Top" Margin="0,0,0,6" ToggleButton.Click="OnFilterClick">
+          <WrapPanel.Resources><Style TargetType="ToggleButton" BasedOn="{StaticResource ToolToggle}" /></WrapPanel.Resources>
           <ToggleButton x:Name="ModifiedFilter" Tag="{x:Static local:ViewMarks.Modified}" ToolTip="Modified in git" AutomationProperties.Name="Modified in git">
             <StackPanel Orientation="Horizontal"><Path Style="{StaticResource ModifiedMark}" Margin="0" /></StackPanel>
           </ToggleButton>
