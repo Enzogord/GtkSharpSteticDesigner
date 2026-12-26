@@ -55,12 +55,14 @@ namespace SteticDesigner.Tests
 			UserSettings first = new UserSettings(file), second = new UserSettings(file);
 			Assert.That(first.ShowHidden || first.ShowAllProperties, Is.False);
 			Assert.That(first.ShowEmpty);
+			Assert.That(first.ShowNamespaces);
 			first.SetShowEmpty(false);
+			first.SetShowNamespaces(false);
 			first.SetShowHidden(true);
 			second.Remember(@"C:\a.sln");
 			second.SetShowAllProperties(true);
 			var saved = new UserSettings(file);
-			Assert.That(saved.ShowHidden && saved.ShowAllProperties && !saved.ShowEmpty);
+			Assert.That(saved.ShowHidden && saved.ShowAllProperties && !saved.ShowEmpty && !saved.ShowNamespaces);
 			Assert.That(Saved(), Is.EqualTo(@"C:\a.sln"));
 			saved.SetShowHidden(false);
 			Assert.That(new UserSettings(file).ShowHidden, Is.False);

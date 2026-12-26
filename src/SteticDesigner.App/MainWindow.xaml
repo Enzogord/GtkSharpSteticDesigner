@@ -343,6 +343,7 @@
             </TextBlock.Style>
           </TextBlock>
         </Grid>
+        <CheckBox x:Name="NamespaceBox" DockPanel.Dock="Bottom" Content="Show namespaces" Margin="0,6,0,0" IsChecked="True" Click="OnNamespaceClick" ToolTip="Under the names of views. The full name is always in the tooltip of a view" />
         <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" PreviewMouseLeftButtonUp="OnViewClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ListBox.ContextMenu>
             <ContextMenu>
@@ -375,6 +376,7 @@
               </StackPanel>
               <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsChecked, ElementName=NamespaceBox}" Value="False"><Setter TargetName="Namespace" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding Namespace}" Value=""><Setter TargetName="Namespace" Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsMarked}" Value="True"><Setter TargetName="Id" Property="FontWeight" Value="Bold" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsGitModified}" Value="True"><Setter TargetName="Edited" Property="Visibility" Value="Visible" /></DataTrigger>

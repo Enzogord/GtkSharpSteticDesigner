@@ -33,7 +33,7 @@ namespace SteticDesigner.App
 	public sealed class UserSettings
 	{
 		private const int MaxRecent = 20;
-		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties";
+		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties", Namespaces = "show-namespaces";
 		private readonly string file;
 
 		public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SteticDesigner", "settings.xml");
@@ -54,6 +54,8 @@ namespace SteticDesigner.App
 		public bool ShowHidden { get; private set; }
 		public bool ShowEmpty { get; private set; } = true;
 		public bool ShowAllProperties { get; private set; }
+		/// <summary>Under the names in the list of views.</summary>
+		public bool ShowNamespaces { get; private set; } = true;
 
 		public void SetShowHidden(bool value)
 		{
@@ -71,6 +73,12 @@ namespace SteticDesigner.App
 		{
 			ShowAllProperties = value;
 			Replace(Load(), new XElement(AllProperties, value));
+		}
+
+		public void SetShowNamespaces(bool value)
+		{
+			ShowNamespaces = value;
+			Replace(Load(), new XElement(Namespaces, value));
 		}
 
 		private void Replace(XElement root, XElement setting)
@@ -104,6 +112,7 @@ namespace SteticDesigner.App
 			ShowHidden = Flag(root, Hidden, false);
 			ShowEmpty = Flag(root, Empty, true);
 			ShowAllProperties = Flag(root, AllProperties, false);
+			ShowNamespaces = Flag(root, Namespaces, true);
 		}
 
 		private static bool Flag(XElement root, string name, bool initial) => bool.TryParse(root.Element(name)?.Value, out bool value) ? value : initial;

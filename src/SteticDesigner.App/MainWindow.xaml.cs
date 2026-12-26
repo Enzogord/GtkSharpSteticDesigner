@@ -45,6 +45,7 @@ namespace SteticDesigner.App
 			model.ShowAllProperties = this.settings.ShowAllProperties;
 			HiddenBox.IsChecked = this.settings.ShowHidden;
 			EmptyBox.IsChecked = this.settings.ShowEmpty;
+			NamespaceBox.IsChecked = this.settings.ShowNamespaces;
 			// Nothing is open yet, so nothing is drawn here
 			model.SetShowHiddenAsync(this.settings.ShowHidden);
 			model.SetShowEmptyAsync(this.settings.ShowEmpty);
@@ -418,6 +419,8 @@ namespace SteticDesigner.App
 			ChangeSettings(() => settings.SetShowEmpty(show));
 			await model.SetShowEmptyAsync(show);
 		}
+
+		private void OnNamespaceClick(object sender, RoutedEventArgs e) => ChangeSettings(() => settings.SetShowNamespaces(NamespaceBox.IsChecked == true));
 
 		private async void OnHiddenClick(object sender, RoutedEventArgs e)
 		{

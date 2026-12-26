@@ -540,7 +540,9 @@ namespace SteticDesigner.Tests
 			{
 				var opened = (DesignerModel)w.DataContext;
 				Assert.That(new[] { w.HiddenBox.IsChecked, w.AllPropertiesBox.IsChecked, w.EmptyBox.IsChecked }, Is.EqualTo(new bool?[] { opened.ShowHidden, opened.ShowAllProperties, opened.ShowEmpty }));
-				return opened.ShowHidden + " " + opened.ShowAllProperties + " " + opened.ShowEmpty;
+				var spaces = AllVisuals(w.ViewList).OfType<System.Windows.Controls.TextBlock>().Where(t => t.Name == "Namespace").Select(t => t.IsVisible).Distinct().ToList();
+				Assert.That(spaces, Is.EqualTo(new[] { w.NamespaceBox.IsChecked == true }));
+				return opened.ShowHidden + " " + opened.ShowAllProperties + " " + opened.ShowEmpty + " " + w.NamespaceBox.IsChecked;
 			}
 			void Click(MainWindow w, System.Windows.Controls.CheckBox box)
 			{
@@ -551,16 +553,18 @@ namespace SteticDesigner.Tests
 			}
 			MainWindow first = NewWindow(), second = null, third = null;
 			try {
-				Assert.That(State(first), Is.EqualTo("False False True"));
+				Assert.That(State(first), Is.EqualTo("False False True True"));
 				Click(first, first.HiddenBox);
 				Click(first, first.AllPropertiesBox);
 				Click(first, first.EmptyBox);
-				Assert.That(State(first), Is.EqualTo("True True False"));
+				Click(first, first.NamespaceBox);
+				Assert.That(State(first), Is.EqualTo("True True False False"));
 				second = NewWindow();
-				Assert.That(State(second), Is.EqualTo("True True False"));
+				Assert.That(State(second), Is.EqualTo("True True False False"));
+				WindowPicture.Save(second, Path.Combine(TestContext.CurrentContext.WorkDirectory, "no-namespaces.png"));
 				Click(second, second.HiddenBox);
 				third = NewWindow();
-				Assert.That(State(third), Is.EqualTo("False True False"));
+				Assert.That(State(third), Is.EqualTo("False True False False"));
 			} finally {
 				first.Close();
 				second?.Close();
