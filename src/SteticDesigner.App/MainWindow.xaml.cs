@@ -378,13 +378,31 @@ namespace SteticDesigner.App
 
 		private List<ViewItem> SelectedMismatches() => ViewList.SelectedItems.OfType<ViewItem>().Where(DesignerModel.CanUpdateCode).ToList();
 
+		private ViewItem menuView;
+
 		private void OnViewMenu(object sender, ContextMenuEventArgs e)
 		{
+			// Several views may be selected: the file is that of the view under the mouse, or of the selected one if the menu is opened with a key
+			menuView = DataUnder<ViewItem>(e.OriginalSource) ?? ViewList.SelectedItem as ViewItem;
+			OpenLocationItem.IsEnabled = menuView != null && Directory.Exists(Path.GetDirectoryName(menuView.CodeFile));
+			OpenLocationItem.ToolTip = menuView?.CodeFile;
 			int count = SelectedMismatches().Count;
 			UpdateSelectedItem.Header = count == 0 ? "Update the code" : "Update the code (" + count + ")...";
 			UpdateSelectedItem.IsEnabled = count > 0;
 			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);
 		}
+
+		private void OnOpenLocation(object sender, RoutedEventArgs e)
+		{
+			if(menuView != null)
+				StartExplorer(LocationArguments(menuView.CodeFile));
+		}
+
+		/// <summary>Explorer selects the file. If there is no code yet, it shows the folder where the code will be.</summary>
+		internal static string LocationArguments(string file) => File.Exists(file) ? "/select,\"" + file + "\"" : "\"" + Path.GetDirectoryName(file) + "\"";
+
+		/// <summary>Replaced in tests.</summary>
+		internal Action<string> StartExplorer = arguments => System.Diagnostics.Process.Start("explorer.exe", arguments)?.Dispose();
 
 		/// <summary>Only the views found by the search are selected. The open view stays open.</summary>
 		private void OnSelectMismatched(object sender, RoutedEventArgs e)

@@ -182,6 +182,8 @@ namespace SteticDesigner.App
 		internal OpenedProject Project { get; }
 		public string Id { get; }
 		public PaletteGroup Group => Project.Group;
+		/// <summary>The generated code. The file may be missing.</summary>
+		public string CodeFile => Path.GetFullPath(DesignerModel.CodeFile(Project, Id));
 
 		/// <summary>The state of the code file in git.</summary>
 		public GitState Git { get; private set; }
@@ -1036,7 +1038,7 @@ namespace SteticDesigner.App
 			return match.Success ? Tuple.Create(match.Index, match.Length) : null;
 		}
 
-		private static string CodeFile(OpenedProject opened, string view) => Path.Combine(Path.GetDirectoryName(opened.SteticFile), view + ".cs");
+		internal static string CodeFile(OpenedProject opened, string view) => Path.Combine(Path.GetDirectoryName(opened.SteticFile), view + ".cs");
 
 		private Task<Tools> ResetLibraries(OpenedProject opened)
 		{

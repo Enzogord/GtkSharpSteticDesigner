@@ -585,6 +585,21 @@ namespace SteticDesigner.Tests
 				Assert.That(window.ViewList.SelectedItems.Cast<ViewItem>().Select(i => i.Id), Is.EquivalentTo(new[] { "App.Other", "Lib.Second" }));
 				Assert.That(opened.CurrentView, Is.EqualTo("Lib.Second"), "selecting several views does not open another one");
 
+				// The file of the view under the mouse is shown although several views are selected
+				var shown = new List<string>();
+				window.StartExplorer = shown.Add;
+				foreach(var item in opened.ViewItems.Where(i => window.ViewList.ItemContainerGenerator.ContainerFromItem(i) != null).ToList()) {
+					var under = (UIElement)window.ViewList.ItemContainerGenerator.ContainerFromItem(item);
+					var menu = (System.Windows.Controls.ContextMenuEventArgs)Activator.CreateInstance(typeof(System.Windows.Controls.ContextMenuEventArgs),
+						System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, new object[] { under, true }, null);
+					under.RaiseEvent(menu);
+					Assert.That(window.OpenLocationItem.IsEnabled);
+					window.OpenLocationItem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+					Assert.That(shown.Last(), Is.EqualTo(File.Exists(item.CodeFile) ? "/select,\"" + item.CodeFile + "\"" : "\"" + Path.GetDirectoryName(item.CodeFile) + "\""));
+					Assert.That(Path.GetFileName(item.CodeFile), Is.EqualTo(item.Id + ".cs"));
+				}
+				Assert.That(shown.Any(s => s.StartsWith("/select,")) && shown.Any(s => s.StartsWith("\"")), "a view without a code file shows its folder: " + string.Join(" ", shown));
+
 				window.MismatchFilter.IsChecked = true;
 				window.MismatchFilter.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, window.MismatchFilter));
 				WindowPicture.Wait(Task.Delay(300));

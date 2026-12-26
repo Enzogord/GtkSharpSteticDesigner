@@ -181,6 +181,8 @@
         <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ListBox.ContextMenu>
             <ContextMenu>
+              <MenuItem x:Name="OpenLocationItem" Header="Open the code file location" Click="OnOpenLocation" />
+              <Separator />
               <MenuItem x:Name="UpdateSelectedItem" Header="Update the code" Click="OnUpdateSelected" ToolTip="Write the code files of the selected views again from the markup" />
               <MenuItem x:Name="SelectMismatchedItem" Header="Select all views with outdated code" Click="OnSelectMismatched" />
             </ContextMenu>
