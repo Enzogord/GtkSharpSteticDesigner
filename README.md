@@ -74,3 +74,13 @@ Drawing of all views and the window are tested on a built Sample, which is only 
 
 - Update the snapshot: `python -I tests/make-fixtures.py <stetic.exe> <project folder> <name>`
 - Accept a new list: `python -I tests/accept-differences.py <name>`, then fill in the reasons
+
+## Reference generator
+
+`reference` holds the original code generator of MonoDevelop, built without changes in its sources, to compare our code with. It is not a part of the designer and is built separately: `dotnet build reference/SteticReference`, tests are in `reference/SteticReference.Tests`.
+
+- `stetic-reference generate <gui.stetic> <folder>` writes the code of the original and `saved.stetic`, the markup as the original saves it
+- `stetic-reference batch <folder>` does the same for every `<name>.stetic` of the folder
+- `stetic-reference catalog <file.xml>` lists the classes, properties and signals the original knows
+
+The original formats the code with the formatter of the IDE, which is not included. Compare the meaning of the code (`CodeComparer`), not its indentation. `ColorSelectionDialog`, `FileChooserDialog` and `FontSelectionDialog` fail in the original itself.
