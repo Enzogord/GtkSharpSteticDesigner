@@ -263,31 +263,40 @@
         <ColumnDefinition Width="5" /><ColumnDefinition Width="370" MinWidth="200" />
       </Grid.ColumnDefinitions>
       <DockPanel x:Name="ViewsPanel" Margin="8,0,4,8">
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,3">
-          <Button x:Name="LocateButton" DockPanel.Dock="Right" Command="{x:Static local:MainWindow.LocateCommand}" Style="{StaticResource ToolButton}" Margin="0" ToolTip="Show the open view in the list" AutomationProperties.Name="Show the open view in the list">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+          <Button x:Name="LocateButton" DockPanel.Dock="Right" Command="{x:Static local:MainWindow.LocateCommand}" Style="{StaticResource ToolButton}" Margin="0" VerticalAlignment="Top" ToolTip="Show the open view in the list" AutomationProperties.Name="Show the open view in the list">
             <Path Style="{StaticResource ToolIcon}" Data="M14,5 H2 M5,2 L2,5 L5,8 M2,11 H14 M11,8 L14,11 L11,14" />
           </Button>
-          <TextBlock Text="Find a view" VerticalAlignment="Center" />
+          <WrapPanel x:Name="FilterPanel" ToggleButton.Click="OnFilterClick">
+            <WrapPanel.Resources><Style TargetType="ToggleButton" BasedOn="{StaticResource ToolToggle}" /></WrapPanel.Resources>
+            <ToggleButton x:Name="ModifiedFilter" Tag="{x:Static local:ViewMarks.Modified}" ToolTip="Modified in git" AutomationProperties.Name="Modified in git">
+              <StackPanel Orientation="Horizontal"><Path Style="{StaticResource ModifiedMark}" Margin="0" /></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="AddedFilter" Tag="{x:Static local:ViewMarks.Added}" ToolTip="Added in git or not tracked yet" AutomationProperties.Name="Added in git or not tracked yet">
+              <StackPanel Orientation="Horizontal"><Path Style="{StaticResource AddedMark}" Margin="0" /></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="DeletedFilter" Tag="{x:Static local:ViewMarks.Deleted}" ToolTip="Deleted in git" AutomationProperties.Name="Deleted in git">
+              <StackPanel Orientation="Horizontal"><Path Style="{StaticResource DeletedMark}" Margin="0" /></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="StagedFilter" Tag="{x:Static local:ViewMarks.Staged}" ToolTip="Staged in git" AutomationProperties.Name="Staged in git">
+              <StackPanel Orientation="Horizontal"><Path Style="{StaticResource StagedMark}" Margin="0" /></StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="MismatchFilter" Tag="{x:Static local:ViewMarks.Mismatched}" ToolTip="Code differs from the markup" AutomationProperties.Name="Code differs from the markup">
+              <StackPanel Orientation="Horizontal"><Path Style="{StaticResource MismatchMark}" Margin="0" /><TextBlock Text="{Binding MismatchCount}" Margin="5,0,0,0" /></StackPanel>
+            </ToggleButton>
+          </WrapPanel>
         </DockPanel>
-        <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
-        <WrapPanel x:Name="FilterPanel" DockPanel.Dock="Top" Margin="0,0,0,6" ToggleButton.Click="OnFilterClick">
-          <WrapPanel.Resources><Style TargetType="ToggleButton" BasedOn="{StaticResource ToolToggle}" /></WrapPanel.Resources>
-          <ToggleButton x:Name="ModifiedFilter" Tag="{x:Static local:ViewMarks.Modified}" ToolTip="Modified in git" AutomationProperties.Name="Modified in git">
-            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource ModifiedMark}" Margin="0" /></StackPanel>
-          </ToggleButton>
-          <ToggleButton x:Name="AddedFilter" Tag="{x:Static local:ViewMarks.Added}" ToolTip="Added in git or not tracked yet" AutomationProperties.Name="Added in git or not tracked yet">
-            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource AddedMark}" Margin="0" /></StackPanel>
-          </ToggleButton>
-          <ToggleButton x:Name="DeletedFilter" Tag="{x:Static local:ViewMarks.Deleted}" ToolTip="Deleted in git" AutomationProperties.Name="Deleted in git">
-            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource DeletedMark}" Margin="0" /></StackPanel>
-          </ToggleButton>
-          <ToggleButton x:Name="StagedFilter" Tag="{x:Static local:ViewMarks.Staged}" ToolTip="Staged in git" AutomationProperties.Name="Staged in git">
-            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource StagedMark}" Margin="0" /></StackPanel>
-          </ToggleButton>
-          <ToggleButton x:Name="MismatchFilter" Tag="{x:Static local:ViewMarks.Mismatched}" ToolTip="Code differs from the markup" AutomationProperties.Name="Code differs from the markup">
-            <StackPanel Orientation="Horizontal"><Path Style="{StaticResource MismatchMark}" Margin="0" /><TextBlock Text="{Binding MismatchCount}" Margin="5,0,0,0" /></StackPanel>
-          </ToggleButton>
-        </WrapPanel>
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+          <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" AutomationProperties.Name="Search" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
+          <TextBlock Text="Search" Margin="8,0" VerticalAlignment="Center" Foreground="#6B7680" IsHitTestVisible="False">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=SearchBox}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </Grid>
         <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" PreviewMouseLeftButtonUp="OnViewClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ListBox.ContextMenu>
             <ContextMenu>

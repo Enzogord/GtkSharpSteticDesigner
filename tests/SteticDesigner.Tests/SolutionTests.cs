@@ -704,9 +704,12 @@ namespace SteticDesigner.Tests
 				Assert.That(IsVisible(), Is.False);
 				Locate();
 
+				bool HasHint() => AllVisuals(window.ViewsPanel).OfType<System.Windows.Controls.TextBlock>().Any(t => t.Text == "Search" && t.IsVisible);
+				Assert.That(HasHint());
 				// A search and a filter that do not hide the view stay
 				opened.Search = "many2";
 				Locate();
+				Assert.That(HasHint(), Is.False);
 				Assert.That(opened.Search, Is.EqualTo("many2"));
 				opened.Search = "first";
 				opened.Filter = ViewMarks.Deleted;
