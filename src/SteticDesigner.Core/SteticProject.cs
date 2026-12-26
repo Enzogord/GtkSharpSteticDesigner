@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
 using Microsoft.Win32;
 
 namespace SteticDesigner.Core
@@ -142,10 +143,15 @@ namespace SteticDesigner.Core
 
 		public string CodeFile(string view) => Path.Combine(Directory, view + ".cs");
 
-		public ViewCheck Check(SteticView view)
+		public ViewCheck Check(SteticView view) => Check(view.Id, view.Element);
+
+		/// <summary>Checks the code of a shared group of actions.</summary>
+		public ViewCheck CheckGroup(XmlElement group) => Check(group.GetAttribute("name"), group);
+
+		private ViewCheck Check(string id, XmlElement element)
 		{
-			var generated = ViewCodeGenerator.Generate(view.Element, Catalog);
-			var result = Compare(view.Id, CodeFile(view.Id), generated.Code);
+			var generated = ViewCodeGenerator.Generate(element, Catalog);
+			var result = Compare(id, CodeFile(id), generated.Code);
 			result.Warnings = generated.Warnings;
 			return result;
 		}

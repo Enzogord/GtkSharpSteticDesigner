@@ -96,6 +96,9 @@ namespace SteticDesigner.Core
 			return view.FirstLine;
 		}
 
+		/// <summary>Groups of actions shared by the views of the project. Each has its own class.</summary>
+		public IEnumerable<XmlElement> SharedGroups => Children(Xml.DocumentElement, "action-group");
+
 		public SteticView FindView(string id) => views.FirstOrDefault(v => v.Id == id);
 
 		/// <summary>

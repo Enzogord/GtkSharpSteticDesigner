@@ -1977,6 +1977,13 @@ namespace SteticDesigner.App
 					// The shared file may have differed before, and that has nothing to do with these edits
 					if(sharedCheck.State == CodeState.Missing || opened.PendingCode.Count > 0 || SharedCodeGenerator.Generate(SteticDocument.Parse(opened.Document.SavedBytes())) != shared)
 						checks.Add(sharedCheck);
+					// The designer does not edit shared groups of actions, so only a missing or an interrupted file is written
+					foreach(var group in opened.Document.SharedGroups) {
+						string name = group.GetAttribute("name");
+						var check = SteticProject.Compare(name, CodeFile(opened, name), ViewCodeGenerator.Generate(group, types).Code);
+						if(check.State == CodeState.Missing || opened.PendingCode.Contains(name))
+							checks.Add(check);
+					}
 					ready.Add(Tuple.Create(opened, checks));
 				}
 				foreach(var item in ready) {
@@ -1985,7 +1992,7 @@ namespace SteticDesigner.App
 					opened.PendingCode.Clear();
 					opened.PendingCode.UnionWith(item.Item2.Select(c => c.Id));
 					foreach(var check in item.Item2) {
-						if(opened.Accepted != null && check.Id != SteticProject.SharedFile)
+						if(opened.Accepted != null && opened.Document.FindView(check.Id) != null)
 							opened.Accepted[check.Id] = opened.Current[check.Id] = new SnapshotEntry(opened.Document.FindView(check.Id).Element.OuterXml, check.Code, null);
 						SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), check);
 						opened.PendingCode.Remove(check.Id);

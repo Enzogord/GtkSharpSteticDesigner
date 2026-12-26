@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using Microsoft.CSharp;
 
 namespace SteticDesigner.Core
 {
@@ -10,6 +11,15 @@ namespace SteticDesigner.Core
 		private const int MaxLineLength = 80;
 
 		public static string Global(string clrName) => "global::" + clrName.Replace('+', '.');
+
+		private static readonly CSharpCodeProvider provider = new CSharpCodeProvider();
+
+		/// <summary>A word of the language gets "@" before it.</summary>
+		public static string Identifier(string name)
+		{
+			lock(provider)
+				return provider.CreateEscapedIdentifier(name);
+		}
 
 		public static string String(string value, string continuationIndent)
 		{

@@ -77,6 +77,9 @@ namespace SteticDesigner.Cli
 		{
 			if(id == SteticProject.SharedFile)
 				return project.CheckShared();
+			var group = project.Document.SharedGroups.FirstOrDefault(g => g.GetAttribute("name") == id);
+			if(group != null)
+				return project.CheckGroup(group);
 			var view = project.Document.FindView(id) ?? throw new GenerationException("gui.stetic has no view " + id);
 			return project.Check(view);
 		}
@@ -84,7 +87,7 @@ namespace SteticDesigner.Cli
 		private static int Check(SteticProject project, string id, TextWriter output, TextWriter error)
 		{
 			int different = 0, failed = 0, total = 0;
-			var ids = id != null ? new[] { id } : project.Document.Views.Select(v => v.Id).Concat(new[] { SteticProject.SharedFile }).ToArray();
+			var ids = id != null ? new[] { id } : project.Document.Views.Select(v => v.Id).Concat(project.Document.SharedGroups.Select(g => g.GetAttribute("name"))).Concat(new[] { SteticProject.SharedFile }).ToArray();
 			foreach(var name in ids) {
 				total++;
 				try {

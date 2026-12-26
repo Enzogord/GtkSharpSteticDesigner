@@ -84,6 +84,18 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public void SharedGroupOfActionsIsCheckedAndWritten()
+		{
+			string file = project.File("gui.stetic");
+			File.WriteAllText(file, File.ReadAllText(file).Replace("</configuration>", "</configuration>\n  <action-group name=\"Shared\"><action id=\"act1\"><property name=\"Type\">Action</property></action></action-group>"));
+			Assert.That(Run("check", project.Root), Is.EqualTo(Program.HasDifferences));
+			Assert.That(output.ToString(), Does.Contain("Shared: the code file is missing"));
+			Assert.That(Run("generate", project.Root, "Shared"), Is.EqualTo(Program.Success));
+			Assert.That(Run("generate", project.Root, SteticProject.SharedFile), Is.EqualTo(Program.Success));
+			Assert.That(Run("check", project.Root), Is.EqualTo(Program.Success), output.ToString() + error);
+		}
+
+		[Test]
 		public void MissingFileIsCreated()
 		{
 			File.Delete(project.File(View + ".cs"));

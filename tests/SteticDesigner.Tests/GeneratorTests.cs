@@ -50,6 +50,22 @@ namespace SteticDesigner.Tests
 			Assert.That(Single(type, P(name, value)), Does.Contain(expected));
 
 		[Test]
+		public void NameThatIsAWordOfTheLanguageIsEscaped()
+		{
+			string code = Generate(Child(Widget("Gtk.Entry", "class"))).Code;
+			InOrder(code, "private global::Gtk.Entry @class;", "this.@class = new global::Gtk.Entry();", "this.@class.Name = \"class\";", "this.Add(this.@class);");
+		}
+
+		[Test]
+		public void SharedGroupOfActionsHasItsOwnClass()
+		{
+			var document = SteticDocument.Parse("<stetic-interface><configuration /><action-group name=\"Shared\"><action id=\"act1\"><property name=\"Type\">Action</property>"
+				+ "<property name=\"Label\" translatable=\"yes\">Open</property></action></action-group></stetic-interface>");
+			InOrder(ViewCodeGenerator.Generate(document.SharedGroups.Single(), catalog).Code, "public partial class Shared", "private global::Gtk.Action act1;", "public virtual void Build()", "this.act1 = new global::Gtk.Action(\"act1\"", "this.Add(this.act1, null);");
+			InOrder(SharedCodeGenerator.Generate(document), "private static global::Gtk.ActionGroup group1;", "if ((name == \"Shared\"))", "global::Stetic.ActionGroups.group1 = new Shared();", "return null;");
+		}
+
+		[Test]
 		public void TranslatableTextGoesThroughCatalog()
 		{
 			Assert.That(Single("Gtk.Label", P("LabelProp", "Name", "translatable=\"yes\"")), Does.Contain("LabelProp = global::Mono.Unix.Catalog.GetString(\"Name\");"));
