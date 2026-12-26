@@ -658,6 +658,70 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test, RequiresThread(ApartmentState.STA)]
+		public void ButtonFindsTheOpenViewInTheList()
+		{
+			// Enough views for the list to scroll
+			File.WriteAllText(AppStetic, File.ReadAllText(AppStetic).Replace("</stetic-interface>", string.Concat(Enumerable.Range(100, 200).Select(n => $"  <widget class=\"Gtk.Bin\" id=\"App.Many{n}\" design-size=\"100 100\">\n    <property name=\"MemberName\" />\n  </widget>\n")) + "</stetic-interface>"));
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				var list = window.ViewList;
+				bool IsVisible()
+				{
+					if(!(list.ItemContainerGenerator.ContainerFromItem(opened.CurrentItem) is System.Windows.Controls.ListBoxItem row) || !row.IsVisible)
+						return false;
+					double top = row.TranslatePoint(new Point(), list).Y;
+					return top >= 0 && top + row.ActualHeight <= list.ActualHeight;
+				}
+				void Locate()
+				{
+					((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.ButtonAutomationPeer(window.LocateButton)).Invoke();
+					WindowPicture.Wait(Task.Delay(400));
+					Assert.That(IsVisible(), "the row is on the screen");
+					Assert.That(list.SelectedItems, Is.EqualTo(new[] { opened.CurrentItem }));
+				}
+
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(Task.Delay(300));
+				if(opened.CurrentItem == null)
+					Assert.That(window.LocateButton.IsEnabled, Is.False);
+				WindowPicture.Wait(opened.ShowAsync("App.Many250"));
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(window.LocateButton.IsEnabled);
+
+				// Scrolled away, with other rows selected too
+				list.SelectedItems.Add(opened.ViewItems[0]);
+				list.ScrollIntoView(opened.ViewItems[0]);
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(IsVisible(), Is.False);
+				Locate();
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "locate.png"));
+
+				// The group is collapsed
+				opened.CurrentItem.Group.IsExpanded = false;
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(IsVisible(), Is.False);
+				Locate();
+
+				// A search and a filter that do not hide the view stay
+				opened.Search = "many2";
+				Locate();
+				Assert.That(opened.Search, Is.EqualTo("many2"));
+				opened.Search = "first";
+				opened.Filter = ViewMarks.Deleted;
+				WindowPicture.Wait(Task.Delay(300));
+				Locate();
+				Assert.That(opened.Search + opened.Filter, Is.EqualTo("" + ViewMarks.None));
+				Assert.That(window.SearchBox.Text, Is.Empty);
+				Assert.That(opened.CurrentView, Is.EqualTo("App.Many250"));
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
 		public void MenuRunsItsCommands()
 		{
 			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };

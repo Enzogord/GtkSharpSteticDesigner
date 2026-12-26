@@ -117,6 +117,7 @@
     <CommandBinding Command="Refresh" CanExecute="CanRefresh" Executed="OnRefresh" />
     <CommandBinding Command="{x:Static local:MainWindow.OpenControlCommand}" CanExecute="CanOpenControl" Executed="OnOpenControl" />
     <CommandBinding Command="{x:Static local:MainWindow.BackCommand}" CanExecute="CanGoBack" Executed="OnBack" />
+    <CommandBinding Command="{x:Static local:MainWindow.LocateCommand}" CanExecute="CanLocate" Executed="OnLocate" />
     <CommandBinding Command="Open" Executed="OnOpen" />
     <CommandBinding Command="New" CanExecute="CanRefresh" Executed="OnNewView" />
     <CommandBinding Command="Find" Executed="OnFind" />
@@ -223,7 +224,12 @@
         <ColumnDefinition Width="5" /><ColumnDefinition Width="370" MinWidth="200" />
       </Grid.ColumnDefinitions>
       <DockPanel x:Name="ViewsPanel" Margin="8,0,4,8">
-        <TextBlock DockPanel.Dock="Top" Text="Find a view" Margin="0,0,0,3" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,3">
+          <Button x:Name="LocateButton" DockPanel.Dock="Right" Command="{x:Static local:MainWindow.LocateCommand}" Style="{StaticResource ToolButton}" Margin="0" ToolTip="Show the open view in the list" AutomationProperties.Name="Show the open view in the list">
+            <Path Style="{StaticResource ToolIcon}" Data="M14,5 H2 M5,2 L2,5 L5,8 M2,11 H14 M11,8 L14,11 L11,14" />
+          </Button>
+          <TextBlock Text="Find a view" VerticalAlignment="Center" />
+        </DockPanel>
         <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Ctrl+F. Parts of the name separated by spaces" PreviewKeyDown="OnSearchKey" />
         <WrapPanel x:Name="FilterPanel" DockPanel.Dock="Top" Margin="0,0,0,2" ToggleButton.Click="OnFilterClick">
           <WrapPanel.Resources><Style TargetType="ToggleButton"><Setter Property="Padding" Value="8,5" /><Setter Property="Margin" Value="0,0,4,4" /><Setter Property="MinWidth" Value="32" /></Style></WrapPanel.Resources>

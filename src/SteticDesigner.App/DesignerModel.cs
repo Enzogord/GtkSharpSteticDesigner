@@ -516,6 +516,18 @@ namespace SteticDesigner.App
 			}
 		}
 
+		/// <summary>Makes the open view visible in the list. The search and the filter are cleared only if they hide it.</summary>
+		public void RevealCurrent()
+		{
+			if(CurrentItem == null)
+				return;
+			if(!Matches(CurrentItem.Id, search))
+				Search = "";
+			if((CurrentItem.Marks & filter) == 0)
+				Filter = ViewMarks.None;
+			project.Group.IsExpanded = true;
+		}
+
 		public string PaletteSearch
 		{
 			get => paletteSearch;

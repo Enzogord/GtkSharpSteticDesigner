@@ -24,6 +24,7 @@ namespace SteticDesigner.App
 		private readonly DispatcherTimer pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
 		public static readonly RoutedUICommand OpenControlCommand = new RoutedUICommand("Open the view of the control", "OpenControl", typeof(MainWindow));
 		public static readonly RoutedUICommand BackCommand = new RoutedUICommand("Back", "Back", typeof(MainWindow));
+		public static readonly RoutedUICommand LocateCommand = new RoutedUICommand("Show the open view in the list", "Locate", typeof(MainWindow));
 		private bool updating;
 		private readonly string[] revealed = new string[3];
 
@@ -456,6 +457,24 @@ namespace SteticDesigner.App
 			var dialog = new CodeUpdateDialog(updates, CodeQuestion.Update) { Owner = this };
 			if(dialog.ShowDialog() == true)
 				await model.UpdateCodeAsync(dialog.Chosen);
+		}
+
+		private void CanLocate(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CurrentItem != null;
+
+		private void OnLocate(object sender, ExecutedRoutedEventArgs e)
+		{
+			model.RevealCurrent();
+			// Only this view stays selected
+			ViewList.UnselectAll();
+			ViewList.SelectedItem = model.CurrentItem;
+			// A group that has just been expanded has no rows yet
+			Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => {
+				if(model.CurrentItem == null)
+					return;
+				ViewList.ScrollIntoView(model.CurrentItem);
+				ViewList.UpdateLayout();
+				(ViewList.ItemContainerGenerator.ContainerFromItem(model.CurrentItem) as ListBoxItem)?.Focus();
+			}));
 		}
 
 		private void OnFilterClick(object sender, RoutedEventArgs e) =>
