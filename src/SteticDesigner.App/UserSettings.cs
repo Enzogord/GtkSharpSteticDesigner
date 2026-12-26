@@ -33,7 +33,7 @@ namespace SteticDesigner.App
 	public sealed class UserSettings
 	{
 		private const int MaxRecent = 20;
-		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", AllProperties = "show-all-properties";
+		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties";
 		private readonly string file;
 
 		public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SteticDesigner", "settings.xml");
@@ -52,12 +52,19 @@ namespace SteticDesigner.App
 		public IReadOnlyList<RecentProject> RecentProjects { get; private set; } = new RecentProject[0];
 
 		public bool ShowHidden { get; private set; }
+		public bool ShowEmpty { get; private set; } = true;
 		public bool ShowAllProperties { get; private set; }
 
 		public void SetShowHidden(bool value)
 		{
 			ShowHidden = value;
 			Replace(Load(), new XElement(Hidden, value));
+		}
+
+		public void SetShowEmpty(bool value)
+		{
+			ShowEmpty = value;
+			Replace(Load(), new XElement(Empty, value));
 		}
 
 		public void SetShowAllProperties(bool value)
@@ -94,11 +101,12 @@ namespace SteticDesigner.App
 		private void Read(XElement root)
 		{
 			ReadRecent(root);
-			ShowHidden = IsOn(root, Hidden);
-			ShowAllProperties = IsOn(root, AllProperties);
+			ShowHidden = Flag(root, Hidden, false);
+			ShowEmpty = Flag(root, Empty, true);
+			ShowAllProperties = Flag(root, AllProperties, false);
 		}
 
-		private static bool IsOn(XElement root, string name) => bool.TryParse(root.Element(name)?.Value, out bool value) && value;
+		private static bool Flag(XElement root, string name, bool initial) => bool.TryParse(root.Element(name)?.Value, out bool value) ? value : initial;
 
 		private void ReadRecent(XElement root) =>
 			RecentProjects = root.Elements(Recent).Elements("project").Select(p => (string)p.Attribute("path")).Where(IsPath).Select(p => new RecentProject(p)).ToList();

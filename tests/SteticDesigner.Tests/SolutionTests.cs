@@ -539,8 +539,8 @@ namespace SteticDesigner.Tests
 			string State(MainWindow w)
 			{
 				var opened = (DesignerModel)w.DataContext;
-				Assert.That(new[] { w.HiddenBox.IsChecked, w.AllPropertiesBox.IsChecked }, Is.EqualTo(new bool?[] { opened.ShowHidden, opened.ShowAllProperties }));
-				return opened.ShowHidden + " " + opened.ShowAllProperties;
+				Assert.That(new[] { w.HiddenBox.IsChecked, w.AllPropertiesBox.IsChecked, w.EmptyBox.IsChecked }, Is.EqualTo(new bool?[] { opened.ShowHidden, opened.ShowAllProperties, opened.ShowEmpty }));
+				return opened.ShowHidden + " " + opened.ShowAllProperties + " " + opened.ShowEmpty;
 			}
 			void Click(MainWindow w, System.Windows.Controls.CheckBox box)
 			{
@@ -551,15 +551,16 @@ namespace SteticDesigner.Tests
 			}
 			MainWindow first = NewWindow(), second = null, third = null;
 			try {
-				Assert.That(State(first), Is.EqualTo("False False"));
+				Assert.That(State(first), Is.EqualTo("False False True"));
 				Click(first, first.HiddenBox);
 				Click(first, first.AllPropertiesBox);
-				Assert.That(State(first), Is.EqualTo("True True"));
+				Click(first, first.EmptyBox);
+				Assert.That(State(first), Is.EqualTo("True True False"));
 				second = NewWindow();
-				Assert.That(State(second), Is.EqualTo("True True"));
+				Assert.That(State(second), Is.EqualTo("True True False"));
 				Click(second, second.HiddenBox);
 				third = NewWindow();
-				Assert.That(State(third), Is.EqualTo("False True"));
+				Assert.That(State(third), Is.EqualTo("False True False"));
 			} finally {
 				first.Close();
 				second?.Close();

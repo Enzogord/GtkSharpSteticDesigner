@@ -152,7 +152,7 @@
       <Border Width="1" Background="#D5D9DE" Margin="4,3,8,3" />
       <Button x:Name="BackButton" Command="{x:Static local:MainWindow.BackCommand}" Content="← Back" ToolTip="Alt+Left. Return to the view the control was opened from" Visibility="Collapsed" />
       <CheckBox x:Name="HiddenBox" Content="Show hidden elements" VerticalAlignment="Center" Margin="6,0" Click="OnHiddenClick" />
-      <CheckBox x:Name="EmptyBox" Content="Show empty slots" IsChecked="True" VerticalAlignment="Center" Margin="6,0" Click="OnEmptyClick" ToolTip="Slots of containers that have nothing in them yet. They are not visible in the program" />
+      <CheckBox x:Name="EmptyBox" Content="Show empty slots" VerticalAlignment="Center" Margin="6,0" Click="OnEmptyClick" ToolTip="Slots of containers that have nothing in them yet. They are not visible in the program" />
     </DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">
       <TextBlock Text="{Binding Error}" Foreground="#8C1D18" TextWrapping="Wrap" />

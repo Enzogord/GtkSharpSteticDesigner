@@ -42,8 +42,10 @@ namespace SteticDesigner.App
 			model.ConfirmReplacing = update => new CodeUpdateDialog(new[] { update }, CodeQuestion.Edit) { Owner = this }.ShowDialog() == true;
 			model.ShowAllProperties = this.settings.ShowAllProperties;
 			HiddenBox.IsChecked = this.settings.ShowHidden;
+			EmptyBox.IsChecked = this.settings.ShowEmpty;
 			// Nothing is open yet, so nothing is drawn here
 			model.SetShowHiddenAsync(this.settings.ShowHidden);
+			model.SetShowEmptyAsync(this.settings.ShowEmpty);
 			DataContext = model;
 			ShowRecent();
 			pollTimer.Tick += async (s, e) => await model.PollAsync();
@@ -344,7 +346,12 @@ namespace SteticDesigner.App
 			await selected;
 		}
 
-		private async void OnEmptyClick(object sender, RoutedEventArgs e) => await model.SetShowEmptyAsync(EmptyBox.IsChecked == true);
+		private async void OnEmptyClick(object sender, RoutedEventArgs e)
+		{
+			bool show = EmptyBox.IsChecked == true;
+			ChangeSettings(() => settings.SetShowEmpty(show));
+			await model.SetShowEmptyAsync(show);
+		}
 
 		private async void OnHiddenClick(object sender, RoutedEventArgs e)
 		{
