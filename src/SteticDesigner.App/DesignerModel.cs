@@ -121,7 +121,7 @@ namespace SteticDesigner.App
 	/// <summary>A category of controls in the list.</summary>
 	public sealed class PaletteGroup : INotifyPropertyChanged
 	{
-		private bool isExpanded;
+		private bool isExpanded, isSelected;
 
 		public PaletteGroup(string name, bool isExpanded)
 		{
@@ -149,6 +149,16 @@ namespace SteticDesigner.App
 			set {
 				isExpanded = value;
 				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+			}
+		}
+
+		/// <summary>The header is selected instead of rows. Used for projects.</summary>
+		public bool IsSelected
+		{
+			get => isSelected;
+			set {
+				isSelected = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
 			}
 		}
 	}
@@ -1968,6 +1978,7 @@ namespace SteticDesigner.App
 
 		/// <summary>The opened projects by name, in the order of the list of views.</summary>
 		public IReadOnlyList<KeyValuePair<string, string>> SteticProjects => projects.OrderBy(p => p != Biggest).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(p => new KeyValuePair<string, string>(p.Name, p.SteticFile)).ToList();
+		public string SteticFileOf(PaletteGroup group) => projects.FirstOrDefault(p => p.Group == group)?.SteticFile;
 		public SteticDocument DocumentOf(string steticFile) => projects.First(p => p.SteticFile == steticFile).Document;
 
 		/// <summary>

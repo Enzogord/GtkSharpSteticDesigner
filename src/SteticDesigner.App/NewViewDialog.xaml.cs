@@ -21,8 +21,8 @@ namespace SteticDesigner.App
 		/// <summary>The namespace that follows from the folder. If the field has another one, it was typed by the user.</summary>
 		private string usualSpace = "";
 
-		/// <summary>The project and the folder are first those of the given view, it may be null.</summary>
-		public NewViewDialog(DesignerModel model, ViewItem near)
+		/// <summary>The project and the folder are first those of the given view. Without a view the project can be given itself.</summary>
+		public NewViewDialog(DesignerModel model, ViewItem near, string steticFile = null)
 		{
 			this.model = model;
 			this.near = near;
@@ -31,7 +31,7 @@ namespace SteticDesigner.App
 			filling = false;
 			ProjectBox.ItemsSource = model.SteticProjects;
 			ProjectBox.Visibility = ProjectCaption.Visibility = model.SteticProjects.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-			ProjectBox.SelectedIndex = near == null ? 0 : model.SteticProjects.ToList().FindIndex(p => p.Value == near.Project.SteticFile);
+			ProjectBox.SelectedIndex = Math.Max(0, model.SteticProjects.ToList().FindIndex(p => p.Value == (near?.Project.SteticFile ?? steticFile)));
 		}
 
 		private string SteticFile => ((KeyValuePair<string, string>)ProjectBox.SelectedItem).Value;

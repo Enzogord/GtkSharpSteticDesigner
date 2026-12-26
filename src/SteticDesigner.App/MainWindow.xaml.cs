@@ -318,9 +318,67 @@ namespace SteticDesigner.App
 
 		private async void OnViewSelected(object sender, SelectionChangedEventArgs e)
 		{
+			if(ViewList.SelectedItem != null)
+				SelectProject(null);
 			if(!updating && ViewList.SelectedItem is ViewItem view && view != model.CurrentItem)
 				await model.ShowAsync(view);
 		}
+
+		/// <summary>The project whose header is selected in the list. Rows are not selected at the same time.</summary>
+		private PaletteGroup selectedProject;
+
+		private void SelectProject(PaletteGroup group)
+		{
+			if(group == selectedProject)
+				return;
+			if(selectedProject != null)
+				selectedProject.IsSelected = false;
+			selectedProject = group;
+			if(group == null)
+				return;
+			group.IsSelected = true;
+			ViewList.UnselectAll();
+		}
+
+		private static PaletteGroup ProjectUnder(object source) => DataUnder<ViewItem>(source) == null ? DataUnder<CollectionViewGroup>(source)?.Name as PaletteGroup : null;
+
+		/// <summary>Selects what the context menu is opened for. A view is not opened by this, and several selected views stay selected.</summary>
+		private void SelectForMenu(object source)
+		{
+			if(ProjectUnder(source) is PaletteGroup group)
+				SelectProject(group);
+			else if(DataUnder<ViewItem>(source) is ViewItem item && !ViewList.SelectedItems.Contains(item)) {
+				bool before = updating;
+				updating = true;
+				ViewList.UnselectAll();
+				ViewList.SelectedItem = item;
+				updating = before;
+			}
+		}
+
+		private void OnViewRightClick(object sender, MouseButtonEventArgs e) => SelectForMenu(e.OriginalSource);
+
+		private void OnProjectClick(object sender, MouseButtonEventArgs e)
+		{
+			if(ProjectUnder(e.OriginalSource) is PaletteGroup group)
+				SelectProject(group);
+		}
+
+		/// <summary>A view selected with the right button is not open yet, and a click does not change the selection.</summary>
+		private async void OnViewClick(object sender, MouseButtonEventArgs e)
+		{
+			if(Keyboard.Modifiers == ModifierKeys.None && DataUnder<ViewItem>(e.OriginalSource) is ViewItem item)
+				await OpenSelectedAsync(item);
+		}
+
+		private async void OnViewKey(object sender, KeyEventArgs e)
+		{
+			if(e.Key == Key.Enter && DataUnder<ViewItem>(e.OriginalSource) is ViewItem item)
+				await OpenSelectedAsync(item);
+		}
+
+		private Task OpenSelectedAsync(ViewItem item) =>
+			ViewList.SelectedItems.Count == 1 && ViewList.SelectedItem == item && item != model.CurrentItem ? model.ShowAsync(item) : Task.CompletedTask;
 
 		private async void OnTreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
 		{
@@ -365,13 +423,18 @@ namespace SteticDesigner.App
 
 		private void CanRefresh(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.OpenedFile != null;
 
-		private void OnNewView(object sender, ExecutedRoutedEventArgs e) => AskNewView(model.CurrentItem);
-		private void OnNewViewNear(object sender, RoutedEventArgs e) => AskNewView(menuView ?? model.CurrentItem);
+		private void OnNewView(object sender, ExecutedRoutedEventArgs e) => AskNewView(ViewList.SelectedItem as ViewItem ?? model.CurrentItem, selectedProject);
+		private void OnNewViewNear(object sender, RoutedEventArgs e) => AskNewView(menuView ?? model.CurrentItem, menuProject);
 
-		private void AskNewView(ViewItem near)
+		/// <summary>Replaced in tests.</summary>
+		internal Action<NewViewDialog> ShowNewView = dialog => dialog.ShowDialog();
+
+		/// <summary>The project, if there is one, goes before the view.</summary>
+		private void AskNewView(ViewItem near, PaletteGroup project)
 		{
 			CommitInput();
-			new NewViewDialog(model, near) { Owner = this }.ShowDialog();
+			string file = project == null ? null : model.SteticFileOf(project);
+			ShowNewView(new NewViewDialog(model, file == null ? near : null, file) { Owner = this });
 		}
 
 		private async void OnRefresh(object sender, ExecutedRoutedEventArgs e)
@@ -448,7 +511,7 @@ namespace SteticDesigner.App
 				await AskAndUpdateAsync(updates);
 		}
 
-		private async void OnUpdateSelected(object sender, RoutedEventArgs e) => await AskAndUpdateAsync(await model.PrepareUpdatesAsync(SelectedMismatches()));
+		private async void OnUpdateSelected(object sender, RoutedEventArgs e) => await AskAndUpdateAsync(await model.PrepareUpdatesAsync(menuUpdates));
 
 		private async Task AskAndUpdateAsync(IReadOnlyList<CodeUpdate> updates)
 		{
@@ -480,17 +543,22 @@ namespace SteticDesigner.App
 		private void OnFilterClick(object sender, RoutedEventArgs e) =>
 			model.Filter = FilterPanel.Children.OfType<ToggleButton>().Where(b => b.IsChecked == true).Aggregate(ViewMarks.None, (sum, b) => sum | (ViewMarks)b.Tag);
 
-		private List<ViewItem> SelectedMismatches() => ViewList.SelectedItems.OfType<ViewItem>().Where(DesignerModel.CanUpdateCode).ToList();
-
+		// What the menu was opened for. The selection may change while it is open
 		private ViewItem menuView;
+		private PaletteGroup menuProject;
+		private List<ViewItem> menuUpdates = new List<ViewItem>();
 
 		private void OnViewMenu(object sender, ContextMenuEventArgs e)
 		{
 			// Several views may be selected: the file is that of the view under the mouse, or of the selected one if the menu is opened with a key
-			menuView = DataUnder<ViewItem>(e.OriginalSource) ?? ViewList.SelectedItem as ViewItem;
+			SelectForMenu(e.OriginalSource);
+			menuProject = selectedProject;
+			menuView = menuProject != null ? null : DataUnder<ViewItem>(e.OriginalSource) ?? ViewList.SelectedItem as ViewItem;
+			// For a project these are its views in the list
+			menuUpdates = (menuProject != null ? ViewList.Items.OfType<ViewItem>().Where(i => i.Group == menuProject) : ViewList.SelectedItems.OfType<ViewItem>()).Where(DesignerModel.CanUpdateCode).ToList();
 			OpenLocationItem.IsEnabled = menuView != null && Directory.Exists(Path.GetDirectoryName(menuView.CodeFile));
 			OpenLocationItem.ToolTip = menuView?.CodeFile;
-			int count = SelectedMismatches().Count;
+			int count = menuUpdates.Count;
 			UpdateSelectedItem.Header = count == 0 ? "Update the code" : "Update the code (" + count + ")...";
 			UpdateSelectedItem.IsEnabled = count > 0;
 			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);

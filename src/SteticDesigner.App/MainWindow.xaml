@@ -69,6 +69,27 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- The header of a project can be selected like a row -->
+    <Style x:Key="ProjectGroup" TargetType="GroupItem">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="GroupItem">
+            <Grid Margin="0,1">
+              <Border x:Name="Frame" VerticalAlignment="Top" Margin="0,1,0,0" Height="{Binding ActualHeight, ElementName=Title}" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" />
+              <Expander IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}">
+                <Expander.Header>
+                  <TextBlock x:Name="Title" Padding="0,3" FontWeight="SemiBold"><Run Text="{Binding Name.Name, Mode=OneWay}" /> <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=({0})}" Foreground="#5F6B76" /> <Run Text="{Binding Name.Note, Mode=OneWay}" Foreground="#8A5200" FontWeight="Normal" /></TextBlock>
+                </Expander.Header>
+                <ItemsPresenter Margin="12,0,0,0" />
+              </Expander>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding Name.IsSelected}" Value="True"><Setter TargetName="Frame" Property="Background" Value="#CBE8F6" /><Setter TargetName="Frame" Property="BorderBrush" Value="#26A0DA" /></DataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Mark" TargetType="Path">
       <Setter Property="Width" Value="12" /><Setter Property="Height" Value="12" /><Setter Property="Margin" Value="0,0,2,0" />
       <Setter Property="VerticalAlignment" Value="Center" /><Setter Property="StrokeThickness" Value="1.8" />
@@ -267,10 +288,10 @@
             <StackPanel Orientation="Horizontal"><Path Style="{StaticResource MismatchMark}" Margin="0" /><TextBlock Text="{Binding MismatchCount}" Margin="5,0,0,0" /></StackPanel>
           </ToggleButton>
         </WrapPanel>
-        <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" PreviewMouseLeftButtonUp="OnViewClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ListBox.ContextMenu>
             <ContextMenu>
-              <MenuItem x:Name="NewViewItem" Header="New view..." Click="OnNewViewNear" ToolTip="Create a view in the same project and folder" />
+              <MenuItem x:Name="NewViewItem" Header="New view..." Click="OnNewViewNear" ToolTip="Create a view in this project, and next to a view in its folder" />
               <Separator />
               <MenuItem x:Name="OpenLocationItem" Header="Open the code file location" Click="OnOpenLocation" />
               <Separator />
@@ -278,7 +299,7 @@
               <MenuItem x:Name="SelectMismatchedItem" Header="Select all views with outdated code" Click="OnSelectMismatched" />
             </ContextMenu>
           </ListBox.ContextMenu>
-          <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
+          <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ProjectGroup}" /></ListBox.GroupStyle>
           <ListBox.ItemTemplate>
             <DataTemplate>
               <StackPanel Orientation="Horizontal" ToolTip="{Binding Description}">

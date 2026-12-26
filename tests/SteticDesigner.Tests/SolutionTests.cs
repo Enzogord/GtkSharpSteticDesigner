@@ -722,6 +722,84 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test, RequiresThread(ApartmentState.STA)]
+		public void MenuOfTheListBelongsToWhatIsUnderTheMouse()
+		{
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				var list = window.ViewList;
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("Lib.Second"));
+				WindowPicture.Wait(opened.ShowAsync("App.First"));
+				WindowPicture.Wait(Task.Delay(1500));
+				UIElement Under(object data) => AllVisuals(list).OfType<System.Windows.Controls.TextBlock>().First(t => t.IsVisible && (data is string name ? (t.DataContext as System.Windows.Data.CollectionViewGroup)?.Name is PaletteGroup g && g.Name == name : t.DataContext == data));
+				void Mouse(UIElement on, System.Windows.Input.MouseButton button, bool down)
+				{
+					foreach(var routed in down ? new[] { UIElement.PreviewMouseDownEvent, UIElement.MouseDownEvent } : new[] { UIElement.PreviewMouseUpEvent, UIElement.MouseUpEvent })
+						on.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, button) { RoutedEvent = routed });
+				}
+				void RightClick(object data)
+				{
+					var on = Under(data);
+					Mouse(on, System.Windows.Input.MouseButton.Right, true);
+					Mouse(on, System.Windows.Input.MouseButton.Right, false);
+					on.RaiseEvent((RoutedEventArgs)Activator.CreateInstance(typeof(System.Windows.Controls.ContextMenuEventArgs), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, new object[] { on, true }, null));
+					WindowPicture.Wait(Task.Delay(200));
+				}
+				ViewItem Item(string id) => opened.ViewItems.Single(i => i.Id == id);
+				string Selected() => string.Join(" ", list.SelectedItems.Cast<ViewItem>().Select(i => i.Id).OrderBy(i => i));
+				string Projects() => string.Join(" ", opened.ViewItems.Select(i => i.Group).Distinct().Where(g => g.IsSelected).Select(g => g.Name));
+				string asked = null;
+				window.ShowNewView = dialog => asked = ((KeyValuePair<string, string>)dialog.ProjectBox.SelectedItem).Key + ":" + dialog.FolderBox.Text + ":" + dialog.SpaceBox.Text;
+				void NewView() => window.NewViewItem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+
+				RightClick(Item("Lib.Second"));
+				Assert.That(Selected(), Is.EqualTo("Lib.Second"));
+				Assert.That(opened.CurrentView, Is.EqualTo("App.First"), "the menu does not open the view");
+				NewView();
+				Assert.That(asked, Does.StartWith("Lib:"));
+
+				// The next click opens the row that is already selected
+				Mouse(Under(Item("Lib.Second")), System.Windows.Input.MouseButton.Left, true);
+				Mouse(Under(Item("Lib.Second")), System.Windows.Input.MouseButton.Left, false);
+				WindowPicture.Wait(Task.Delay(700));
+				Assert.That(opened.CurrentView, Is.EqualTo("Lib.Second"));
+
+				RightClick("App");
+				Assert.That(Projects() + "|" + Selected(), Is.EqualTo("App|"));
+				Assert.That(Item("App.First").Group.IsExpanded, "the menu does not collapse the project");
+				Assert.That(window.OpenLocationItem.IsEnabled, Is.False);
+				Assert.That(window.UpdateSelectedItem.Header, Is.EqualTo("Update the code (3)..."), "all outdated views of the project");
+				NewView();
+				Assert.That(asked, Is.EqualTo("App::App"));
+				WindowPicture.Wait(Task.Delay(3000));
+				Assert.That(Projects() + "|" + Selected(), Is.EqualTo("App|"), "the regular checks keep the selection");
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "project-selected.png"));
+
+				RightClick("Lib");
+				Assert.That(Projects(), Is.EqualTo("Lib"));
+				NewView();
+				Assert.That(asked, Does.StartWith("Lib::"));
+
+				RightClick(Item("App.Other"));
+				Assert.That(Projects() + "|" + Selected(), Is.EqualTo("|App.Other"));
+				Assert.That(window.OpenLocationItem.IsEnabled);
+
+				// Several selected views stay selected when the menu is opened on one of them
+				list.SelectedItems.Add(Item("App.Third"));
+				RightClick(Item("App.Third"));
+				Assert.That(Selected(), Is.EqualTo("App.Other App.Third"));
+				Assert.That(window.UpdateSelectedItem.Header, Is.EqualTo("Update the code (2)..."));
+				RightClick(Item("App.First"));
+				Assert.That(Selected(), Is.EqualTo("App.First"));
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
 		public void MenuRunsItsCommands()
 		{
 			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
