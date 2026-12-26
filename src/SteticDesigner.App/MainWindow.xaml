@@ -56,27 +56,43 @@
       </DataTemplate.Triggers>
     </DataTemplate>
     <!-- The standard one draws a circle around the arrow -->
+    <ControlTemplate x:Key="ArrowButton" TargetType="ToggleButton">
+      <Border Background="Transparent">
+        <DockPanel>
+          <Path x:Name="Arrow" Width="10" Height="10" Margin="6,0,7,0" VerticalAlignment="Center" Data="M1,3 L5,7 L9,3" Stroke="#3B444D" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+          <ContentPresenter VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Data" Value="M1,7 L5,3 L9,7" /></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Stroke" Value="#1565C0" /></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style TargetType="Expander">
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Expander">
             <DockPanel>
-              <ToggleButton DockPanel.Dock="Top" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Content="{TemplateBinding Header}">
-                <ToggleButton.Template>
-                  <ControlTemplate TargetType="ToggleButton">
-                    <Border Background="Transparent">
-                      <DockPanel>
-                        <Path x:Name="Arrow" Width="10" Height="10" Margin="6,0,7,0" VerticalAlignment="Center" Data="M1,3 L5,7 L9,3" Stroke="#3B444D" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                        <ContentPresenter VerticalAlignment="Center" />
-                      </DockPanel>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Data" Value="M1,7 L5,3 L9,7" /></Trigger>
-                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Arrow" Property="Stroke" Value="#1565C0" /></Trigger>
-                    </ControlTemplate.Triggers>
-                  </ControlTemplate>
-                </ToggleButton.Template>
-              </ToggleButton>
+              <ToggleButton DockPanel.Dock="Top" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Content="{TemplateBinding Header}" Template="{StaticResource ArrowButton}" />
+              <ContentPresenter x:Name="Contents" Visibility="Collapsed" />
+            </DockPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Contents" Property="Visibility" Value="Visible" /></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Only the arrow opens and closes a project, a click on its name selects it -->
+    <Style x:Key="ProjectExpander" TargetType="Expander">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Expander">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top">
+                <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Template="{StaticResource ArrowButton}" AutomationProperties.Name="{Binding Name.Name, StringFormat=Expand {0}}" />
+                <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+              </DockPanel>
               <ContentPresenter x:Name="Contents" Visibility="Collapsed" />
             </DockPanel>
             <ControlTemplate.Triggers>
@@ -107,7 +123,7 @@
           <ControlTemplate TargetType="GroupItem">
             <Grid Margin="0,1">
               <Border x:Name="Frame" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=Title}" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" />
-              <Expander IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}">
+              <Expander Style="{StaticResource ProjectExpander}" IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}">
                 <Expander.Header>
                   <TextBlock x:Name="Title" Padding="0,3" FontWeight="SemiBold"><Run Text="{Binding Name.Name, Mode=OneWay}" /> <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat=({0})}" Foreground="#5F6B76" /> <Run Text="{Binding Name.Note, Mode=OneWay}" Foreground="#8A5200" FontWeight="Normal" /></TextBlock>
                 </Expander.Header>

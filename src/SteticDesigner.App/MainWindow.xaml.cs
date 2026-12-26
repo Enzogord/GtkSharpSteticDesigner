@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -360,8 +361,14 @@ namespace SteticDesigner.App
 
 		private void OnProjectClick(object sender, MouseButtonEventArgs e)
 		{
-			if(ProjectUnder(e.OriginalSource) is PaletteGroup group)
+			// The arrow only opens and closes the project
+			for(var element = e.OriginalSource as DependencyObject; element is Visual; element = VisualTreeHelper.GetParent(element))
+				if(element is ToggleButton)
+					return;
+			if(ProjectUnder(e.OriginalSource) is PaletteGroup group) {
 				SelectProject(group);
+				ViewList.Focus();
+			}
 		}
 
 		/// <summary>A view selected with the right button is not open yet, and a click does not change the selection.</summary>

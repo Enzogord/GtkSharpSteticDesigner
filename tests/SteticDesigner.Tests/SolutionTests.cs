@@ -780,6 +780,27 @@ namespace SteticDesigner.Tests
 				Assert.That(Projects() + "|" + Selected(), Is.EqualTo("App|"), "the regular checks keep the selection");
 				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "project-selected.png"));
 
+				// The name selects a project, the arrow opens and closes it
+				var lib = Item("Lib.Second").Group;
+				Assert.That(lib.IsExpanded);
+				Mouse(Under("Lib"), System.Windows.Input.MouseButton.Left, true);
+				Mouse(Under("Lib"), System.Windows.Input.MouseButton.Left, false);
+				WindowPicture.Wait(Task.Delay(200));
+				Assert.That(Projects() + "|" + Selected(), Is.EqualTo("Lib|"));
+				Assert.That(lib.IsExpanded);
+				var arrows = AllVisuals(list).OfType<System.Windows.Controls.Primitives.ToggleButton>().ToList();
+				Assert.That(arrows.SelectMany(AllVisuals).OfType<System.Windows.Controls.TextBlock>(), Is.Empty, "the name is not a part of the arrow");
+				RightClick("App");
+				var arrow = arrows.Single(a => ((System.Windows.Data.CollectionViewGroup)a.DataContext).Name == lib);
+				Mouse(AllVisuals(arrow).OfType<System.Windows.Shapes.Path>().Single(), System.Windows.Input.MouseButton.Left, true);
+				Assert.That(Projects(), Is.EqualTo("App"), "the arrow does not select");
+				((System.Windows.Automation.Provider.IToggleProvider)new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(arrow)).Toggle();
+				Assert.That(lib.IsExpanded, Is.False);
+				((System.Windows.Automation.Provider.IToggleProvider)new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(arrow)).Toggle();
+				Assert.That(lib.IsExpanded);
+				Mouse(arrow, System.Windows.Input.MouseButton.Left, false);
+				WindowPicture.Wait(Task.Delay(200));
+
 				RightClick("Lib");
 				Assert.That(Projects(), Is.EqualTo("Lib"));
 				NewView();
