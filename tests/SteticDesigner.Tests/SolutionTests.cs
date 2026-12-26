@@ -524,6 +524,59 @@ namespace SteticDesigner.Tests
 			}
 		}
 
+		/// <summary>Windows are shown only outside of the screen or minimized, so that they do not disturb the work on this computer.</summary>
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void WindowOpensAsItWasClosed()
+		{
+			string file = Path.Combine(temp.Root, @"User\settings.xml");
+			MainWindow NewWindow()
+			{
+				var created = new MainWindow(Paths.Renderer, new UserSettings(file)) { ShowActivated = false, ShowInTaskbar = false };
+				created.RestorePlacement();
+				return created;
+			}
+			void ShowAndClose(MainWindow w)
+			{
+				w.Show();
+				WindowPicture.Wait(Task.Delay(200));
+				w.Close();
+			}
+			try {
+				var window = NewWindow();
+				Assert.That(window.WindowState, Is.EqualTo(WindowState.Maximized), "the first start");
+				window.WindowState = WindowState.Minimized;
+				ShowAndClose(window);
+				Assert.That(new UserSettings(file).IsMaximized, "a minimized window is opened as it was before");
+
+				window = NewWindow();
+				window.WindowState = WindowState.Normal;
+				window.WindowStartupLocation = WindowStartupLocation.Manual;
+				window.Left = -20000;
+				window.Top = 10;
+				window.Width = 1000;
+				window.Height = 700;
+				ShowAndClose(window);
+				var saved = new UserSettings(file);
+				Assert.That(saved.IsMaximized, Is.False);
+				Assert.That(saved.WindowBounds, Is.EqualTo(new Rect(-20000, 10, 1000, 700)));
+
+				window = NewWindow();
+				Assert.That(window.WindowState, Is.EqualTo(WindowState.Normal));
+				Assert.That(new[] { window.Width, window.Height }, Is.EqualTo(new[] { 1000.0, 700.0 }));
+				Assert.That(window.Left, Is.NaN, "Windows chooses the place if the saved one is not on the screen");
+				window.Close();
+
+				saved.SetPlacement(false, new Rect(20, 30, 900, 600));
+				window = NewWindow();
+				Assert.That(new Rect(window.Left, window.Top, window.Width, window.Height), Is.EqualTo(new Rect(20, 30, 900, 600)));
+				Assert.That(window.WindowStartupLocation, Is.EqualTo(WindowStartupLocation.Manual));
+				window.Close();
+				Assert.That(new UserSettings(file).WindowBounds, Is.EqualTo(new Rect(20, 30, 900, 600)));
+			} finally {
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
 		[Test, RequiresThread(ApartmentState.STA)]
 		public void WindowRemembersItsFlags()
 		{

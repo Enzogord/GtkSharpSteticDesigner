@@ -59,6 +59,38 @@ namespace SteticDesigner.App
 			};
 		}
 
+		/// <summary>Opens the window as it was closed the last time, and keeps its place when it is closed. Called before the window is shown.</summary>
+		internal void RestorePlacement()
+		{
+			if(settings.WindowBounds is Rect saved) {
+				var screens = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+				Width = Math.Min(saved.Width, screens.Width);
+				Height = Math.Min(saved.Height, screens.Height);
+				if(IsReachable(saved, screens)) {
+					WindowStartupLocation = WindowStartupLocation.Manual;
+					Left = saved.Left;
+					Top = saved.Top;
+				}
+			}
+			var state = WindowState = settings.IsMaximized ? WindowState.Maximized : WindowState.Normal;
+			// A minimized window is opened the next time as it was before
+			StateChanged += (s, e) => state = WindowState == WindowState.Minimized ? state : WindowState;
+			Closing += (s, e) => {
+				if(e.Cancel || !IsLoaded)
+					return;
+				var bounds = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+				ChangeSettings(() => settings.SetPlacement((WindowState == WindowState.Minimized ? state : WindowState) == WindowState.Maximized, bounds.IsEmpty ? (Rect?)null : bounds));
+			};
+		}
+
+		/// <summary>The title can be caught with the mouse. The monitor the window was on may be gone.</summary>
+		internal static bool IsReachable(Rect window, Rect screens)
+		{
+			var title = new Rect(window.Left, window.Top, window.Width, 30);
+			title.Intersect(screens);
+			return !title.IsEmpty && title.Width >= 100 && title.Height >= 20;
+		}
+
 		public async Task OpenAsync(string path)
 		{
 			OpeningText.Text = "Opening " + path + "...";

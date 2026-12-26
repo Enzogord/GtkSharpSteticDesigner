@@ -33,6 +33,7 @@ namespace SteticDesigner.App
 			base.OnStartup(e);
 			DispatcherUnhandledException += OnUnexpectedError;
 			var window = new MainWindow();
+			window.RestorePlacement();
 			window.Show();
 			// A solution can be followed by a file whose view must be shown
 			foreach(var path in e.Args)

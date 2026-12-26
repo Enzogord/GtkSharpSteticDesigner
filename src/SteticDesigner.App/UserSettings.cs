@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -33,7 +35,7 @@ namespace SteticDesigner.App
 	public sealed class UserSettings
 	{
 		private const int MaxRecent = 20;
-		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties", Namespaces = "show-namespaces";
+		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties", Namespaces = "show-namespaces", Placement = "window";
 		private readonly string file;
 
 		public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SteticDesigner", "settings.xml");
@@ -75,6 +77,26 @@ namespace SteticDesigner.App
 			Replace(Load(), new XElement(AllProperties, value));
 		}
 
+		/// <summary>The window is maximized until the user closes it in another state.</summary>
+		public bool IsMaximized { get; private set; } = true;
+		/// <summary>The place and the size of the window when it is not maximized, null if they are not known.</summary>
+		public Rect? WindowBounds { get; private set; }
+
+		public void SetPlacement(bool isMaximized, Rect? bounds)
+		{
+			IsMaximized = isMaximized;
+			WindowBounds = bounds ?? WindowBounds;
+			Replace(Load(), new XElement(Placement, new XAttribute("maximized", isMaximized),
+				WindowBounds is Rect r ? new[] { new XAttribute("left", r.Left), new XAttribute("top", r.Top), new XAttribute("width", r.Width), new XAttribute("height", r.Height) } : null));
+		}
+
+		private void ReadPlacement(XElement window)
+		{
+			IsMaximized = !bool.TryParse((string)window?.Attribute("maximized"), out bool maximized) || maximized;
+			var numbers = new[] { "left", "top", "width", "height" }.Select(n => double.TryParse((string)window?.Attribute(n), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && Math.Abs(v) < 1e6 ? v : double.NaN).ToList();
+			WindowBounds = numbers.Any(double.IsNaN) || numbers[2] <= 0 || numbers[3] <= 0 ? (Rect?)null : new Rect(numbers[0], numbers[1], numbers[2], numbers[3]);
+		}
+
 		public void SetShowNamespaces(bool value)
 		{
 			ShowNamespaces = value;
@@ -113,6 +135,7 @@ namespace SteticDesigner.App
 			ShowEmpty = Flag(root, Empty, true);
 			ShowAllProperties = Flag(root, AllProperties, false);
 			ShowNamespaces = Flag(root, Namespaces, true);
+			ReadPlacement(root.Element(Placement));
 		}
 
 		private static bool Flag(XElement root, string name, bool initial) => bool.TryParse(root.Element(name)?.Value, out bool value) ? value : initial;

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Windows;
 using NUnit.Framework;
 using SteticDesigner.App;
 
@@ -70,6 +71,35 @@ namespace SteticDesigner.Tests
 			Assert.That(new UserSettings(file).ShowHidden, Is.False);
 			Assert.That(new UserSettings(file).ShowEmpty);
 		}
+
+		[Test]
+		public void PlacementIsKept()
+		{
+			var settings = new UserSettings(file);
+			Assert.That(settings.IsMaximized && settings.WindowBounds == null, "maximized at the first start");
+			settings.SetPlacement(false, new Rect(-10.5, 20, 900, 600.25));
+			settings = new UserSettings(file);
+			Assert.That(settings.IsMaximized, Is.False);
+			Assert.That(settings.WindowBounds, Is.EqualTo(new Rect(-10.5, 20, 900, 600.25)));
+			settings.SetPlacement(true, null);
+			settings = new UserSettings(file);
+			Assert.That(settings.IsMaximized);
+			Assert.That(settings.WindowBounds, Is.EqualTo(new Rect(-10.5, 20, 900, 600.25)), "the size to return to");
+			foreach(var wrong in new[] { "<window />", "<window maximized='x' left='1' top='1' width='-5' height='5' />", "<window left='1' top='1' width='NaN' height='5' />" }) {
+				File.WriteAllText(file, "<settings>" + wrong + "</settings>");
+				settings = new UserSettings(file);
+				Assert.That(settings.IsMaximized && settings.WindowBounds == null, wrong);
+			}
+		}
+
+		[TestCase(100, 100, true)]
+		[TestCase(-1000, 100, true)]
+		[TestCase(-1150, 100, false)]
+		[TestCase(3000, 100, false)]
+		[TestCase(100, -500, false)]
+		[TestCase(100, 1075, false)]
+		public void WindowOutsideOfTheScreenIsNotReachable(double left, double top, bool expected) =>
+			Assert.That(MainWindow.IsReachable(new Rect(left, top, 1200, 800), new Rect(0, 0, 1920, 1080)), Is.EqualTo(expected));
 
 		[Test]
 		public void OtherSettingsAreKept()
