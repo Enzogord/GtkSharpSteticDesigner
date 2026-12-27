@@ -162,6 +162,10 @@ namespace GtkSharpSteticDesigner.Core
 			Add(PropertyGroup.Element, "Class", item.IsSeparator ? "Separator" : item.Action == null ? "The action does not exist" : item.Type, true).IsReadOnly = true;
 			if(item.SharedGroup != null)
 				Add(PropertyGroup.Element, "Shared group", item.SharedGroup, true);
+			else if(item.Action?.ParentNode is XmlElement group)
+				// A new name typed here makes a new group of the view
+				Add(PropertyGroup.Element, "ActionGroup", group.GetAttribute("name"), true, PropertyKind.Choice,
+					((XmlElement)group.ParentNode).Elements("action-group").Select(g => g.GetAttribute("name")).ToArray()).IsReadOnly = false;
 			if(item.Action == null)
 				return result;
 

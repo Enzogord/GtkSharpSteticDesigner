@@ -11,6 +11,8 @@
       <Separator />
       <MenuItem Header="Add button" Tag="bar button" Click="OnAddToBar" ToolTip="A new button after the selected one or at the end of the toolbar" />
       <MenuItem Header="Add separator" Tag="bar separator" Click="OnAddToBar" />
+      <MenuItem Header="Add submenu item" Tag="menu submenu" Click="OnAddSubmenu" ToolTip="A new item at the end of the submenu of this one" />
+      <MenuItem Header="Add existing action" Tag="menu existing" ToolTip="Put an action of the view or a shared one here" />
       <Separator Tag="bar" />
       <MenuItem Header="Select" Tag="select" />
       <MenuItem Header="Expand" Tag="option Expand" Click="OnOption" IsCheckable="True" ToolTip="The element takes a share of the free space of the box" />

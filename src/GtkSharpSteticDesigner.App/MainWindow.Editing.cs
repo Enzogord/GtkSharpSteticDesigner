@@ -112,6 +112,8 @@ namespace GtkSharpSteticDesigner.App
 			bool inTable = model.SelectedCell != null;
 			foreach(var item in ((ContextMenu)sender).Items.OfType<FrameworkElement>().Where(i => i.Tag is string)) {
 				var tag = (string)item.Tag;
+				if(tag == "bar button")
+					((MenuItem)item).Header = !model.IsMenuSelected ? "Add button" : model.Selected.Item == null ? "Add menu" : "Add item after";
 				if(PrepareCommand(item, tag))
 					continue;
 				if(tag.StartsWith("bar"))
@@ -160,6 +162,24 @@ namespace GtkSharpSteticDesigner.App
 				case "buttons":
 					isShown = model.SelectedButtonBox != null;
 					break;
+				case "menu" when parts[1] == "submenu":
+					isShown = model.IsMenuSelected && model.Selected.Item?.IsSeparator == false;
+					break;
+				case "menu": {
+					var menu = (MenuItem)item;
+					menu.Items.Clear();
+					foreach(var group in model.SelectedActionGroups.Where(g => g.Actions.Count > 0)) {
+						var actions = new MenuItem { Header = (group.Name + (group.IsShared ? " (shared)" : "")).Replace("_", "__") };
+						foreach(var action in group.Actions) {
+							var choice = new MenuItem { Header = action.Replace("_", "__"), Tag = action };
+							choice.Click += OnAddExistingAction;
+							actions.Items.Add(choice);
+						}
+						menu.Items.Add(actions);
+					}
+					isShown = menu.Items.Count > 0;
+					break;
+				}
 				default:
 					return false;
 			}
@@ -240,6 +260,13 @@ namespace GtkSharpSteticDesigner.App
 		}
 
 		private async void OnAddToBar(object sender, RoutedEventArgs e) => await model.AddToBarAsync((string)((MenuItem)sender).Tag == "bar separator");
+		private async void OnAddSubmenu(object sender, RoutedEventArgs e) => await model.AddToBarAsync(false, true);
+
+		private async void OnAddExistingAction(object sender, RoutedEventArgs e)
+		{
+			e.Handled = true;
+			await model.AddToBarAsync(false, false, (string)((MenuItem)sender).Tag);
+		}
 
 		private async void OnInsertEmpty(object sender, RoutedEventArgs e)
 		{

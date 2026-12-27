@@ -291,7 +291,7 @@ namespace GtkSharpSteticDesigner.App
 			var markup = editor.Find(element);
 			IReadOnlyList<PropertyEntry> entries;
 			if(BarItem.IsItem(element))
-				entries = PropertyList.Describe(BarItem.Of(editor.Find(BarItem.BarOf(element))).First(i => i.Id == element));
+				entries = PropertyList.Describe(BarItem.All(editor.Find(BarItem.BarOf(element))).First(i => i.Id == element));
 			else
 				entries = PropertyList.Describe(markup, (markup.ParentNode as XmlElement)?.LocalName == "stetic-interface", tools.Catalog, tools.Conventions);
 			var entry = entries.FirstOrDefault(e => e.Group == group && e.Name == name);
@@ -316,6 +316,11 @@ namespace GtkSharpSteticDesigner.App
 				case "add": return Named(editor.Add(a.Text("type"), a.Text("target"), a.Place()));
 				case "add_toolbar_button": return Named(editor.AddBarItem(a.Text("target"), false));
 				case "add_toolbar_separator": return editor.AddBarItem(a.Text("target"), true);
+				case "add_menu_item": return Named(editor.AddBarItem(a.Text("target"), false, a.Text("place", "auto") == "inside", a.Has("value") ? a.Text("value") : null));
+				case "add_menu_separator": return editor.AddBarItem(a.Text("target"), true, a.Text("place", "auto") == "inside");
+				case "set_action_group":
+					editor.SetActionGroup(a.Text("element"), a.Text("value"));
+					return null;
 				case "add_empty_slot": return editor.InsertEmpty(a.Text("target"), a.Place() != Place.Before);
 				case "delete":
 					editor.Delete(a.Text("element"));

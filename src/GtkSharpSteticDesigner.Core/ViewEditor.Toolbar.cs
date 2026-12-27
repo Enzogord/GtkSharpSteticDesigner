@@ -7,7 +7,7 @@ using System.Xml;
 
 namespace GtkSharpSteticDesigner.Core
 {
-	/// <summary>Buttons and separators of toolbars.</summary>
+	/// <summary>Buttons of toolbars, menus of menu bars, and their separators.</summary>
 	public sealed partial class ViewEditor
 	{
 		private const string NewButtonText = "New button";
@@ -15,7 +15,7 @@ namespace GtkSharpSteticDesigner.Core
 		private static bool IsAction(XmlElement element) => element.LocalName == "action";
 
 		private BarItem Item(string id) =>
-			BarItem.Of(Find(BarItem.BarOf(id))).FirstOrDefault(i => i.Id == id) ?? throw new EditException("There is no element " + id);
+			BarItem.All(Find(BarItem.BarOf(id))).FirstOrDefault(i => i.Id == id) ?? throw new EditException("There is no element " + id);
 
 		/// <summary>The action of a button, if it can be changed in this view.</summary>
 		private XmlElement OwnAction(string id)
@@ -41,26 +41,100 @@ namespace GtkSharpSteticDesigner.Core
 		private void CheckNotInBar(string targetId, Place place)
 		{
 			if((place == Place.Auto || place == Place.Inside || BarItem.IsItem(targetId)) && BarAt(targetId) is XmlElement bar)
-				throw new EditException("The toolbar " + bar.Id() + " holds only its own buttons. Use \"Add button\" in its context menu");
+				throw new EditException((BarItem.IsMenuBar(bar) ? "The menu bar " : "The toolbar ") + bar.Id() + " holds only its own items. Add them with \"Add button\" or \"Add menu\" of its context menu");
 		}
 
-		/// <summary>Adds a button with an action of its own or a separator after the given item, or at the end of the toolbar. Returns the name of the new item.</summary>
-		public string AddBarItem(string targetId, bool isSeparator) => Change(() => {
-			var bar = BarAt(targetId) ?? throw new EditException("Buttons can be added only to a toolbar");
+		/// <summary>
+		/// Adds an item with an action or a separator: after the given item, at the end of the bar, or at the end of the submenu of the item if "inside".
+		/// The action is new unless its name is given. Returns the name of the new item.
+		/// </summary>
+		public string AddBarItem(string targetId, bool isSeparator, bool inside = false, string actionName = null) => Change(() => {
+			var bar = BarAt(targetId) ?? throw new EditException("Items can be added only to a toolbar or a menu bar");
+			var list = BarItem.List(bar);
+			int index = int.MaxValue;
+			if(BarItem.IsItem(targetId)) {
+				var item = Item(targetId);
+				if(inside) {
+					if(!BarItem.IsMenuBar(bar) || item.IsSeparator)
+						throw new EditException("Only an item of a menu can have a submenu");
+					list = item.Node;
+				} else {
+					list = (XmlElement)item.Node.ParentNode;
+					index = item.Index + 1;
+				}
+			}
+			if(isSeparator && list.GetAttribute("type") == "Menubar")
+				throw new EditException("A separator goes into a menu, not onto the menu bar itself");
 			var node = Markup.New(Root, "node", "type", isSeparator ? "Separator" : "Toolitem");
-			if(!isSeparator)
-				node.SetAttribute("action", NewAction().Id());
-			return Insert(bar, node, BarItem.IsItem(targetId) ? Item(targetId).Index + 1 : int.MaxValue);
+			if(!isSeparator) {
+				if(actionName != null && !ActionGroups().Any(g => g.Actions.Contains(actionName)))
+					throw new EditException("There is no action " + actionName);
+				node.SetAttribute("action", actionName ?? NewAction(list.GetAttribute("type") == "Menubar" ? "New menu" : BarItem.IsMenuBar(bar) ? "New item" : NewButtonText).Id());
+			}
+			return Insert(bar, list, node, index);
 		});
 
-		private static string Insert(XmlElement bar, XmlElement node, int index)
+		/// <summary>A group of actions of the view or one shared by the views of the project.</summary>
+		public sealed class ActionGroup
 		{
-			var list = BarItem.List(bar);
-			Markup.Insert(list, node, list.Elements("node").ElementAtOrDefault(index));
-			return BarItem.Of(bar).First(i => i.Node == node).Id;
+			public string Name;
+			public bool IsShared;
+			public IReadOnlyList<string> Actions;
 		}
 
-		private XmlElement NewAction()
+		public IReadOnlyList<ActionGroup> ActionGroups()
+		{
+			ActionGroup Read(XmlElement group, bool isShared) => new ActionGroup { Name = group.GetAttribute("name"), IsShared = isShared, Actions = group.Elements("action").Select(a => a.Id()).ToList() };
+			return Root.Elements("action-group").Select(g => Read(g, false)).Concat(document.SharedGroups.Select(g => Read(g, true))).ToList();
+		}
+
+		/// <summary>The group of the view that has the action of the item, null for shared actions.</summary>
+		public string ActionGroupOf(string itemId) => Item(itemId).Action is XmlElement action && Item(itemId).SharedGroup == null ? ((XmlElement)action.ParentNode).GetAttribute("name") : null;
+
+		/// <summary>Moves the action of an item to another group of the view, which is created if there is none with the name.</summary>
+		public void SetActionGroup(string itemId, string name) => Change(() => {
+			var action = OwnAction(itemId);
+			var old = (XmlElement)action.ParentNode;
+			if(old.GetAttribute("name") == name)
+				return;
+			CheckIdentifier(name);
+			if(document.SharedGroups.Any(g => g.GetAttribute("name") == name))
+				throw new EditException("The group " + name + " is shared by the views of the project, it cannot be changed here");
+			var group = Root.Elements("action-group").FirstOrDefault(g => g.GetAttribute("name") == name);
+			if(group == null)
+				Markup.InsertAfter(Root, group = Markup.New(Root, "action-group", "name", name), Root.Elements("action-group").Last());
+			Markup.Remove(action);
+			Markup.Insert(group, action, null);
+		});
+
+		/// <summary>The type of a node follows its place: a menu is an item with a submenu or on the menu bar itself.</summary>
+		private static void Retype(XmlElement node)
+		{
+			if(node.GetAttribute("type") == "Separator" || node.GetAttribute("type") == "Menubar" || node.GetAttribute("type") == "Toolbar")
+				return;
+			string holder = ((XmlElement)node.ParentNode).GetAttribute("type");
+			node.SetAttribute("type", holder == "Toolbar" ? "Toolitem" : holder == "Menubar" || node.Elements("node").Any() ? "Menu" : "Menuitem");
+		}
+
+		private static string Insert(XmlElement bar, XmlElement list, XmlElement node, int index)
+		{
+			Markup.Insert(list, node, list.Elements("node").ElementAtOrDefault(index));
+			Retype(node);
+			if(list.GetAttribute("type") == "Menuitem")
+				Retype(list);
+			return BarItem.All(bar).First(i => i.Node == node).Id;
+		}
+
+		/// <summary>Takes a node out of its list. A submenu without items becomes an ordinary item.</summary>
+		private static void Take(XmlElement node)
+		{
+			var list = (XmlElement)node.ParentNode;
+			Markup.Remove(node);
+			if(list.GetAttribute("type") == "Menu")
+				Retype(list);
+		}
+
+		private XmlElement NewAction(string text)
 		{
 			var group = Root.Elements("action-group").FirstOrDefault();
 			if(group == null)
@@ -68,8 +142,8 @@ namespace GtkSharpSteticDesigner.Core
 			var action = Markup.New(Root, "action", "id", "");
 			Markup.Insert(group, action, null);
 			Write(action, "Type", "Action");
-			Write(action, "Label", NewButtonText);
-			Write(action, "ShortLabel", NewButtonText);
+			Write(action, "Label", text);
+			Write(action, "ShortLabel", text);
 			action.SetAttribute("id", FreeName(DefaultName(action), action));
 			return action;
 		}
@@ -160,30 +234,45 @@ namespace GtkSharpSteticDesigner.Core
 		private void DeleteItem(string id)
 		{
 			var item = Item(id);
-			Markup.Remove(item.Node);
-			if(item.Action != null && item.SharedGroup == null && Root.SelectNodes("descendant::node").OfType<XmlElement>().All(n => n.GetAttribute("action") != item.ActionName))
-				Markup.Remove(item.Action);
+			var gone = new[] { item }.Concat(Descendants(item)).Where(i => i.Action != null && i.SharedGroup == null).ToList();
+			Take(item.Node);
+			var used = new HashSet<string>(Root.SelectNodes("descendant::node").OfType<XmlElement>().Select(n => n.GetAttribute("action")));
+			foreach(var action in gone.Where(i => !used.Contains(i.ActionName)).Select(i => i.Action).Distinct().ToList())
+				Markup.Remove(action);
 		}
 
-		private string MoveItemTo(string id, XmlElement bar, int index)
+		private static IEnumerable<BarItem> Descendants(BarItem item) => item.Children.SelectMany(c => new[] { c }.Concat(Descendants(c)));
+
+		private string MoveItemTo(string id, XmlElement bar, XmlElement list, int index)
 		{
-			var node = Item(id).Node;
-			Markup.Remove(node);
-			return Insert(bar, node, index);
+			var item = Item(id);
+			if(list == item.Node || Descendants(item).Any(i => i.Node == list))
+				throw new EditException("A menu cannot be moved into itself");
+			if(!BarItem.IsMenuBar(bar) && item.Children.Count > 0)
+				throw new EditException("A toolbar cannot hold a menu with items");
+			if(item.IsSeparator && list.GetAttribute("type") == "Menubar")
+				throw new EditException("A separator goes into a menu, not onto the menu bar itself");
+			Take(item.Node);
+			return Insert(bar, list, item.Node, index);
 		}
 
-		private string MoveItemBy(string id, int delta) => MoveItemTo(id, Find(BarItem.BarOf(id)), Math.Max(0, Item(id).Index + delta));
+		private string MoveItemBy(string id, int delta) => MoveItemTo(id, Find(BarItem.BarOf(id)), (XmlElement)Item(id).Node.ParentNode, Math.Max(0, Item(id).Index + delta));
 
 		private string MoveItem(string id, string targetId, Place place)
 		{
-			var bar = BarAt(targetId) ?? throw new EditException("A button of a toolbar can be moved only to a toolbar");
+			var bar = BarAt(targetId) ?? throw new EditException("An item of a toolbar or a menu can be moved only to a toolbar or a menu bar");
 			if(!BarItem.IsItem(targetId))
-				return MoveItemTo(id, bar, int.MaxValue);
-			int index = Item(targetId).Index + (place == Place.Before ? 0 : 1);
+				return MoveItemTo(id, bar, BarItem.List(bar), int.MaxValue);
+			var target = Item(targetId);
+			// Into a menu: an item with a submenu takes what is dropped onto it
+			if(place == Place.Inside && BarItem.IsMenuBar(bar) && !target.IsSeparator && target.Node != Item(id).Node)
+				return MoveItemTo(id, bar, target.Node, int.MaxValue);
+			var list = (XmlElement)target.Node.ParentNode;
+			int index = target.Index + (place == Place.Before ? 0 : 1);
 			// The places after the item shift when it is taken out
-			if(bar.Id() == BarItem.BarOf(id) && Item(id).Index < index)
+			if(Item(id).Node.ParentNode == list && Item(id).Index < index)
 				index--;
-			return MoveItemTo(id, bar, index);
+			return MoveItemTo(id, bar, list, index);
 		}
 	}
 }

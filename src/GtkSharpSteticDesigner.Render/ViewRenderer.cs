@@ -272,16 +272,17 @@ namespace GtkSharpSteticDesigner.Render
 				SetProperties(widget, markup);
 				if(widget is Gtk.Container container)
 					AddChildren(container, markup, depth);
-				if(widget is Gtk.Toolbar toolbar && depth == 0)
-					RegisterItems(toolbar, markup);
+				if((widget is Gtk.Toolbar || widget is Gtk.MenuBar) && depth == 0)
+					RegisterItems((Gtk.Container)widget, markup);
 				Finish(widget, markup);
 			}
 			return widget;
 		}
 
 		/// <summary>Separators have no names in GTK, so they are found by their order.</summary>
-		private void RegisterItems(Gtk.Toolbar toolbar, XmlElement markup)
+		private void RegisterItems(Gtk.Container toolbar, XmlElement markup)
 		{
+			// Of a menu bar only the menus themselves are on the picture, their items are in the popups
 			var separators = new Queue<Gtk.Widget>(toolbar.Children.OfType<Gtk.SeparatorToolItem>());
 			foreach(var item in BarItem.Of(markup)) {
 				var widget = item.IsSeparator ? separators.Count > 0 ? separators.Dequeue() : null
@@ -438,6 +439,13 @@ namespace GtkSharpSteticDesigner.Render
 				var place = new Gtk.ToolItem { new Gtk.Label { Markup = "<i><span foreground='#5F6B76'>New button</span></i>", Xpad = 6, Ypad = 6 } };
 				elements.Add(new KeyValuePair<string, Gtk.Widget>(slot.Id, place));
 				toolbar.Insert(place, -1);
+				return place;
+			}
+			if(slot.IsButton && parent is Gtk.MenuBar menuBar) {
+				var place = new Gtk.MenuItem();
+				place.Add(new Gtk.Label { Markup = "<i><span foreground='#5F6B76'>New menu</span></i>" });
+				elements.Add(new KeyValuePair<string, Gtk.Widget>(slot.Id, place));
+				menuBar.Append(place);
 				return place;
 			}
 			var area = CreateEmpty(slot);

@@ -34,21 +34,29 @@ namespace GtkSharpSteticDesigner.App
 		{
 			var node = new ElementNode { Id = widget.Id(), Caption = widget.Id(), Type = widget.Class(), Markup = widget, IsHidden = widget.Value("Visible") == "False" };
 			var empty = showEmpty ? EmptySlot.Of(widget) : new EmptySlot[0];
+			bool isMenuBar = BarItem.IsMenuBar(widget);
 			foreach(var child in widget.Elements("child")) {
 				if(child["widget"] != null)
 					node.Children.Add(From(child["widget"], showEmpty));
 				else if(empty.FirstOrDefault(s => s.Child == child) is EmptySlot slot)
-					node.Children.Add(Empty(slot));
+					node.Children.Add(Empty(slot, isMenuBar));
 			}
-			node.Children.AddRange(BarItem.Of(widget).Select(i => new ElementNode {
-				Id = i.Id, Caption = i.IsSeparator ? "separator" : i.ActionName, Type = i.Type, Markup = i.Action, Item = i, IsHidden = i.Action?.Value("Visible") == "False"
-			}));
-			node.Children.AddRange(empty.Where(s => s.Child == null).Select(Empty));
+			node.Children.AddRange(BarItem.Of(widget).Select(Of));
+			node.Children.AddRange(empty.Where(s => s.Child == null).Select(s => Empty(s, isMenuBar)));
 			return node;
 		}
 
-		private static ElementNode Empty(EmptySlot slot) => new ElementNode {
-			Id = slot.Id, Type = "", IsNewButton = slot.IsButton, Caption = slot.IsButton ? "New button" : slot.IsCell ? $"empty: row {slot.Row + 1}, column {slot.Column + 1}" : "empty"
+		private static ElementNode Of(BarItem item)
+		{
+			var node = new ElementNode {
+				Id = item.Id, Caption = item.IsSeparator ? "separator" : item.ActionName, Type = item.Type, Markup = item.Action, Item = item, IsHidden = item.Action?.Value("Visible") == "False"
+			};
+			node.Children.AddRange(item.Children.Select(Of));
+			return node;
+		}
+
+		private static ElementNode Empty(EmptySlot slot, bool isMenuBar) => new ElementNode {
+			Id = slot.Id, Type = "", IsNewButton = slot.IsButton, Caption = slot.IsButton ? isMenuBar ? "New menu" : "New button" : slot.IsCell ? $"empty: row {slot.Row + 1}, column {slot.Column + 1}" : "empty"
 		};
 
 		/// <summary>The picture file from the control library.</summary>
@@ -1927,6 +1935,20 @@ namespace GtkSharpSteticDesigner.App
 		}
 
 		/// <summary>Adds a button or a separator after the selected item or to the end of the selected toolbar.</summary>
+		/// <summary>The selection is a menu bar or one of its items.</summary>
+		public bool IsMenuSelected => CanAddToBar && Root.All().FirstOrDefault(n => n.Id == (Selected.Item != null ? BarItem.BarOf(Selected.Id) : Selected.IsNewButton ? EmptySlot.ContainerOf(Selected.Id) : Selected.Id)) is ElementNode bar && BarItem.IsMenuBar(bar.Markup);
+
+		/// <summary>The groups whose actions can be put on the selected bar or menu.</summary>
+		public IReadOnlyList<ViewEditor.ActionGroup> SelectedActionGroups =>
+			!CanAddToBar || CurrentView == null || ready == null ? new ViewEditor.ActionGroup[0]
+				: (project.Editors.TryGetValue(CurrentView, out var editor) ? editor : new ViewEditor(document, document.FindView(CurrentView), ready.Catalog, ready.Conventions)).ActionGroups();
+
+		public Task<bool> AddToBarAsync(bool isSeparator, bool inside, string action = null)
+		{
+			string id = Selected.IsNewButton ? EmptySlot.ContainerOf(Selected.Id) : Selected.Id;
+			return EditAsync(e => e.AddBarItem(id, isSeparator, inside, action));
+		}
+
 		public Task<bool> AddToBarAsync(bool isSeparator)
 		{
 			if(!CanAddToBar)
@@ -1955,6 +1977,9 @@ namespace GtkSharpSteticDesigner.App
 						if(!int.TryParse(value, out int side))
 							throw new EditException("The design size must be a whole number");
 						e.Resize(name == "DesignWidth" ? side : (int?)null, name == "DesignHeight" ? side : (int?)null);
+						break;
+					case PropertyGroup.Element when name == "ActionGroup":
+						e.SetActionGroup(id, value);
 						break;
 					case PropertyGroup.Element:
 						e.Rename(id, value);
@@ -2020,7 +2045,7 @@ namespace GtkSharpSteticDesigner.App
 			var node = Root?.All().FirstOrDefault(n => n.Id == id);
 			if(node == null || ready == null)
 				return null;
-			var toolbar = node.Item != null || node.IsNewButton ? Root.All().First(n => n.Children.Contains(node)) : BarItem.IsBar(node.Markup) ? node : null;
+			var toolbar = node.Item != null ? Root.All().First(n => n.Id == BarItem.BarOf(node.Id)) : node.IsNewButton ? Root.All().First(n => n.Children.Contains(node)) : BarItem.IsBar(node.Markup) ? node : null;
 			if(isItem && toolbar == null)
 				return null;
 			if(toolbar != null && !isItem) {
