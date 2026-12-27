@@ -347,6 +347,32 @@ namespace SteticDesigner.Tests
 			Assert.That(model.UnsavedProjects, Does.Contain("Lib"));
 		}
 
+		/// <summary>A new view is built before its contents are saved, so that it can be put into another one.</summary>
+		[Test]
+		public async Task UnsavedEditsAreNotAMismatchAfterABuild()
+		{
+			await OpenWithCaptionAsync();
+			model.AgentMaySave = true;
+			await Ask("create_view", "project", "App", "kind", "widget", "name", "Fresh");
+			await EditByAgent("App.Fresh", "Text", Op("add", "type", "Gtk.Label", "target", "App.Fresh"));
+			string Mark(string id) => model.ViewItems.Single(i => i.Id == id).Mismatch;
+			await model.RefreshMarksAsync();
+			Assert.That(Mark("App.Fresh"), Is.Empty);
+			Build("Debug", "public string Caption { get; set; } public string Subtitle { get; set; } ");
+			await PollAsync();
+			await model.RefreshMarksAsync();
+			Assert.That(await Ask("get_properties", "view", "App.First", "element", "panel1", "all", true), Does.Contain("Subtitle"), "the new build is used");
+			Assert.That(model.ModifiedViews, Is.EqualTo(new[] { "App.Fresh" }));
+			Assert.That(Mark("App.Fresh"), Is.Empty, "the code file matches the saved markup");
+			Assert.That(model.Impacts, Is.Empty);
+			// A real difference is still found
+			File.AppendAllText(Path.Combine(Path.GetDirectoryName(AppStetic), "App.Fresh.cs"), "// by hand\nclass Extra { }\n");
+			await model.RefreshMarksAsync();
+			Assert.That(Mark("App.Fresh"), Is.Not.Empty);
+			Assert.That(await model.SaveAsync(), model.Error);
+			Assert.That(Mark("App.Fresh"), Is.Empty);
+		}
+
 		[Test]
 		public async Task RebuiltLibraryIsPickedUpAndAffectedCodeIsUpdated()
 		{

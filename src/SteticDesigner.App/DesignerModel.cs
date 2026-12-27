@@ -1447,9 +1447,10 @@ namespace SteticDesigner.App
 			try {
 				var owner = solution;
 				var list = projects;
-				var sources = list.Select(p => new { Project = p, Listed = SteticProject.ListedLibraries(p.SteticFile, p.Document).ToList(), Bytes = p.Document.ToBytes(), IsUsed = p.Tools != null || p == project, Old = p.Libraries }).ToList();
+				var sources = list.Select(p => new { Project = p, Listed = SteticProject.ListedLibraries(p.SteticFile, p.Document).ToList(), Bytes = p.Document.SavedBytes(), IsUsed = p.Tools != null || p == project, Old = p.Libraries }).ToList();
+				// The code files belong to the saved markup, so unsaved edits are not compared with them
 				var loaded = await Task.Run(() => {
-					var result = new List<Tuple<OpenedProject, LibraryState, Tools, Dictionary<string, SnapshotEntry>>>();
+					var result = new List<Tuple<OpenedProject, LibraryState, Tools, Dictionary<string, SnapshotEntry>, SteticDocument>>();
 					foreach(var source in sources) {
 						var libraries = FindLibraries(owner, source.Project.SteticFile, source.Listed);
 						var state = new LibraryState(libraries);
@@ -1462,7 +1463,7 @@ namespace SteticDesigner.App
 							return null;
 						if(!source.IsUsed)
 							(types as IDisposable)?.Dispose();
-						result.Add(Tuple.Create(source.Project, state, source.IsUsed ? new Tools { Catalog = types, Conventions = new Conventions(copy, types), Libraries = owner == null ? null : libraries } : null, entries));
+						result.Add(Tuple.Create(source.Project, state, source.IsUsed ? new Tools { Catalog = types, Conventions = new Conventions(copy, types), Libraries = owner == null ? null : libraries } : null, entries, copy));
 					}
 					return result;
 				});
@@ -1480,12 +1481,14 @@ namespace SteticDesigner.App
 					foreach(var pair in item.Item4) {
 						SnapshotEntry before = null;
 						if(opened.Accepted?.TryGetValue(pair.Key, out before) == true && before.Markup != pair.Value.Markup)
-							// The view has been edited since then, so its previous code is generated again with the previous libraries
-							before = opened.Ready == null || opened.Document.FindView(pair.Key) == null ? null : SnapshotEntry.Create(opened.Document.FindView(pair.Key), opened.Ready.Catalog);
+							// The view has been saved since then, so its previous code is generated again with the previous libraries
+							before = opened.Ready == null ? null : SnapshotEntry.Create(item.Item5.FindView(pair.Key), opened.Ready.Catalog);
 						accepted[pair.Key] = before ?? pair.Value;
 					}
 					opened.Accepted = accepted;
 					opened.Current = item.Item4;
+					// Views saved while the libraries were being read
+					opened.Stale.UnionWith(opened.Document.Views.Where(v => !opened.Current.TryGetValue(v.Id, out var entry) || entry.Markup != SnapshotEntry.MarkupKey(v.SavedMarkup)).Select(v => v.Id));
 					opened.Libraries = item.Item2;
 					opened.Defaults.Clear();
 					if(item.Item3 != null) {
