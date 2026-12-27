@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.FindSymbols;
 using Microsoft.CodeAnalysis.Rename;
 using Microsoft.CodeAnalysis.Text;
 using GtkSharpSteticDesigner.Core;
@@ -42,6 +43,14 @@ namespace GtkSharpSteticDesigner.Rename
 				return result;
 			}
 			var declared = new HashSet<string>(type.DeclaringSyntaxReferences.Select(r => r.SyntaxTree.FilePath), StringComparer.OrdinalIgnoreCase);
+			if(request.IsDelete) {
+				await FindUsagesAsync(solution, type, declared);
+				return result;
+			}
+			if(request.NewNamespace.Length > 0) {
+				await MoveAsync(solution, home, type, declared);
+				return result;
+			}
 			// The errors of the present code do not depend on the names, so they are found meanwhile
 			var known = FindErrorsAsync(solution);
 			var names = new Dictionary<string, string>();
@@ -125,6 +134,174 @@ namespace GtkSharpSteticDesigner.Rename
 			file.Edits.Add(new CodeEdit { Start = position, Old = "", New = block.ToString() });
 			result.Files.Add(file);
 			result.Handlers.AddRange(missing.Select((m, i) => new HandlerPlace { Name = m.Key, Path = path, Line = lines[i], IsNew = true }));
+		}
+
+		#endregion
+
+		#region Delete and move
+
+		private static bool IsGenerated(string path) => Path.GetFileName(Path.GetDirectoryName(path)).Equals("gtk-gui", StringComparison.OrdinalIgnoreCase);
+
+		/// <summary>The references of the class that are not parts of the class itself. Generated code follows the markup, so it is not counted.</summary>
+		private async Task<List<ReferenceLocation>> FindOutsideAsync(Solution solution, INamedTypeSymbol type)
+		{
+			var own = type.DeclaringSyntaxReferences.Select(r => Tuple.Create(r.SyntaxTree.FilePath, r.Span)).ToList();
+			return (await SymbolFinder.FindReferencesAsync(type, solution)).SelectMany(r => r.Locations)
+				.Where(l => !own.Any(o => o.Item1.Equals(l.Document.FilePath, StringComparison.OrdinalIgnoreCase) && o.Item2.Contains(l.Location.SourceSpan)))
+				.GroupBy(l => l.Document.FilePath + "|" + l.Location.SourceSpan.Start, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+		}
+
+		private async Task FindUsagesAsync(Solution solution, INamedTypeSymbol type, HashSet<string> declared)
+		{
+			foreach(var reference in type.DeclaringSyntaxReferences.Where(r => !IsGenerated(r.SyntaxTree.FilePath))) {
+				var root = await reference.SyntaxTree.GetRootAsync();
+				var other = root.DescendantNodes(n => !(n is BaseTypeDeclarationSyntax)).Where(n => n is BaseTypeDeclarationSyntax || n is DelegateDeclarationSyntax)
+					.FirstOrDefault(n => !type.DeclaringSyntaxReferences.Any(r => r.SyntaxTree == reference.SyntaxTree && r.Span == n.Span));
+				if(other != null) {
+					result.Problem = "The file " + reference.SyntaxTree.FilePath + " has other types too, move them to their own files first";
+					return;
+				}
+			}
+			foreach(var location in await FindOutsideAsync(solution, type)) {
+				string path = location.Document.FilePath;
+				if(IsGenerated(path))
+					continue;
+				var line = location.Location.SourceTree.GetText().Lines.GetLineFromPosition(location.Location.SourceSpan.Start);
+				result.Usages.Add(new CodeUsage { Path = path, Line = line.LineNumber + 1, Text = line.ToString().Trim() });
+			}
+			result.Usages = result.Usages.OrderBy(u => u.Path, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Line).ToList();
+			result.Files.AddRange(declared.Select(path => new CodeFileEdits { Path = path, Stamp = files[path].Stamp, IsDeclaration = true }));
+			result.ViewModel = await FindViewModelAsync(solution, projects[request.Projects[0].File]) ?? "";
+			// The name in texts may be used to find the class while the program runs
+			await FindMentionsAsync(solution, new Dictionary<string, string> { [ShortName] = ShortName }, declared);
+			result.Mentions.RemoveAll(m => declared.Contains(m.Path) || m.Kind != MentionKind.Text);
+		}
+
+		private static bool IsWithin(string space, string outer) => space == outer || space.StartsWith(outer + ".", StringComparison.Ordinal);
+
+		/// <summary>Roslyn has no public way to move a class, so the namespaces and the usings are changed here and the compiler checks the result.</summary>
+		private async Task MoveAsync(Solution solution, ProjectId home, INamedTypeSymbol type, HashSet<string> declared)
+		{
+			string space = Namespace, target = request.NewNamespace, full = target + "." + ShortName;
+			if(await FindTypeAsync(solution, home, full) != null) {
+				result.Problem = "There is already a class " + full;
+				return;
+			}
+			var known = FindErrorsAsync(solution);
+			var edits = new Dictionary<string, List<TextChange>>(StringComparer.OrdinalIgnoreCase);
+			var usings = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+			void Change(string path, TextSpan span, string text)
+			{
+				if(!edits.TryGetValue(path, out var list))
+					edits[path] = list = new List<TextChange>();
+				if(list.All(c => !c.Span.OverlapsWith(span) && c.Span.Start != span.Start))
+					list.Add(new TextChange(span, text));
+			}
+			void Using(string path, string name)
+			{
+				if(!usings.TryGetValue(path, out var set))
+					usings[path] = set = new HashSet<string>();
+				set.Add(name);
+			}
+
+			var compilation = await solution.GetProject(home).GetCompilationAsync();
+			foreach(var reference in type.DeclaringSyntaxReferences) {
+				var declaration = (await reference.GetSyntaxAsync()) as TypeDeclarationSyntax;
+				string path = reference.SyntaxTree.FilePath;
+				var parent = declaration?.Parent;
+				var name = (parent as NamespaceDeclarationSyntax)?.Name ?? (parent as FileScopedNamespaceDeclarationSyntax)?.Name;
+				if(name == null || parent.Parent is NamespaceDeclarationSyntax) {
+					result.Problem = "The class has to be declared directly in one namespace to be moved: " + path;
+					return;
+				}
+				var members = parent is NamespaceDeclarationSyntax block ? block.Members : ((FileScopedNamespaceDeclarationSyntax)parent).Members;
+				if(members.Count > 1) {
+					result.Problem = "The namespace in " + path + " has other types too, move them to their own files first";
+					return;
+				}
+				Change(path, name.Span, target);
+				// What the class saw without "using" in its old namespace
+				var model = compilation.GetSemanticModel(reference.SyntaxTree);
+				foreach(var node in declaration.DescendantNodes().OfType<SimpleNameSyntax>()) {
+					if(node.Parent is QualifiedNameSyntax qualified && qualified.Right == node || node.Parent is MemberAccessExpressionSyntax access && access.Name == node)
+						continue;
+					var symbol = model.GetSymbolInfo(node).Symbol;
+					var found = symbol as INamedTypeSymbol ?? (symbol as IMethodSymbol)?.ContainingType;
+					if(found == null || found.ContainingType != null || symbol is IMethodSymbol method && method.MethodKind != MethodKind.Constructor)
+						continue;
+					string used = found.ContainingNamespace.IsGlobalNamespace ? "" : found.ContainingNamespace.ToDisplayString();
+					if(used.Length > 0 && IsWithin(space, used) && !IsWithin(target, used) && !SymbolEqualityComparer.Default.Equals(found, type))
+						Using(path, used);
+				}
+			}
+
+			foreach(var location in await FindOutsideAsync(solution, type)) {
+				string path = location.Document.FilePath;
+				var root = await location.Document.GetSyntaxRootAsync();
+				var node = root.FindNode(location.Location.SourceSpan, findInsideTrivia: true, getInnermostNodeForTie: true);
+				var left = node.Parent is QualifiedNameSyntax qualified && qualified.Right == node ? qualified.Left
+					: node.Parent is MemberAccessExpressionSyntax access && access.Name == node ? (SyntaxNode)access.Expression : null;
+				if(left != null) {
+					Change(path, left.Span, left.ToString().StartsWith("global::") ? "global::" + target : target);
+					continue;
+				}
+				var enclosing = node.Ancestors().OfType<BaseNamespaceDeclarationSyntax>().Reverse().Select(n => n.Name.ToString()).ToList();
+				if(!IsWithin(string.Join(".", enclosing), target))
+					Using(path, target);
+			}
+
+			// Without other types the old namespace disappears, and "using" of it would not compile
+			var old = space.Split('.').Aggregate((INamespaceSymbol)compilation.GlobalNamespace, (n, part) => n?.GetNamespaceMembers().FirstOrDefault(m => m.Name == part));
+			bool disappears = space.Length > 0 && old != null && old.GetMembers().Count() == 1;
+			foreach(var document in solution.Projects.SelectMany(p => p.Documents).GroupBy(d => d.FilePath, StringComparer.OrdinalIgnoreCase).Select(g => g.First())) {
+				if(!disappears)
+					break;
+				var root = (CompilationUnitSyntax)await document.GetSyntaxRootAsync();
+				foreach(var directive in root.DescendantNodes().OfType<UsingDirectiveSyntax>().Where(u => u.Alias == null && u.StaticKeyword.IsKind(SyntaxKind.None) && u.Name.ToString() == space)) {
+					// The new namespace takes the line of the old one, if the file needs it
+					if(usings.TryGetValue(document.FilePath, out var needed) && needed.Remove(target) && root.Usings.All(u => u.Name.ToString() != target))
+						Change(document.FilePath, directive.Name.Span, target);
+					else
+						Change(document.FilePath, root.SyntaxTree.GetText().Lines.GetLineFromPosition(directive.SpanStart).SpanIncludingLineBreak, "");
+				}
+				if(usings.TryGetValue(document.FilePath, out var added))
+					added.Remove(space);
+			}
+
+			foreach(var pair in usings.Where(u => u.Value.Count > 0)) {
+				var text = files[pair.Key].Text;
+				var root = (CompilationUnitSyntax)await CSharpSyntaxTree.ParseText(text).GetRootAsync();
+				var present = new HashSet<string>(root.Usings.Where(u => u.Alias == null).Select(u => u.Name.ToString()));
+				var missing = pair.Value.Where(n => !present.Contains(n)).OrderBy(n => n, StringComparer.Ordinal).ToList();
+				if(missing.Count == 0)
+					continue;
+				string newLine = text.Contains("\r\n") || !text.Contains("\n") ? "\r\n" : "\n";
+				int at = root.Usings.Count > 0 ? root.SyntaxTree.GetText().Lines.GetLineFromPosition(root.Usings.Last().Span.End).EndIncludingLineBreak : 0;
+				Change(pair.Key, new TextSpan(at, 0), string.Concat(missing.Select(n => "using " + n + ";" + newLine)));
+			}
+
+			var moved = solution;
+			foreach(var pair in edits) {
+				var source = SourceText.From(files[pair.Key].Text).WithChanges(pair.Value.OrderBy(c => c.Span.Start));
+				foreach(var document in solution.Projects.SelectMany(p => p.Documents).Where(d => d.FilePath.Equals(pair.Key, StringComparison.OrdinalIgnoreCase)))
+					moved = moved.WithDocumentText(document.Id, source);
+				var file = new CodeFileEdits { Path = pair.Key, Stamp = files[pair.Key].Stamp, IsDeclaration = declared.Contains(pair.Key) };
+				file.Edits.AddRange(pair.Value.OrderBy(c => c.Span.Start).Select(c => new CodeEdit { Start = c.Span.Start, Old = files[pair.Key].Text.Substring(c.Span.Start, c.Span.Length), New = c.NewText }));
+				result.Files.Add(file);
+			}
+			await CompareErrorsAsync(known, moved, new Dictionary<string, string>());
+
+			// The full name may stay in texts and comments
+			var pattern = new Regex(@"(?<![\w.])" + Regex.Escape(request.Type) + @"(?!\w)");
+			foreach(var pair in files.Where(f => !declared.Contains(f.Key)).OrderBy(f => f.Key, StringComparer.OrdinalIgnoreCase)) {
+				var matches = pattern.Matches(pair.Value.Text);
+				if(matches.Count == 0)
+					continue;
+				var root = await CSharpSyntaxTree.ParseText(pair.Value.Text).GetRootAsync();
+				foreach(Match match in matches)
+					if(Classify(root, match.Index, out _) is MentionKind kind && kind != MentionKind.Unknown)
+						result.Mentions.Add(new CodeMention { Path = pair.Key, Stamp = pair.Value.Stamp, Start = match.Index, Old = match.Value, New = full, Kind = kind });
+			}
 		}
 
 		#endregion

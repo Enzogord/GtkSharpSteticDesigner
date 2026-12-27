@@ -37,6 +37,13 @@ namespace GtkSharpSteticDesigner.Core
 		public MentionKind Kind;
 	}
 
+	/// <summary>A place of the code that uses a class.</summary>
+	public sealed class CodeUsage
+	{
+		public string Path, Text;
+		public int Line;
+	}
+
 	/// <summary>What to rename in the code: the class of a view, or its elements and event handlers.</summary>
 	public sealed class CodeRenameRequest
 	{
@@ -50,6 +57,10 @@ namespace GtkSharpSteticDesigner.Core
 		public string Type = "";
 		/// <summary>Empty if the class keeps its name.</summary>
 		public string NewName = "";
+		/// <summary>The class goes to another namespace and keeps its name. Empty otherwise.</summary>
+		public string NewNamespace = "";
+		/// <summary>The class is going to be deleted: its uses and its files are looked for.</summary>
+		public bool IsDelete;
 		/// <summary>Old and new names of the members of the class. All of them are renamed at the same time.</summary>
 		public List<KeyValuePair<string, string>> Members = new List<KeyValuePair<string, string>>();
 		/// <summary>Names of event handlers and classes of their arguments. With them nothing is renamed: the methods are looked for.</summary>
@@ -64,6 +75,8 @@ namespace GtkSharpSteticDesigner.Core
 			CodeProject.WriteList(writer, Libraries);
 			writer.Write(Type);
 			writer.Write(NewName);
+			writer.Write(NewNamespace);
+			writer.Write(IsDelete);
 			CodeProject.WriteList(writer, Members.SelectMany(m => new[] { m.Key, m.Value }).ToList());
 			CodeProject.WriteList(writer, Handlers.SelectMany(m => new[] { m.Key, m.Value }).ToList());
 			writer.Flush();
@@ -78,6 +91,8 @@ namespace GtkSharpSteticDesigner.Core
 			result.Libraries = CodeProject.ReadList(reader);
 			result.Type = reader.ReadString();
 			result.NewName = reader.ReadString();
+			result.NewNamespace = reader.ReadString();
+			result.IsDelete = reader.ReadBoolean();
 			var names = CodeProject.ReadList(reader);
 			for(int i = 0; i < names.Count; i += 2)
 				result.Members.Add(new KeyValuePair<string, string>(names[i], names[i + 1]));
@@ -103,6 +118,8 @@ namespace GtkSharpSteticDesigner.Core
 		public List<string> Missing = new List<string>();
 		/// <summary>Where the requested event handlers are or will be.</summary>
 		public List<HandlerPlace> Handlers = new List<HandlerPlace>();
+		/// <summary>Where the class that is going to be deleted is used.</summary>
+		public List<CodeUsage> Usages = new List<CodeUsage>();
 
 		public void Write(BinaryWriter writer)
 		{
@@ -138,6 +155,12 @@ namespace GtkSharpSteticDesigner.Core
 				writer.Write(handler.Line);
 				writer.Write(handler.IsNew);
 			}
+			writer.Write(Usages.Count);
+			foreach(var usage in Usages) {
+				writer.Write(usage.Path);
+				writer.Write(usage.Text);
+				writer.Write(usage.Line);
+			}
 			writer.Flush();
 		}
 
@@ -157,6 +180,8 @@ namespace GtkSharpSteticDesigner.Core
 			result.Missing = CodeProject.ReadList(reader);
 			for(int i = reader.ReadInt32(); i > 0; i--)
 				result.Handlers.Add(new HandlerPlace { Name = reader.ReadString(), Path = reader.ReadString(), Line = reader.ReadInt32(), IsNew = reader.ReadBoolean() });
+			for(int i = reader.ReadInt32(); i > 0; i--)
+				result.Usages.Add(new CodeUsage { Path = reader.ReadString(), Text = reader.ReadString(), Line = reader.ReadInt32() });
 			return result;
 		}
 	}

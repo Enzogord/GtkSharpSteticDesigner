@@ -42,7 +42,7 @@ namespace GtkSharpSteticDesigner.App
 		/// <summary>The row of the same view after its project has been read again.</summary>
 		public ViewItem FindItem(ViewItem item) => projects.Contains(item.Project) ? item.Project.Items.FirstOrDefault(i => i.Id == item.Id) : null;
 
-		public ViewRename NewRename(ViewItem item, string name) => new ViewRename(solution, SteticFiles, item.Project.SteticFile, item.Id, name);
+		public ViewRename NewRename(ViewItem item, string name, string space = null) => new ViewRename(solution, SteticFiles, item.Project.SteticFile, item.Id, name, space);
 
 		/// <summary>The view and the views that contain it, if they have unsaved changes: the new name is written into their saved markup.</summary>
 		public IReadOnlyList<string> UnsavedForRename(ViewItem item)
@@ -95,6 +95,42 @@ namespace GtkSharpSteticDesigner.App
 			}
 			if(!Matches(rename.NewId, search))
 				Search = "";
+			Changed(nameof(Palette));
+			UpdateDetails();
+			await RefreshMarksAsync();
+		}
+
+		public Task<ViewDeletion> FindDeletionAsync(ViewItem item, CancellationToken cancel = default) =>
+			ViewDeletion.FindAsync(Renamer, solution, projects.ToDictionary(p => p.SteticFile, p => p.Document), item.Project.SteticFile, item.Id, cancel);
+
+		/// <summary>Deletes the files of the view and takes it out of the markup and the projects. Undo cannot bring it back.</summary>
+		public async Task DeleteViewAsync(ViewItem item, ViewDeletion deletion)
+		{
+			var opened = item.Project;
+			await writing.WaitAsync();
+			try {
+				var unsaved = UnsavedForRename(item);
+				if(unsaved.Count > 0)
+					throw new EditException("Save the changes first: " + string.Join(", ", unsaved));
+				if(deletion.Usages.Count > 0)
+					throw new EditException("The view is used");
+				if(!projects.Contains(opened))
+					throw new EditException("The project has changed meanwhile");
+				var written = Task.Run(() => deletion.Changes.Write());
+				creation = written;
+				await written;
+			} finally {
+				writing.Release();
+			}
+			opened.Accepted?.Remove(item.Id);
+			opened.Current?.Remove(item.Id);
+			opened.Agreed.Remove(item.Id);
+			opened.Editors.Remove(item.Id);
+			var places = history.Reverse().Where(h => !(h.Item1 == opened && h.Item2 == item.Id)).ToList();
+			history.Clear();
+			foreach(var place in places)
+				history.Push(place);
+			await ReloadAsync(opened);
 			Changed(nameof(Palette));
 			UpdateDetails();
 			await RefreshMarksAsync();

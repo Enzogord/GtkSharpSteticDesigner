@@ -31,6 +31,7 @@ namespace GtkSharpSteticDesigner.Core
 
 		public string Path { get; }
 		public string NewPath { get; internal set; }
+		public bool IsDeleted { get; internal set; }
 		public List<OptionalEdit> Options { get; } = new List<OptionalEdit>();
 		public string OldText => source.Text;
 		public int Count => edits.Count;
@@ -56,7 +57,7 @@ namespace GtkSharpSteticDesigner.Core
 			}
 		}
 
-		public bool IsChanged => NewPath != Path || edits.Count > 0 || Options.Any(o => o.IsChosen);
+		public bool IsChanged => IsDeleted || NewPath != Path || edits.Count > 0 || Options.Any(o => o.IsChosen);
 
 		/// <summary>Only the removed and the added lines.</summary>
 		public IReadOnlyList<DiffLine> Lines => LineDiff.Compare(OldText, NewText).Where(l => l.Change != LineChange.Same).ToList();
@@ -129,6 +130,11 @@ namespace GtkSharpSteticDesigner.Core
 				foreach(var item in changed) {
 					string path = item.File.Path, target = item.File.NewPath;
 					var old = item.File.OldBytes;
+					if(item.File.IsDeleted) {
+						System.IO.File.Delete(path);
+						undo.Push(() => SafeFile.Write(path, old));
+						continue;
+					}
 					if(IsMoved(item.File)) {
 						SafeFile.Write(target, item.Bytes);
 						undo.Push(() => System.IO.File.Delete(target));

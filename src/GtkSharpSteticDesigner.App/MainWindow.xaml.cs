@@ -586,6 +586,42 @@ namespace GtkSharpSteticDesigner.App
 				ShowRename(new RenameDialog(model, fresh) { Owner = this });
 		}
 
+		private async void OnDeleteView(object sender, RoutedEventArgs e) => await AskDeleteAsync(menuView);
+
+		/// <summary>Replaced in tests.</summary>
+		internal Action<string> Tell = text => MessageBox.Show(text, "Delete view", MessageBoxButton.OK, MessageBoxImage.Information);
+		internal Func<string, bool> ConfirmDeletion = question => MessageBox.Show(question, "Delete view", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+		internal async Task AskDeleteAsync(ViewItem view)
+		{
+			CommitInput();
+			var unsaved = view == null ? new string[0] : model.UnsavedForRename(view);
+			if(view == null || unsaved.Count > 0 && (!Confirm("The files are changed on disk, so these views have to be saved first:\n" + string.Join("\n", unsaved) + "\n\nSave all changes now?") || !await SaveAsync() || model.UnsavedForRename(view).Count > 0))
+				return;
+			var fresh = model.FindItem(view);
+			if(fresh == null)
+				return;
+			try {
+				ViewDeletion deletion;
+				Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+				try {
+					deletion = await model.FindDeletionAsync(fresh);
+				} finally {
+					Mouse.OverrideCursor = null;
+				}
+				if(deletion.Usages.Count > 0) {
+					Tell(fresh.Id + " is used, so it cannot be deleted:\n\n" + string.Join("\n", deletion.Usages.Take(20)) + (deletion.Usages.Count > 20 ? "\nand " + (deletion.Usages.Count - 20) + " more" : ""));
+					return;
+				}
+				var files = deletion.Changes.Files.Where(f => f.IsDeleted).Select(f => f.Path);
+				if(ConfirmDeletion("Delete " + fresh.Id + "? Undo cannot bring it back.\n\nThese files are deleted, and the view is taken out of the markup and the projects:\n" + string.Join("\n", files)
+					+ (deletion.Changes.Warnings.Count == 0 ? "" : "\n\n" + string.Join("\n", deletion.Changes.Warnings))))
+					await model.DeleteViewAsync(fresh, deletion);
+			} catch(Exception ex) when(ex is EditException || ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is System.Xml.XmlException || ex is AggregateException) {
+				Tell("Not deleted: " + ex.Message);
+			}
+		}
+
 		private async void OnRefresh(object sender, ExecutedRoutedEventArgs e)
 		{
 			CommitInput();
@@ -724,6 +760,7 @@ namespace GtkSharpSteticDesigner.App
 			UpdateSelectedItem.Header = count == 0 ? "Update the code" : "Update the code (" + count + ")...";
 			UpdateSelectedItem.IsEnabled = count > 0;
 			RenameViewItem.IsEnabled = menuView != null;
+			DeleteViewItem.IsEnabled = menuView != null;
 			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);
 		}
 

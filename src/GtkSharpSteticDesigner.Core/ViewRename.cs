@@ -20,19 +20,23 @@ namespace GtkSharpSteticDesigner.Core
 		private readonly string steticFile;
 
 		/// <summary>The markup of all opened projects is searched. The solution is null if a single project is open.</summary>
-		public ViewRename(SteticSolution solution, IReadOnlyList<string> steticFiles, string steticFile, string id, string name)
+		public ViewRename(SteticSolution solution, IReadOnlyList<string> steticFiles, string steticFile, string id, string name, string space = null)
 		{
+			Id = id;
+			Namespace = (space ?? OldNamespace).Trim();
 			this.solution = solution;
 			this.steticFiles = steticFiles;
 			this.steticFile = steticFile;
-			Id = id;
 			Name = (name ?? "").Trim();
 		}
 
 		public string Id { get; }
 		public string Name { get; }
+		public string Namespace { get; }
 		private string OldName => Id.Substring(Id.LastIndexOf('.') + 1);
-		public string NewId => Id.Substring(0, Id.LastIndexOf('.') + 1) + Name;
+		private string OldNamespace => Id.Substring(0, Math.Max(0, Id.LastIndexOf('.')));
+		private bool Moves => Namespace != OldNamespace;
+		public string NewId => Namespace.Length > 0 ? Namespace + "." + Name : Name;
 
 		/// <summary>Why the name is not suitable, null if it is. The document is the current markup of the project.</summary>
 		public string FindProblem(SteticDocument document)
@@ -40,8 +44,15 @@ namespace GtkSharpSteticDesigner.Core
 			if(Name.Length == 0)
 				return "Enter the new name of the class";
 			using(var compiler = new CSharpCodeProvider())
-				if(!CodeGenerator.IsValidLanguageIndependentIdentifier(Name) || !compiler.IsValidIdentifier(Name))
+			{
+				bool IsName(string name) => CodeGenerator.IsValidLanguageIndependentIdentifier(name) && compiler.IsValidIdentifier(name);
+				if(!IsName(Name))
 					return Name + " cannot be a name of a class";
+				if(Moves && (Namespace.Length == 0 || !Namespace.Split('.').All(IsName)))
+					return Namespace.Length == 0 ? "Enter the namespace" : Namespace + " cannot be a namespace";
+			}
+			if(Moves && Name != OldName)
+				return "Change either the name or the namespace at a time";
 			if(NewId == Id)
 				return "Enter another name";
 			if(document.Views.Any(v => v.Id != Id && v.Id.Equals(NewId, StringComparison.OrdinalIgnoreCase)) || document.SharedGroups.Any(g => g.GetAttribute("name").Equals(NewId, StringComparison.OrdinalIgnoreCase)))
@@ -55,7 +66,10 @@ namespace GtkSharpSteticDesigner.Core
 		{
 			var changes = new ChangeSet();
 			var request = await Task.Run(() => CodeScope.For(solution, steticFile, Id, OldName));
-			request.NewName = Name;
+			if(Moves)
+				request.NewNamespace = Namespace;
+			else
+				request.NewName = Name;
 			var found = await renamer.FindAsync(request, cancel);
 			if(found.Problem.Length > 0)
 				throw new EditException(found.Problem);
@@ -98,6 +112,8 @@ namespace GtkSharpSteticDesigner.Core
 				if(name.StartsWith(OldName + ".", StringComparison.OrdinalIgnoreCase))
 					moved[file.Path] = Path.Combine(Path.GetDirectoryName(file.Path), Name + name.Substring(OldName.Length));
 			}
+			foreach(var file in moved.Where(m => m.Key == m.Value).Select(m => m.Key).ToList())
+				moved.Remove(file);
 			foreach(var file in moved)
 				changes.File(file.Key).NewPath = file.Value;
 			// The same file may be linked to other projects
@@ -108,6 +124,47 @@ namespace GtkSharpSteticDesigner.Core
 				if(edits.Count > 0)
 					changes.File(project.File).Add(edits);
 			}
+		}
+	}
+
+	/// <summary>What stands in the way of deleting a view and what deleting it changes.</summary>
+	public sealed class ViewDeletion
+	{
+		/// <summary>Views that contain it and places of the code that use it. With them nothing may be deleted.</summary>
+		public List<string> Usages { get; } = new List<string>();
+		public ChangeSet Changes { get; } = new ChangeSet();
+
+		/// <summary>Finds what has to be deleted. Only reads. The documents are the current markup of the opened projects by their files.</summary>
+		public static async Task<ViewDeletion> FindAsync(CodeRenamer renamer, SteticSolution solution, IReadOnlyDictionary<string, SteticDocument> documents, string steticFile, string id, CancellationToken cancel = default)
+		{
+			var result = new ViewDeletion();
+			foreach(var pair in documents)
+				result.Usages.AddRange(pair.Value.Views.Where(v => !(pair.Key == steticFile && v.Id == id) && Markup.Widgets(v.Element).Any(w => w.Class() == id))
+					.Select(v => "The view " + v.Id + " contains it"));
+			var request = await Task.Run(() => CodeScope.For(solution, steticFile, id, id.Substring(id.LastIndexOf('.') + 1)));
+			request.IsDelete = true;
+			var found = await renamer.FindAsync(request, cancel);
+			if(found.Problem.Length > 0)
+				throw new EditException(found.Problem);
+			await Task.Run(() => {
+				result.Usages.AddRange(found.Usages.Select(u => Path.GetFileName(u.Path) + ":" + u.Line + "  " + u.Text));
+				var removed = new HashSet<string>(found.Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
+				string codeFile = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(steticFile), id + ".cs"));
+				if(File.Exists(codeFile))
+					removed.Add(codeFile);
+				foreach(var file in removed)
+					result.Changes.File(file).IsDeleted = true;
+				foreach(var project in request.Projects) {
+					var edits = ProjectText.RemoveItems(SourceFile.Read(project.File).Text, removed, Path.GetDirectoryName(project.File) + "\\");
+					if(edits.Count > 0)
+						result.Changes.File(project.File).Add(edits);
+				}
+				result.Changes.File(steticFile).Add(new[] { SteticDocument.RemoveView(SourceFile.Read(steticFile).Text, id) });
+				if(found.ViewModel.Length > 0)
+					result.Changes.Warnings.Add("There is a view model with a matching name: " + found.ViewModel);
+				result.Changes.Warnings.AddRange(found.Mentions.Take(5).Select(m => "The name is in a text in " + Path.GetFileName(m.Path)));
+			}, cancel);
+			return result;
 		}
 	}
 

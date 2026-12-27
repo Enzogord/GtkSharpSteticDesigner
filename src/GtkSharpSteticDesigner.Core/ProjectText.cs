@@ -77,6 +77,28 @@ namespace GtkSharpSteticDesigner.Core
 			return result.OrderBy(e => e.Start).ToList();
 		}
 
+		/// <summary>The replacements that a project file needs when its files are deleted. The names are full paths.</summary>
+		public static List<CodeEdit> RemoveItems(string text, IReadOnlyCollection<string> removed, string projectFolder)
+		{
+			var result = new List<CodeEdit>();
+			var files = new HashSet<string>(removed, StringComparer.OrdinalIgnoreCase);
+			string visible = Regex.Replace(text, "<!--.*?-->", m => new string(' ', m.Length), RegexOptions.Singleline);
+			foreach(Match item in Regex.Matches(visible, @"[ \t]*<(?<kind>[\w.]+)\s(?:[^>""']|""[^""]*""|'[^']*')*?(?<![\w.])Include\s*=\s*""(?<include>[^""]*)""(?:[^>""']|""[^""]*""|'[^']*')*?(?:/>|>.*?</\k<kind>\s*>)(?:[ \t]*\r?\n)?", RegexOptions.Singleline)) {
+				var include = item.Groups["include"];
+				var parts = include.Value.Split(';');
+				var kept = parts.Where(p => {
+					string name = Unescape(System.Net.WebUtility.HtmlDecode(p.Trim())).Replace('/', '\\');
+					return name.Length == 0 || IsPattern(name) || name.Contains("$(") || name.Contains("@(") || !files.Contains(Path.GetFullPath(Path.Combine(projectFolder, name)));
+				}).ToList();
+				if(kept.Count == parts.Length)
+					continue;
+				result.Add(kept.Any(p => p.Trim().Length > 0)
+					? new CodeEdit { Start = include.Index, Old = include.Value, New = string.Join(";", kept) }
+					: new CodeEdit { Start = item.Index, Old = text.Substring(item.Index, item.Length), New = "" });
+			}
+			return result;
+		}
+
 		public static string FolderOf(string include)
 		{
 			int end = include.LastIndexOf('\\');

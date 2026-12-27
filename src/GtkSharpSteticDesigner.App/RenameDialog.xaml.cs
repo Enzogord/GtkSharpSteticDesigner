@@ -63,7 +63,8 @@ namespace GtkSharpSteticDesigner.App
 		public RenameDialog(DesignerModel model, ViewItem view) : this(model)
 		{
 			this.view = view;
-			Intro.Text = view.Id + "\nThe class, its files, the markup and all code of the opened projects that uses the view get the new name. The namespace stays.";
+			Intro.Text = view.Id + "\nThe class, the markup and all code of the opened projects that uses the view get the new name or the new namespace. The files get the new name and stay in their folder.";
+			SpaceBox.Text = view.Id.Substring(0, System.Math.Max(0, view.Id.LastIndexOf('.')));
 			NameBox.Text = view.Name;
 			Check();
 		}
@@ -105,7 +106,7 @@ namespace GtkSharpSteticDesigner.App
 
 		private void Check()
 		{
-			rename = model.NewRename(view, NameBox.Text);
+			rename = model.NewRename(view, NameBox.Text, SpaceBox.Text);
 			string problem = rename.FindProblem(view.Project.Document);
 			FindButton.IsEnabled = problem == null && search == null;
 			FindButton.IsDefault = true;

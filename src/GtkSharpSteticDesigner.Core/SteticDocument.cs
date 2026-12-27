@@ -207,6 +207,23 @@ namespace GtkSharpSteticDesigner.Core
 			return result;
 		}
 
+		/// <summary>The replacement that takes a view out of the text of a gui.stetic file.</summary>
+		internal static CodeEdit RemoveView(string text, string id)
+		{
+			foreach(var range in FindViewRanges(text)) {
+				var tag = Regex.Match(text.Substring(range.Item1, range.Item2), @"^<widget\s(?:[^>""']|""[^""]*""|'[^']*')*>").Value;
+				if(Regex.Match(tag, @"\sid\s*=\s*(?:""([^""]*)""|'([^']*)')").Result("$1$2") != id)
+					continue;
+				int start = range.Item1, end = range.Item1 + range.Item2;
+				while(start > 0 && (text[start - 1] == ' ' || text[start - 1] == '\t'))
+					start--;
+				while(end < text.Length && (text[end] == '\r' || text[end] == '\n') && text[end - 1] != '\n')
+					end++;
+				return new CodeEdit { Start = start, Old = text.Substring(start, end - start), New = "" };
+			}
+			throw new EditException("The view is not found in the markup: " + id);
+		}
+
 		private static List<Tuple<int, int>> FindViewRanges(string text)
 		{
 			var lines = new List<int> { 0 };
