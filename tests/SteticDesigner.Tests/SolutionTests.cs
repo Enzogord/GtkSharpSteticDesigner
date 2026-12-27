@@ -1059,6 +1059,8 @@ namespace SteticDesigner.Tests
 				WindowPicture.Wait(opened.SelectAsync("label1"));
 				WindowPicture.Wait(Task.Delay(300));
 				Assert.That(Enabled(), Is.EqualTo("_New view... _Open... _Reload project E_xit"));
+				Assert.That(window.SaveButton.IsEnabled, Is.False, "nothing to save");
+				Assert.That(window.Toolbar.Children.OfType<System.Windows.Controls.Button>().Take(3), Is.EqualTo(new[] { window.SaveButton, window.UndoButton, window.RedoButton }));
 				WindowPicture.Wait(opened.CommitAsync(opened.Details.Single(r => r.Name == "LabelProp"), "First"));
 				WindowPicture.Wait(Task.Delay(300));
 				Assert.That(Enabled(), Is.EqualTo("_New view... _Open... _Save _Reload project E_xit _Undo"));
@@ -1091,6 +1093,15 @@ namespace SteticDesigner.Tests
 				Assert.That(opened.Root.All().Single(n => n.Id == "label1"), Is.Not.Null);
 				WindowPicture.Wait(opened.SelectAsync("label1"));
 				Assert.That(Text(), Is.EqualTo("Outside"));
+
+				WindowPicture.Wait(opened.CommitAsync(opened.Details.Single(r => r.Name == "LabelProp"), "Third"));
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(window.SaveButton.IsEnabled);
+				Press(window.SaveButton);
+				WindowPicture.Wait(Task.Delay(500));
+				Assert.That(opened.Error, Is.Empty);
+				Assert.That(File.ReadAllText(AppStetic), Does.Contain(">Third<"));
+				Assert.That(window.SaveButton.IsEnabled, Is.False);
 
 				window.CenterTabs.SelectedIndex = 0;
 				WindowPicture.Wait(Task.Delay(300));

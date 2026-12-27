@@ -238,6 +238,10 @@
       </MenuItem>
     </Menu>
     <DockPanel x:Name="Toolbar" DockPanel.Dock="Top" Margin="8,2,8,6" LastChildFill="False" Visibility="Collapsed">
+      <Button x:Name="SaveButton" Command="Save" Style="{StaticResource ToolButton}" ToolTip="Save the changed views of all projects (Ctrl+S)" AutomationProperties.Name="Save">
+        <Path Style="{StaticResource ToolIcon}" Data="M2.5,2.5 H11 L13.5,5 V13.5 H2.5 Z M5,2.5 V6 H10 V2.5 M4.5,13.5 V9 H11.5 V13.5" />
+      </Button>
+      <Border Width="1" Background="#D5D9DE" Margin="4,3,6,3" />
       <Button x:Name="UndoButton" Command="Undo" Style="{StaticResource ToolButton}" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo">
         <Path Style="{StaticResource ToolIcon}" Data="M5.5,2 L2,5.5 L5.5,9 M2,5.5 H9.5 A4,4 0 0 1 9.5,13.5 H5" />
       </Button>
