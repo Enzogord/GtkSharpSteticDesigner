@@ -705,10 +705,10 @@ namespace GtkSharpSteticDesigner.Core
 			return widget;
 		}
 
-		private XmlElement Label(string prefix, string text, string role)
+		private XmlElement Label(string prefix, string text, string role, ISet<string> taken = null)
 		{
 			var child = Markup.New(Root, "child");
-			var label = Markup.New(Root, "widget", "class", "Gtk.Label", "id", UniqueId(prefix, true));
+			var label = Markup.New(Root, "widget", "class", "Gtk.Label", "id", UniqueId(prefix, true, taken));
 			label.AppendChild(Markup.NewProperty(label, "MemberName", ""));
 			label.AppendChild(Markup.NewProperty(label, "LabelProp", text, true));
 			child.AppendChild(label);
@@ -869,14 +869,14 @@ namespace GtkSharpSteticDesigner.Core
 			SetPacking(child, container, slot);
 
 			if(slot?.Child != null) {
-				var title = Is(container, "Gtk.Notebook") && TabOf(slot.Child) == null ? NewTab(container) : null;
+				var title = Is(container, "Gtk.Notebook") && TabOf(slot.Child) == null ? NewTab(container, child) : null;
 				Markup.Insert(container, child, slot.Child);
 				Markup.Remove(slot.Child);
 				if(title != null)
 					Markup.InsertAfter(container, title, child);
 			} else if(Is(container, "Gtk.Notebook")) {
 				var after = place == Place.Before ? Slots(container).TakeWhile(c => c != next).LastOrDefault() : place == Place.After ? next : null;
-				var tab = NewTab(container);
+				var tab = NewTab(container, child);
 				var last = after == null ? null : TabOf(after) ?? after;
 				if(place == Place.Inside)
 					Markup.Insert(container, child, null);
@@ -896,8 +896,14 @@ namespace GtkSharpSteticDesigner.Core
 			Renumber(container);
 		}
 
-		private XmlElement NewTab(XmlElement notebook) =>
-			Label("label", "page" + (Slots(notebook).Count(c => TabOf(c) != null) + 1), "tab");
+		/// <summary>A title for a new tab. The page may not be in the view yet, so its names are taken too.</summary>
+		private XmlElement NewTab(XmlElement notebook, XmlElement page = null)
+		{
+			var taken = Ids();
+			if(page != null)
+				taken.UnionWith(page.SelectNodes("descendant::widget | descendant::action").OfType<XmlElement>().Select(w => w.Id()));
+			return Label("label", "page" + (Slots(notebook).Count(c => TabOf(c) != null) + 1), "tab", taken);
+		}
 
 		/// <summary>Stetic writes the empty cells of a table first and then its elements by name.</summary>
 		private static void InsertByName(XmlElement table, XmlElement child)

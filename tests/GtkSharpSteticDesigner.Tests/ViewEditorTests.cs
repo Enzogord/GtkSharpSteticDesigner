@@ -376,6 +376,21 @@ namespace GtkSharpSteticDesigner.Tests
 		}
 
 		[Test]
+		public void TitleOfNewTabDoesNotTakeTheNameOfThePage()
+		{
+			void NamesAreDifferent() => Assert.That(Markup.Widgets(view.Element).Select(w => w.Id()), Is.Unique);
+			string added = editor.Add("Gtk.Label", "tabs");
+			NamesAreDifferent();
+			Assert.That(Children("tabs"), Is.EqualTo("page1 title1 " + added + " label2"));
+			string other = editor.Add("Gtk.Label", "box");
+			editor.Move(other, "tabs");
+			NamesAreDifferent();
+			editor.InsertEmpty(added, true);
+			editor.Add("Gtk.Label", "tabs/2");
+			NamesAreDifferent();
+		}
+
+		[Test]
 		public void AddToNotebookCreatesTab()
 		{
 			string id = editor.Add("Gtk.VBox", "tabs");
