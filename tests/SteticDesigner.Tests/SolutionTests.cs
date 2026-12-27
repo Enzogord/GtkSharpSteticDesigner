@@ -937,6 +937,70 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test, RequiresThread(ApartmentState.STA)]
+		public void MenuAddsButtonsToAToolbar()
+		{
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				opened.ConfirmReplacing = update => true;
+				var menu = (System.Windows.Controls.ContextMenu)window.FindResource("ElementMenu");
+				string Shown()
+				{
+					menu.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.ContextMenu.OpenedEvent));
+					return string.Join(" ", menu.Items.OfType<System.Windows.Controls.MenuItem>().Where(i => i.Tag is string tag && tag.StartsWith("bar") && i.Visibility == Visibility.Visible).Select(i => i.Header));
+				}
+				void Click(string header)
+				{
+					menu.Items.OfType<System.Windows.Controls.MenuItem>().Single(i => (string)i.Header == header).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+					WindowPicture.Wait(Task.Delay(700));
+				}
+				void Set(string name, string value) => WindowPicture.Wait(opened.CommitAsync(opened.Details.Single(r => r.Name == name), value));
+
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("App.Other"));
+				WindowPicture.Wait(opened.SelectAsync("label1"));
+				Assert.That(Shown(), Is.Empty);
+				WindowPicture.Wait(opened.DeleteAsync());
+				WindowPicture.Wait(opened.EditAsync(e => e.Add("Gtk.VBox", "App.Other")));
+				WindowPicture.Wait(opened.EditAsync(e => e.Add("Gtk.Toolbar", "vbox1")));
+				Assert.That(opened.Error, Is.Empty);
+				Assert.That(opened.Selected.Id, Is.EqualTo("toolbar1"));
+				Assert.That(Shown(), Is.EqualTo("Add button Add separator"));
+				WindowPicture.Wait(Task.Delay(700));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "toolbar-empty.png"));
+				Click("Add button");
+				Set("Label", "Add");
+				Set("StockId", "gtk-add");
+				Click("Add separator");
+				Assert.That(Shown(), Is.EqualTo("Add button Add separator"));
+				Click("Add button");
+				Set("Label", "Delete");
+				Set("StockId", "gtk-delete");
+				Assert.That(opened.Error, Is.Empty);
+				Assert.That(opened.Root.All().First(n => n.Id == "toolbar1").Children.Select(c => c.Caption), Is.EqualTo(new[] { "addAction", "separator", "deleteAction" }));
+				Assert.That(window.Selection.IsVisible && window.Selection.Width < 100, "only the button is outlined");
+				WindowPicture.Wait(Task.Delay(300));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "toolbar-properties.png"));
+				window.StructurePage.IsSelected = true;
+				WindowPicture.Wait(Task.Delay(500));
+				Assert.That((window.Tree.SelectedItem as ElementNode)?.Id, Is.EqualTo("toolbar1#2"));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "toolbar-structure.png"));
+
+				// The icon of an action has no size
+				var dialog = new IconDialog(opened, "gtk-delete", true) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+				dialog.Show();
+				WindowPicture.Wait(dialog.LoadAsync());
+				Assert.That(dialog.Value, Is.EqualTo("gtk-delete"));
+				Assert.That(dialog.SizePanel.IsVisible || dialog.ProjectPage.IsVisible, Is.False);
+				dialog.Close();
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
 		public void MenuRunsItsCommands()
 		{
 			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };

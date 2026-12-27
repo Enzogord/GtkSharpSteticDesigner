@@ -23,6 +23,8 @@ namespace SteticDesigner.Core
 		/// <summary>The child node with a placeholder. Null if the container is simply empty. In a table the node is not tied to a cell.</summary>
 		public XmlElement Child { get; private set; }
 		public bool IsCell => Row >= 0;
+		/// <summary>The place for the first button of a toolbar.</summary>
+		public bool IsButton { get; private set; }
 
 		public static bool IsSlot(string id) => id != null && id.Contains("/");
 		public static string ContainerOf(string id) => id.Substring(0, id.IndexOf('/'));
@@ -38,6 +40,8 @@ namespace SteticDesigner.Core
 				return Cells(container);
 			var children = Children(container);
 			var result = new List<EmptySlot>();
+			if(BarItem.IsBar(container) && !BarItem.Of(container).Any())
+				result.Add(new EmptySlot { Id = container.Id() + "/0", Index = 0, IsButton = true });
 			for(int i = 0; i < children.Count; i++)
 				if(children[i]["widget"] == null)
 					result.Add(new EmptySlot { Id = container.Id() + "/" + i, Index = i, Child = children[i] });

@@ -35,7 +35,7 @@
       <TextBox x:Name="SearchBox" Padding="4" TextChanged="OnSearch" ToolTip="Parts of the name separated by spaces" AutomationProperties.Name="Find a picture" />
     </DockPanel>
     <TabControl x:Name="Tabs" SelectionChanged="OnSelected">
-      <TabItem Header="Project pictures">
+      <TabItem x:Name="ProjectPage" Header="Project pictures">
         <DockPanel Margin="4">
           <DockPanel x:Name="AddPanel" DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <Button DockPanel.Dock="Right" Content="Add your own..." Click="OnAdd" ToolTip="Embeds a picture into the project. The csproj file is changed at once" />
@@ -47,7 +47,7 @@
       </TabItem>
       <TabItem Header="Stock icons">
         <DockPanel Margin="4">
-          <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+          <DockPanel x:Name="SizePanel" DockPanel.Dock="Bottom" Margin="0,8,0,0">
             <TextBlock Text="Size" VerticalAlignment="Center" Margin="0,0,8,0" />
             <ComboBox x:Name="SizeBox" SelectedValuePath="Tag" SelectionChanged="OnSizeChanged" HorizontalAlignment="Left" Width="220" AutomationProperties.Name="Icon size">
               <ComboBoxItem Content="Menu, 16" Tag="Menu" />

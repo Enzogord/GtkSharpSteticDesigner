@@ -22,7 +22,7 @@ namespace SteticDesigner.Core
 	/// Edits of a single view with undo. Each edit is either applied as a whole and passes
 	/// the generator check, or changes nothing.
 	/// </summary>
-	public sealed class ViewEditor
+	public sealed partial class ViewEditor
 	{
 		private static readonly string[] singleChild = { "Gtk.Frame", "Gtk.Alignment", "Gtk.ScrolledWindow", "Gtk.Viewport", "Gtk.Expander", "Gtk.EventBox", "Gtk.Bin" };
 		private static readonly string[] scrollable = { "Gtk.TreeView", "Gtk.TextView", "Gtk.IconView", "Gtk.Viewport", "Gtk.Layout" };
@@ -112,13 +112,18 @@ namespace SteticDesigner.Core
 			}
 		}
 
-		public XmlElement Find(string id) => Markup.Widgets(Root).FirstOrDefault(w => w.Id() == id) ?? throw new EditException("There is no element " + id);
+		/// <summary>A control of the view or the action of a toolbar button.</summary>
+		public XmlElement Find(string id) => BarItem.IsItem(id) ? OwnAction(id) : Markup.Widgets(Root).FirstOrDefault(w => w.Id() == id) ?? throw new EditException("There is no element " + id);
 
 		#region Properties and events
 
 		/// <summary>isDefault says that the control has this value without the markup. Such a value of a library control is not written.</summary>
 		public void SetProperty(string id, string name, string value, bool isDefault = false) => Change(() => {
 			var widget = Find(id);
+			if(IsAction(widget)) {
+				ChangeAction(widget, name, value);
+				return;
+			}
 			if(isDefault && Describe(widget)?.FindProperty(name) == null && LibraryIndex(widget, name) < 0) {
 				Erase(widget, name);
 				return;
@@ -313,6 +318,10 @@ namespace SteticDesigner.Core
 		/// <summary>Removes the property from the markup or returns it to the value that a new control has.</summary>
 		public void ResetProperty(string id, string name) => Change(() => {
 			var widget = Find(id);
+			if(IsAction(widget)) {
+				ChangeAction(widget, name, null);
+				return;
+			}
 			if(name == "ShowScrollbars") {
 				ShowScrollbars(widget, false);
 				return;
@@ -422,6 +431,15 @@ namespace SteticDesigner.Core
 
 		public void Rename(string id, string name) => Change(() => {
 			var widget = Find(id);
+			if(IsAction(widget)) {
+				if(name == widget.Id())
+					return;
+				CheckIdentifier(name);
+				if(Ids().Contains(name))
+					throw new EditException("The name " + name + " is already taken");
+				RenameAction(widget, name);
+				return;
+			}
 			if(widget == Root)
 				throw new EditException("The name of the view itself cannot be changed here: the class has to be renamed with it");
 			if(name == id)
@@ -448,7 +466,7 @@ namespace SteticDesigner.Core
 		}
 
 		private ControlDescription Describe(XmlElement owner) =>
-			owner.LocalName == "packing" ? ControlDescription.For(catalog.FindPackingType(((XmlElement)owner.ParentNode.ParentNode).Class()), catalog) : ControlDescription.For(owner.Class(), catalog);
+			owner.LocalName == "packing" ? ControlDescription.For(catalog.FindPackingType(((XmlElement)owner.ParentNode.ParentNode).Class()), catalog) : IsAction(owner) ? ControlDescription.Find("Gtk.Action") : ControlDescription.For(owner.Class(), catalog);
 
 		/// <summary>The number of a property among those that the library adds to the control, -1 for other properties.</summary>
 		private int LibraryIndex(XmlElement owner, string name) =>
@@ -496,6 +514,8 @@ namespace SteticDesigner.Core
 
 		private static XmlElement ChildOf(XmlElement widget)
 		{
+			if(IsAction(widget))
+				throw new EditException("This is possible only for controls, not for buttons of a toolbar");
 			if(!(widget.ParentNode is XmlElement child) || child.LocalName != "child")
 				throw new EditException("The view itself cannot be moved or packed");
 			if(child.HasAttribute("internal-child"))
@@ -532,6 +552,7 @@ namespace SteticDesigner.Core
 			if(catalog.Find(type) != null && !catalog.Is(type, "Gtk.Widget") || catalog.Is(type, "Gtk.Window"))
 				throw new EditException(type + " cannot be placed inside a view");
 			CheckNesting(type);
+			CheckNotInBar(targetId, place);
 			var widget = Create(type, out var content);
 			var slot = Slot(targetId);
 			var container = slot?.Item1 ?? Destination(targetId, ref place);
@@ -1082,12 +1103,18 @@ namespace SteticDesigner.Core
 		}
 
 		/// <summary>Shifts an element among its siblings.</summary>
-		public void MoveBy(string id, int delta) => Change(() => {
+		public string MoveBy(string id, int delta) => Change(() => {
+			if(BarItem.IsItem(id))
+				return MoveItemBy(id, delta);
 			var child = ChildOf(Find(id));
 			MoveTo(child, Math.Max(0, Slots((XmlElement)child.ParentNode).IndexOf(child) + delta));
+			return id;
 		});
 
 		public string Move(string id, string targetId, Place place = Place.Auto) => Change(() => {
+			if(BarItem.IsItem(id))
+				return MoveItem(id, targetId, place);
+			CheckNotInBar(targetId, place);
 			var widget = Find(id);
 			var slot = Slot(targetId);
 			if(Markup.Widgets(widget).Any(w => w.Id() == (slot?.Item1.Id() ?? targetId)))
@@ -1226,6 +1253,10 @@ namespace SteticDesigner.Core
 		}
 
 		public void Delete(string id) => Change(() => {
+			if(BarItem.IsItem(id)) {
+				DeleteItem(id);
+				return;
+			}
 			if(Slot(id) is Tuple<XmlElement, EmptySlot> slot) {
 				DeleteEmpty(slot);
 				return;
@@ -1242,6 +1273,10 @@ namespace SteticDesigner.Core
 
 		/// <summary>Pastes a copied element. Names already taken are replaced with free ones.</summary>
 		public string Paste(string markup, string targetId, Place place = Place.Auto) => Change(() => {
+			if(place == Place.Auto && BarAt(targetId) is XmlElement bar) {
+				targetId = bar.Id();
+				place = Place.After;
+			}
 			var source = new XmlDocument { PreserveWhitespace = true };
 			try {
 				source.LoadXml(markup);

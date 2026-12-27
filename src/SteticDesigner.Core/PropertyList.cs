@@ -93,7 +93,7 @@ namespace SteticDesigner.Core
 				entry.IsSet = true;
 			}
 			foreach(var entry in entries.Values) {
-				entry.IsUsual = entry.IsSet || entry.Kind == PropertyKind.Image || entry.Name == "Type" || used.Contains(entry.Name) || entry.Name == "WidthRequest" || entry.Name == "HeightRequest" || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
+				entry.IsUsual = entry.IsSet || entry.Kind == PropertyKind.Image || entry.Name == "Type" || entry.Name == "ButtonStyle" || used.Contains(entry.Name) || entry.Name == "WidthRequest" || entry.Name == "HeightRequest" || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
 				entry.Default = entry.Name == "Visible" || entry.Name == "GeneratePublic" ? "True" : entry.Name == "HasDefault" ? "False" : entry.Name == "Tooltip" ? "" : null;
 				if(entry.Default == null && defaults != null && defaults.TryGetValue(entry.Name, out var value))
 					entry.Default = value;
@@ -110,10 +110,70 @@ namespace SteticDesigner.Core
 			result.AddRange(catalog.Chain(type).SelectMany(t => t.Events.Keys).Concat(handled.Select(s => s.GetAttribute("name"))).Distinct().OrderBy(e => e, StringComparer.Ordinal).Select(name => {
 				string handler = handled.FirstOrDefault(s => s.GetAttribute("name") == name)?.GetAttribute("handler");
 				return new PropertyEntry { Group = PropertyGroup.Event, Name = name, Value = handler ?? "", IsSet = handler != null, IsUsual = handler != null || usedEvents.Contains(name),
-					Kind = PropertyKind.Choice, Options = new[] { "On" + char.ToUpperInvariant(LastPart(widget.Id())[0]) + LastPart(widget.Id()).Substring(1) + name } };
+					Kind = PropertyKind.Choice, Options = new[] { HandlerName(widget.Id(), name) } };
 			}));
 			return result;
 		}
+
+		/// <summary>The same for a button or a separator of a toolbar.</summary>
+		public static IReadOnlyList<PropertyEntry> Describe(BarItem item)
+		{
+			var result = new List<PropertyEntry>();
+			bool isReadOnly = item.Action == null || item.SharedGroup != null;
+			PropertyEntry Add(PropertyGroup group, string name, string value, bool isUsual, PropertyKind kind = PropertyKind.Text, params string[] options)
+			{
+				var entry = new PropertyEntry { Group = group, Name = name, Value = value ?? "", IsSet = value != null, IsUsual = isUsual || value != null, Kind = kind, Options = options, IsReadOnly = isReadOnly };
+				result.Add(entry);
+				return entry;
+			}
+			if(!item.IsSeparator)
+				Add(PropertyGroup.Element, "Name", item.ActionName, true);
+			Add(PropertyGroup.Element, "Class", item.IsSeparator ? "Separator" : item.Action == null ? "The action does not exist" : item.Type, true).IsReadOnly = true;
+			if(item.SharedGroup != null)
+				Add(PropertyGroup.Element, "Shared group", item.SharedGroup, true);
+			if(item.Action == null)
+				return result;
+
+			bool isToggle = item.Type == "Gtk.ToggleAction", isRadio = item.Type == "Gtk.RadioAction";
+			void Property(string name, PropertyKind kind, bool isUsual = false, params string[] options)
+			{
+				var entry = Add(PropertyGroup.Property, name, item.Action.Value(name), isUsual, kind, options);
+				entry.Default = ControlDescription.Find("Gtk.Action").FindProperty(name)?.Default;
+				if(!entry.IsSet)
+					entry.Value = entry.Default ?? "";
+			}
+			Property("Accelerator", PropertyKind.Text);
+			if(isToggle || isRadio)
+				Property("Active", PropertyKind.Flag, true);
+			if(isToggle)
+				Property("DrawAsRadio", PropertyKind.Flag);
+			if(isRadio)
+				Property("Group", PropertyKind.Choice, true, ((XmlElement)item.Action.ParentNode).Elements("action").Select(a => a.Value("Group")).Where(g => !string.IsNullOrEmpty(g)).Distinct().ToArray());
+			Property("HideIfEmpty", PropertyKind.Flag);
+			Property("IsImportant", PropertyKind.Flag);
+			Property("Label", PropertyKind.Text, true);
+			Property("Sensitive", PropertyKind.Flag, true);
+			Property("ShortLabel", PropertyKind.Text, true);
+			Property("StockId", PropertyKind.Image, true);
+			Property("Tooltip", PropertyKind.Text, true);
+			Property("Type", PropertyKind.Choice, true, "Action", "Toggle", "Radio");
+			if(isRadio)
+				Property("Value", PropertyKind.Text, true);
+			foreach(var name in new[] { "Visible", "VisibleHorizontal", "VisibleOverflown", "VisibleVertical" })
+				Property(name, PropertyKind.Flag, name == "Visible");
+
+			var handled = item.Action.Elements("signal").ToList();
+			var events = new List<string> { "Activated" };
+			if(isRadio)
+				events.Add("Changed");
+			if(isToggle || isRadio)
+				events.Add("Toggled");
+			foreach(var name in events.Concat(handled.Select(s => s.GetAttribute("name"))).Distinct())
+				Add(PropertyGroup.Event, name, handled.FirstOrDefault(s => s.GetAttribute("name") == name)?.GetAttribute("handler"), true, PropertyKind.Choice, HandlerName(item.ActionName, name));
+			return result;
+		}
+
+		private static string HandlerName(string id, string signal) => "On" + char.ToUpperInvariant(LastPart(id)[0]) + LastPart(id).Substring(1) + signal;
 
 		private static string LastPart(string id) => id.Substring(id.LastIndexOf('.') + 1);
 

@@ -24,8 +24,11 @@ namespace SteticDesigner.App
 		public XmlElement Markup { get; set; }
 		public List<ElementNode> Children { get; } = new List<ElementNode>();
 		public bool IsEmpty => EmptySlot.IsSlot(Id);
+		/// <summary>The button or the separator of a toolbar, null for controls.</summary>
+		public BarItem Item { get; private set; }
+		public bool IsNewButton { get; private set; }
 		public string Caption { get; private set; }
-		public string ShortType => IsEmpty ? "" : Type.Substring(Type.LastIndexOf('.') + 1);
+		public string ShortType => IsEmpty || Type.Length == 0 ? "" : Type.Substring(Type.LastIndexOf('.') + 1);
 
 		public static ElementNode From(XmlElement widget, bool showEmpty)
 		{
@@ -37,12 +40,15 @@ namespace SteticDesigner.App
 				else if(empty.FirstOrDefault(s => s.Child == child) is EmptySlot slot)
 					node.Children.Add(Empty(slot));
 			}
+			node.Children.AddRange(BarItem.Of(widget).Select(i => new ElementNode {
+				Id = i.Id, Caption = i.IsSeparator ? "separator" : i.ActionName, Type = i.Type, Markup = i.Action, Item = i, IsHidden = i.Action?.Value("Visible") == "False"
+			}));
 			node.Children.AddRange(empty.Where(s => s.Child == null).Select(Empty));
 			return node;
 		}
 
 		private static ElementNode Empty(EmptySlot slot) => new ElementNode {
-			Id = slot.Id, Type = "", Caption = slot.IsCell ? $"empty: row {slot.Row + 1}, column {slot.Column + 1}" : "empty"
+			Id = slot.Id, Type = "", IsNewButton = slot.IsButton, Caption = slot.IsButton ? "New button" : slot.IsCell ? $"empty: row {slot.Row + 1}, column {slot.Column + 1}" : "empty"
 		};
 
 		/// <summary>The picture file from the control library.</summary>
@@ -413,6 +419,9 @@ namespace SteticDesigner.App
 			["Gtk.Alignment"] = "M1.5,1.5 H14.5 V14.5 H1.5 Z M5,5 H11 V11 H5 Z",
 			["Gtk.Fixed"] = "M1.5,1.5 H14.5 V14.5 H1.5 Z M3.5,4 H8 V7 H3.5 Z M8,9 H12.5 V12 H8 Z",
 			["Gtk.Toolbar"] = "M1.5,4.5 H14.5 V11.5 H1.5 Z M3.5,6.5 H6 V9.5 H3.5 Z M8,6.5 H10.5 V9.5 H8 Z",
+			["Gtk.Action"] = "M2.5,4.5 H13.5 V11.5 H2.5 Z M5,8 H11",
+			["Gtk.ToggleAction"] = "M2.5,4.5 H13.5 V11.5 H2.5 Z M5,8 L7,10 L11,6",
+			["Gtk.RadioAction"] = "M2.5,4.5 H13.5 V11.5 H2.5 Z M8,6.5 L9.5,8 L8,9.5 L6.5,8 Z",
 			["Gtk.Statusbar"] = "M1.5,2.5 H14.5 V13.5 H1.5 Z M1.5,10.5 H14.5 M3.5,12 H8",
 			["Gtk.Arrow"] = "M5,3 L11,8 L5,13 Z",
 			["Gtk.Calendar"] = "M1.5,3 H14.5 V14 H1.5 Z M1.5,6 H14.5 M5.8,6 V14 M10.2,6 V14 M1.5,10 H14.5"
@@ -420,6 +429,7 @@ namespace SteticDesigner.App
 		private const string ViewShape = "M1.5,2.5 H14.5 V13.5 H1.5 Z M1.5,5.5 H14.5";
 		/// <summary>A cube for GTK controls that have no icon of their own.</summary>
 		private const string ControlShape = "M8,1.5 L14,4.8 V11.2 L8,14.5 L2,11.2 V4.8 Z M2,4.8 L8,8 L14,4.8 M8,8 V14.5";
+		private const string SeparatorShape = "M8,2.5 V13.5";
 		private const string EmptyShape = "M2.5,2.5 H13.5 V13.5 H2.5 Z";
 
 		private readonly Dictionary<string, PaletteGroup> paletteGroups = new Dictionary<string, PaletteGroup>();
@@ -480,6 +490,10 @@ namespace SteticDesigner.App
 		public bool CanUndo => CurrentEditor?.CanUndo == true;
 		public bool CanRedo => CurrentEditor?.CanRedo == true;
 		public bool CanEditSelected => Selected != null && Selected != Root && !Selected.IsEmpty;
+		/// <summary>Buttons of toolbars are not controls, the clipboard does not take them.</summary>
+		public bool CanCopySelected => CanEditSelected && Selected.Item == null;
+		/// <summary>A toolbar, its item or its empty place is selected.</summary>
+		public bool CanAddToBar => Selected != null && (Selected.Item != null || Selected.IsNewButton || BarItem.IsBar(Selected.Markup));
 		public bool CanDeleteSelected => Selected != null && Selected != Root;
 
 		public IReadOnlyList<string> Views => ViewItems.Select(i => i.Id).ToList();
@@ -606,8 +620,8 @@ namespace SteticDesigner.App
 			if(Root == null || ready == null)
 				return;
 			foreach(var node in Root.All()) {
-				var icon = node.IsEmpty ? null : ready.Catalog.Icon(node.Type);
-				node.SetIcon(icon, icon != null ? null : node.IsEmpty ? EmptyShape : ShapeOf(node.Type, node == Root || FindProject(node.Type) != null));
+				var icon = node.IsEmpty || node.Item != null ? null : ready.Catalog.Icon(node.Type);
+				node.SetIcon(icon, icon != null ? null : node.IsEmpty ? EmptyShape : node.Item?.IsSeparator == true ? SeparatorShape : ShapeOf(node.Type, node == Root || FindProject(node.Type) != null));
 			}
 		}
 
@@ -832,9 +846,10 @@ namespace SteticDesigner.App
 			Changed(nameof(Selected));
 			Changed(nameof(CanEditSelected));
 			Changed(nameof(CanOpenControl));
+			Changed(nameof(CanAddToBar));
 			UpdateDetails();
 			Changed(nameof(SelectionBounds));
-			var known = node.IsEmpty ? Task.CompletedTask : LoadDefaultsAsync(node.Type);
+			var known = node.IsEmpty || node.Item != null ? Task.CompletedTask : LoadDefaultsAsync(node.Type);
 			// The tab is switched even when its label is selected: the label itself is always visible
 			if(SelectionBounds == null || (node.Markup?.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
 				await DrawAsync(++version);
@@ -955,7 +970,7 @@ namespace SteticDesigner.App
 			ShowIcons();
 			foreach(var node in Root.All())
 				node.IsExpanded = !collapsed.Contains(node.Id);
-			Selected = Root.All().FirstOrDefault(n => n.Id == selected) ?? Root;
+			Selected = Root.All().FirstOrDefault(n => n.Id == selected) ?? Root.All().FirstOrDefault(n => BarItem.IsItem(selected) && n.Id == BarItem.BarOf(selected)) ?? Root;
 		}
 
 		/// <summary>Views of the libraries that look different from the built library the picture is made with.</summary>
@@ -980,7 +995,7 @@ namespace SteticDesigner.App
 		private async Task RefreshAsync()
 		{
 			int current = ++version;
-			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null || Selected.IsEmpty ? Task.CompletedTask : LoadDefaultsAsync(Selected.Type));
+			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null || Selected.IsEmpty || Selected.Item != null ? Task.CompletedTask : LoadDefaultsAsync(Selected.Type));
 		}
 
 		private async Task DrawAsync(int current)
@@ -1086,8 +1101,9 @@ namespace SteticDesigner.App
 		{
 			if(Selected == null)
 				return null;
-			string id = Regex.Escape(Selected.IsEmpty ? EmptySlot.ContainerOf(Selected.Id) : Selected.Id);
-			string pattern = !isCode ? "<widget [^>]*\\bid=\"" + id + "\"[^>]*>" : Selected == Root ? @"\bpartial class \w+" : @"\bthis\." + id + " = [^;]*;";
+			bool isAction = Selected.Item?.ActionName.Length > 0;
+			string id = Regex.Escape(isAction ? Selected.Item.ActionName : Selected.Item != null ? BarItem.BarOf(Selected.Id) : Selected.IsEmpty ? EmptySlot.ContainerOf(Selected.Id) : Selected.Id);
+			string pattern = !isCode ? "<" + (isAction ? "action" : "widget") + " [^>]*\\bid=\"" + id + "\"[^>]*>" : Selected == Root ? @"\bpartial class \w+" : @"\bthis\." + id + " = [^;]*;";
 			var match = Regex.Match(text, pattern);
 			return match.Success ? Tuple.Create(match.Index, match.Length) : null;
 		}
@@ -1856,10 +1872,21 @@ namespace SteticDesigner.App
 		{
 			var parent = Root?.All().FirstOrDefault(n => n.Children.Contains(Selected));
 			string id = Selected?.Id;
+			// The neighbour takes the place of a deleted button
+			string next = Selected?.Item == null ? parent?.Id : parent.Children.Count == 1 ? parent.Id : parent.Id + "#" + Math.Min(Selected.Item.Index, parent.Children.Count - 2);
 			return EditAsync(e => {
 				e.Delete(id);
-				return parent?.Id;
+				return next;
 			});
+		}
+
+		/// <summary>Adds a button or a separator after the selected item or to the end of the selected toolbar.</summary>
+		public Task<bool> AddToBarAsync(bool isSeparator)
+		{
+			if(!CanAddToBar)
+				return Task.FromResult(false);
+			string id = Selected.Id;
+			return EditAsync(e => e.AddBarItem(id, isSeparator));
 		}
 
 		/// <summary>An edit made in a row of the property editor.</summary>
@@ -1876,7 +1903,7 @@ namespace SteticDesigner.App
 						break;
 					case PropertyGroup.Element:
 						e.Rename(id, value);
-						return value;
+						return BarItem.IsItem(id) ? id : value;
 					case PropertyGroup.Property when reset:
 						e.ResetProperty(id, name);
 						break;
@@ -1931,17 +1958,27 @@ namespace SteticDesigner.App
 			});
 		}
 
-		/// <summary>Where an element dropped over a point of the picture will go.</summary>
-		public Tuple<string, Place> DropTarget(double x, double y)
+		/// <summary>Where an element dropped over a point of the picture will go. Items of toolbars go only to toolbars.</summary>
+		public Tuple<string, Place> DropTarget(double x, double y, bool isItem = false)
 		{
 			var id = Picture?.ElementAt(x, y);
 			var node = Root?.All().FirstOrDefault(n => n.Id == id);
 			if(node == null || ready == null)
 				return null;
-			if(node.IsEmpty)
+			var toolbar = node.Item != null || node.IsNewButton ? Root.All().First(n => n.Children.Contains(node)) : BarItem.IsBar(node.Markup) ? node : null;
+			if(isItem && toolbar == null)
+				return null;
+			if(toolbar != null && !isItem) {
+				// Controls can be put next to a toolbar at its edges, inside it they are refused with an explanation
+				var bar = Picture.Elements.First(e => e.Id == toolbar.Id);
+				bool inRow = IsInRow(toolbar.Id);
+				double offset = inRow ? x - bar.X : y - bar.Y, size = inRow ? bar.Width : bar.Height, edge = Math.Min(8, size / 4);
+				return Tuple.Create(toolbar.Id, toolbar == Root ? Place.Inside : offset < edge ? Place.Before : offset >= size - edge ? Place.After : Place.Inside);
+			}
+			if(node.IsEmpty || node == toolbar)
 				return Tuple.Create(id, Place.Inside);
 			var editor = new ViewEditor(document, document.FindView(CurrentView), ready.Catalog, ready.Conventions);
-			if(node == Root || editor.Accepts(node.Markup))
+			if(node.Item == null && (node == Root || editor.Accepts(node.Markup)))
 				return Tuple.Create(id, Place.Inside);
 			var bounds = Picture.Elements.First(e => e.Id == id);
 			bool first = IsInRow(id) ? x < bounds.X + bounds.Width / 2.0 : y < bounds.Y + bounds.Height / 2.0;
@@ -1952,6 +1989,8 @@ namespace SteticDesigner.App
 		public bool IsInRow(string id)
 		{
 			var parent = Root?.All().FirstOrDefault(n => n.Children.Any(c => c.Id == id));
+			if(BarItem.IsItem(id))
+				return parent?.Markup.Value("Orientation") != "Vertical";
 			return parent != null && ready != null && (ready.Catalog.Is(parent.Type, "Gtk.HBox") || ready.Catalog.Is(parent.Type, "Gtk.HButtonBox"));
 		}
 
@@ -1987,6 +2026,8 @@ namespace SteticDesigner.App
 			if(Selected?.IsEmpty == true) {
 				entries.Add(new PropertyEntry { Name = "Empty slot", Value = Selected.Caption, IsReadOnly = true, IsSet = true });
 				entries.Add(new PropertyEntry { Name = "Container", Value = EmptySlot.ContainerOf(Selected.Id), IsReadOnly = true, IsSet = true });
+			} else if(Selected?.Item != null) {
+				entries.AddRange(PropertyList.Describe(Selected.Item).Where(e => showAll || e.IsUsual));
 			} else if(Selected != null && ready != null) {
 				project.Defaults.TryGetValue(Selected.Type, out var known);
 				entries.AddRange(PropertyList.Describe(Selected.Markup, Selected == Root, ready.Catalog, ready.Conventions, known).Where(e => showAll || e.IsUsual));

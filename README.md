@@ -1,6 +1,6 @@
 # Stetic designer for GTK# 2.12.45
 
-Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Renaming and deleting views, menus and action icons are not supported yet.
+Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Renaming and deleting views and editing menus are not supported yet.
 
 Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`, and the examples of non-Latin text in `tests/SteticDesigner.ReferenceTests`.
 
@@ -48,6 +48,7 @@ A solution opens all its projects that have `gui.stetic`:
 
 Editing:
 - The tabs on the right are Properties, Controls and Structure (the tree of elements); the views are always listed on the left
+- Buttons of a `Gtk.Toolbar` are references to actions, as in MonoDevelop. "Add button" and "Add separator" are in the context menu of the toolbar and of its items, and a double click on "New button" of an empty toolbar adds the first one. Items are shown in the tree, selected on the picture, moved by dragging or with Alt+Up and Alt+Down, and deleted with Del; the action goes with its last button. The name of a new action follows its text or icon until the view is saved. Actions shared by the whole project are only shown. A control dropped on a toolbar is refused, except at its edges, where it goes next to the toolbar
 - Drag a control from the Controls tab onto the picture, or over the header of the Structure tab and onto the tree, or double-click it to add it to the selected element
 - Elements are moved with the mouse, Alt+Up and Alt+Down change the order, table rows and columns are added from the context menu
 - The view is resized by dragging the handles at its right and bottom edges, or with "Design width" and "Design height" of its root element. A view cannot be smaller than its contents. For a window or dialog this is also its initial size in the program; for a widget it only affects the designer, and `WidthRequest` and `HeightRequest` set its minimum size in the program

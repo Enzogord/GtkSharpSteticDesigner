@@ -25,6 +25,7 @@ namespace SteticDesigner.App
 		private void CanUndo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanUndo == true;
 		private void CanRedo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanRedo == true;
 		private void CanEdit(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanEditSelected == true && !IsReadingText;
+		private void CanCopy(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanCopySelected == true && !IsReadingText;
 		private void CanDelete(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanDeleteSelected == true && !IsReadingText;
 		// Keys pressed in the text tabs must not change the view
 		private void CanPaste(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.Selected != null && !IsReadingText;
@@ -62,10 +63,7 @@ namespace SteticDesigner.App
 		private Task MoveAsync(int delta)
 		{
 			string id = model.Selected.Id;
-			return model.EditAsync(editor => {
-				editor.MoveBy(id, delta);
-				return id;
-			});
+			return model.EditAsync(editor => editor.MoveBy(id, delta));
 		}
 
 		private async void OnCopy(object sender, ExecutedRoutedEventArgs e) => await CopyAsync();
@@ -108,9 +106,16 @@ namespace SteticDesigner.App
 		private void OnMenuOpened(object sender, RoutedEventArgs e)
 		{
 			bool inTable = model.SelectedCell != null;
-			foreach(var item in ((ContextMenu)sender).Items.OfType<MenuItem>().Where(i => i.Tag is string))
-				item.IsEnabled = ((string)item.Tag).StartsWith("empty") ? model.IsSelectedInBox : inTable;
+			foreach(var item in ((ContextMenu)sender).Items.OfType<FrameworkElement>().Where(i => i.Tag is string)) {
+				var tag = (string)item.Tag;
+				if(tag.StartsWith("bar"))
+					item.Visibility = model.CanAddToBar ? Visibility.Visible : Visibility.Collapsed;
+				else
+					item.IsEnabled = tag.StartsWith("empty") ? model.IsSelectedInBox : inTable;
+			}
 		}
+
+		private async void OnAddToBar(object sender, RoutedEventArgs e) => await model.AddToBarAsync((string)((MenuItem)sender).Tag == "bar separator");
 
 		private async void OnInsertEmpty(object sender, RoutedEventArgs e)
 		{
@@ -174,7 +179,8 @@ namespace SteticDesigner.App
 			if(!(((FrameworkElement)sender).DataContext is DetailRow row) || model.Selected == null)
 				return;
 			string id = model.Selected.Id;
-			var dialog = new IconDialog(model, row.Value) { Owner = this };
+			// An action refers to a stock icon without a size, the toolbar sets it
+			var dialog = new IconDialog(model, row.Value, row.Name == "StockId") { Owner = this };
 			// The file may have been reloaded from disk while the dialog was open
 			if(dialog.ShowDialog() == true && model.Selected?.Id == id)
 				await model.CommitAsync(row, dialog.Value);
@@ -235,13 +241,15 @@ namespace SteticDesigner.App
 		private static DragDropEffects DropEffect(DragEventArgs e) =>
 			e.Data.GetDataPresent(TypeFormat) ? DragDropEffects.Copy : e.Data.GetDataPresent(ElementFormat) ? DragDropEffects.Move : DragDropEffects.None;
 
+		private static bool IsBarItem(IDataObject data) => BarItem.IsItem(data.GetData(ElementFormat) as string);
+
 		private void OnPictureDragOver(object sender, DragEventArgs e)
 		{
 			if(DropEffect(e) == DragDropEffects.None)
 				return;
 			e.Handled = true;
 			var point = e.GetPosition(Canvas);
-			var target = model.DropTarget(point.X, point.Y);
+			var target = model.DropTarget(point.X, point.Y, IsBarItem(e.Data));
 			e.Effects = target == null ? DragDropEffects.None : DropEffect(e);
 			ShowDropMark(target);
 		}
@@ -273,7 +281,7 @@ namespace SteticDesigner.App
 				return;
 			e.Handled = true;
 			var point = e.GetPosition(Canvas);
-			if(model.DropTarget(point.X, point.Y) is Tuple<string, Place> target)
+			if(model.DropTarget(point.X, point.Y, IsBarItem(e.Data)) is Tuple<string, Place> target)
 				await DropAsync(e.Data, target.Item1, target.Item2);
 		}
 

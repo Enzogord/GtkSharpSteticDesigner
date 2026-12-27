@@ -9,6 +9,9 @@
     <ContextMenu x:Key="ElementMenu" Opened="OnMenuOpened">
       <MenuItem Command="{x:Static local:MainWindow.OpenControlCommand}" Header="Open the view of the control" InputGestureText="F12" />
       <Separator />
+      <MenuItem Header="Add button" Tag="bar button" Click="OnAddToBar" ToolTip="A new button after the selected one or at the end of the toolbar" />
+      <MenuItem Header="Add separator" Tag="bar separator" Click="OnAddToBar" />
+      <Separator Tag="bar" />
       <MenuItem Command="Cut" Header="Cut" />
       <MenuItem Command="Copy" Header="Copy" />
       <MenuItem Command="Paste" Header="Paste" />
@@ -210,8 +213,8 @@
     <CommandBinding Command="Undo" CanExecute="CanUndo" Executed="OnUndo" />
     <CommandBinding Command="Redo" CanExecute="CanRedo" Executed="OnRedo" />
     <CommandBinding Command="Delete" CanExecute="CanDelete" Executed="OnDelete" />
-    <CommandBinding Command="Cut" CanExecute="CanEdit" Executed="OnCut" />
-    <CommandBinding Command="Copy" CanExecute="CanEdit" Executed="OnCopy" />
+    <CommandBinding Command="Cut" CanExecute="CanCopy" Executed="OnCut" />
+    <CommandBinding Command="Copy" CanExecute="CanCopy" Executed="OnCopy" />
     <CommandBinding Command="Paste" CanExecute="CanPaste" Executed="OnPaste" />
     <CommandBinding Command="ComponentCommands.MoveUp" CanExecute="CanEdit" Executed="OnMoveUp" />
     <CommandBinding Command="ComponentCommands.MoveDown" CanExecute="CanEdit" Executed="OnMoveDown" />
@@ -220,7 +223,7 @@
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="Transparent" Padding="4,2">
       <MenuItem Header="_File">
         <MenuItem Command="New" Header="_New view..." InputGestureText="Ctrl+N" ToolTip="Create a widget, a dialog or a window in an opened project" />
-        <MenuItem Command="Open" Header="_Open..." InputGestureText="Ctrl+O" ToolTip="A solution or a project. You can also drop a file or a project folder on the window" />
+        <MenuItem Command="Open" Header="_Open..." InputGestureText="Ctrl+O" ToolTip="A solution or a project. You can also drop it or a project folder on the window" />
         <MenuItem Command="Save" Header="_Save" InputGestureText="Ctrl+S" ToolTip="Write the markup and the code of the changed views of all projects" />
         <MenuItem Command="Refresh" Header="_Reload project" InputGestureText="F5" ToolTip="Re-read the markup, and the libraries after building the project" />
         <Separator />

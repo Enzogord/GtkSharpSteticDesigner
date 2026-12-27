@@ -272,9 +272,26 @@ namespace SteticDesigner.Render
 				SetProperties(widget, markup);
 				if(widget is Gtk.Container container)
 					AddChildren(container, markup, depth);
+				if(widget is Gtk.Toolbar toolbar && depth == 0)
+					RegisterItems(toolbar, markup);
 				Finish(widget, markup);
 			}
 			return widget;
+		}
+
+		/// <summary>Separators have no names in GTK, so they are found by their order.</summary>
+		private void RegisterItems(Gtk.Toolbar toolbar, XmlElement markup)
+		{
+			var separators = new Queue<Gtk.Widget>(toolbar.Children.OfType<Gtk.SeparatorToolItem>());
+			foreach(var item in BarItem.Of(markup)) {
+				var widget = item.IsSeparator ? separators.Count > 0 ? separators.Dequeue() : null
+					: item.Action == null ? null : uiManager?.GetWidget("/" + markup.GetAttribute("id") + "/" + item.ActionName);
+				if(widget == null)
+					continue;
+				elements.Add(new KeyValuePair<string, Gtk.Widget>(item.Id, widget));
+				if(item.Action != null)
+					Hidden(item.Action, widget);
+			}
 		}
 
 		private void Hidden(XmlElement markup, Gtk.Widget widget)
@@ -417,6 +434,12 @@ namespace SteticDesigner.Render
 				check.Remove(check.Child);
 			if(parent is Gtk.Bin bin && bin.Child != null)
 				return null;
+			if(slot.IsButton && parent is Gtk.Toolbar toolbar) {
+				var place = new Gtk.ToolItem { new Gtk.Label { Markup = "<i><span foreground='#5F6B76'>New button</span></i>", Xpad = 6, Ypad = 6 } };
+				elements.Add(new KeyValuePair<string, Gtk.Widget>(slot.Id, place));
+				toolbar.Insert(place, -1);
+				return place;
+			}
 			var area = CreateEmpty(slot);
 			if(parent is Gtk.Table table)
 				table.Attach(area, (uint)slot.Column, (uint)slot.Column + 1, (uint)slot.Row, (uint)slot.Row + 1, Gtk.AttachOptions.Fill, Gtk.AttachOptions.Fill, 0, 0);
@@ -571,6 +594,12 @@ namespace SteticDesigner.Render
 					}
 					if(Value(action, "ShortLabel") is string shortLabel)
 						created.ShortLabel = shortLabel;
+					created.Sensitive = Value(action, "Sensitive") != "False";
+					created.IsImportant = Value(action, "IsImportant") == "True";
+					if(created is Gtk.ToggleAction toggle && !(created is Gtk.RadioAction)) {
+						toggle.DrawAsRadio = Value(action, "DrawAsRadio") == "True";
+						toggle.Active = Value(action, "Active") == "True";
+					}
 					group.Add(created);
 				}
 				uiManager.InsertActionGroup(group, index++);

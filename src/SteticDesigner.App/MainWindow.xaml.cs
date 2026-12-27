@@ -444,7 +444,9 @@ namespace SteticDesigner.App
 				return;
 			var selected = model.SelectAsync(id);
 			// The first click has already selected the element
-			if(e.ClickCount == 2)
+			if(e.ClickCount == 2 && model.Selected?.IsNewButton == true)
+				await model.AddToBarAsync(false);
+			else if(e.ClickCount == 2)
 				await model.OpenControlAsync();
 			await selected;
 		}
@@ -524,10 +526,14 @@ namespace SteticDesigner.App
 
 		private async void OnTreeDoubleClick(object sender, MouseButtonEventArgs e)
 		{
-			if(e.ChangedButton != MouseButton.Left || !model.CanOpenControl || DataUnder<ElementNode>(e.OriginalSource) != model.Selected)
+			bool isNewButton = model.Selected?.IsNewButton == true;
+			if(e.ChangedButton != MouseButton.Left || !model.CanOpenControl && !isNewButton || DataUnder<ElementNode>(e.OriginalSource) != model.Selected)
 				return;
 			e.Handled = true;
-			await model.OpenControlAsync();
+			if(isNewButton)
+				await model.AddToBarAsync(false);
+			else
+				await model.OpenControlAsync();
 		}
 
 		/// <summary>A star width squeezes both columns if the grid is filled while it is being laid out.</summary>

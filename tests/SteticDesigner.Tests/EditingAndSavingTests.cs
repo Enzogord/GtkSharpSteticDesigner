@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Xml;
 using NUnit.Framework;
 using SteticDesigner.App;
 using SteticDesigner.Core;
@@ -62,6 +63,132 @@ namespace SteticDesigner.Tests
 			string text = Read("gui.stetic"), changed = text.Replace(from, to);
 			Assert.That(changed, Is.Not.EqualTo(text));
 			File.WriteAllText(project.File("gui.stetic"), changed);
+		}
+
+		private string[] BarItems => model.Root.All().First(n => n.Id == "toolbar1").Children.Select(c => c.Caption).ToArray();
+		private bool IsDrawn(string id) => model.Picture.Elements.Any(e => e.Id == id && e.Width > 10 && e.Height > 10);
+		private DetailRow Row(string name) => model.Details.Single(d => d.Name == name);
+
+		private async Task AddToolbar(params string[] buttons)
+		{
+			Assert.That(await Add("Gtk.Toolbar"), model.Error);
+			foreach(var text in buttons) {
+				await model.SelectAsync("toolbar1");
+				Assert.That(await model.AddToBarAsync(text == "|"), model.Error);
+				if(text != "|")
+					Assert.That(await model.CommitAsync(Row("Label"), text), model.Error);
+			}
+		}
+
+		[Test]
+		public async Task ButtonsAreAddedToAToolbar()
+		{
+			Assert.That(model.CanAddToBar, Is.False);
+			await AddToolbar();
+			Assert.That(BarItems, Is.EqualTo(new[] { "New button" }), "the place for the first button");
+			Assert.That(IsDrawn("toolbar1/0") && IsDrawn("toolbar1"));
+			await model.SelectAsync("toolbar1/0");
+			Assert.That(await model.AddToBarAsync(false), model.Error);
+			Assert.That(model.Selected.Id, Is.EqualTo("toolbar1#0"));
+			Assert.That(model.Selected.ShortType, Is.EqualTo("Action"));
+			Assert.That(BarItems, Is.EqualTo(new[] { "NewButtonAction" }));
+			Assert.That(IsDrawn("toolbar1#0") && !model.Picture.Elements.Any(e => e.Id == "toolbar1/0"));
+
+			Assert.That(await model.CommitAsync(Row("Label"), "Add"), model.Error);
+			Assert.That(await model.CommitAsync(Row("StockId"), "gtk-add"), model.Error);
+			Assert.That(await model.CommitAsync(Row("Tooltip"), "Hint"), model.Error);
+			Assert.That(await model.CommitAsync(Row("Activated"), Row("Activated").Options[0]), model.Error);
+			Assert.That(await model.AddToBarAsync(true), model.Error);
+			Assert.That(model.Selected.Id, Is.EqualTo("toolbar1#1"));
+			Assert.That(model.Details.Select(d => d.Name), Is.EqualTo(new[] { "Class" }));
+			Assert.That(await model.AddToBarAsync(false), model.Error);
+			Assert.That(await model.CommitAsync(Row("Name"), "actionLast"), model.Error);
+			Assert.That(model.Selected.Id, Is.EqualTo("toolbar1#2"));
+			Assert.That(BarItems, Is.EqualTo(new[] { "addAction", "separator", "actionLast" }));
+			Assert.That(model.Picture.Elements.Select(e => e.Id), Does.Contain("toolbar1#0").And.Contain("toolbar1#1").And.Contain("toolbar1#2"));
+			var button = model.Picture.Elements.First(e => e.Id == "toolbar1#0");
+			Assert.That(model.Picture.ElementAt(button.X + 5, button.Y + 5), Is.EqualTo("toolbar1#0"));
+			Assert.That(model.FindSelected(model.MarkupText, false), Is.Not.Null);
+			Assert.That(model.FindSelected(model.CodeText, true), Is.Not.Null);
+
+			Assert.That(await Save(), model.Error);
+			string code = Read(View + ".cs");
+			Assert.That(code, Does.Contain("new global::Gtk.Action(\"addAction\", global::Mono.Unix.Catalog.GetString(\"Add\"), global::Mono.Unix.Catalog.GetString(\"Hint\"), \"gtk-add\")"));
+			Assert.That(code, Does.Contain("this.addAction.Activated += new global::System.EventHandler(this.OnAddActionActivated)").And.Contain("action=\\'actionLast\\'"));
+
+			// The code of the program may already use the saved name
+			await model.SelectAsync("toolbar1#0");
+			Assert.That(await model.CommitAsync(Row("StockId"), "gtk-open"), model.Error);
+			Assert.That(BarItems[0], Is.EqualTo("addAction"));
+			for(int i = 0; i < 12 && model.CanUndo; i++)
+				await model.UndoAsync();
+			Assert.That(model.Root.All().Any(n => n.Id == "toolbar1"), Is.False);
+			Assert.That(model.Selected, Is.Not.Null);
+		}
+
+		[Test]
+		public async Task ButtonsOfAToolbarAreMovedAndDeleted()
+		{
+			await AddToolbar("A", "|", "B", "C");
+			await model.SelectAsync("toolbar1#3");
+			Assert.That(model.CanEditSelected && model.CanDeleteSelected && !model.CanCopySelected);
+			Assert.That(await model.EditAsync(e => e.MoveBy("toolbar1#3", -1)), model.Error);
+			Assert.That(model.Selected.Caption + " " + model.Selected.Id, Is.EqualTo("CAction toolbar1#2"));
+			Assert.That(await model.EditAsync(e => e.Move("toolbar1#0", "toolbar1#2", Place.After)), model.Error);
+			Assert.That(BarItems, Is.EqualTo(new[] { "separator", "CAction", "AAction", "BAction" }));
+			Assert.That(model.Selected.Id, Is.EqualTo("toolbar1#2"));
+			Assert.That(await model.EditAsync(e => e.Move("toolbar1#3", "toolbar1#0", Place.Before)), model.Error);
+			Assert.That(BarItems, Is.EqualTo(new[] { "BAction", "separator", "CAction", "AAction" }));
+			Assert.That(await model.EditAsync(e => e.Move("toolbar1#0", Box)), Is.False);
+			Assert.That(model.Error, Does.Contain("only to a toolbar"));
+
+			await model.SelectAsync("toolbar1#3");
+			Assert.That(await model.DeleteAsync(), model.Error);
+			Assert.That(model.Selected.Id, Is.EqualTo("toolbar1#2"));
+			Assert.That(model.MarkupText, Does.Not.Contain("AAction"), "the action goes with its button");
+			foreach(var _ in BarItems)
+				Assert.That(await model.DeleteAsync(), model.Error);
+			Assert.That(BarItems, Is.EqualTo(new[] { "New button" }));
+			Assert.That(model.Selected.Id, Is.EqualTo("toolbar1"));
+			Assert.That(model.MarkupText, Does.Contain("<node name=\"toolbar1\" type=\"Toolbar\" />").And.Not.Contain("<action id"));
+		}
+
+		[Test]
+		public async Task ControlsAreNotTakenIntoAToolbar()
+		{
+			await AddToolbar("Open");
+			var bar = model.Picture.Elements.First(e => e.Id == "toolbar1");
+			Assert.That(model.DropTarget(bar.X + 10, bar.Y + bar.Height / 2.0), Is.EqualTo(Tuple.Create("toolbar1", Place.Inside)));
+			Assert.That(model.DropTarget(bar.X + 10, bar.Y + 1), Is.EqualTo(Tuple.Create("toolbar1", Place.Before)));
+			Assert.That(model.DropTarget(bar.X + 10, bar.Y + bar.Height - 1), Is.EqualTo(Tuple.Create("toolbar1", Place.After)));
+			Assert.That(model.DropTarget(bar.X + 10, bar.Y + bar.Height / 2.0, true)?.Item1, Is.EqualTo("toolbar1#0"));
+			Assert.That(model.DropTarget(bar.X + 10, bar.Y - 5, true), Is.Null);
+			foreach(var target in new[] { "toolbar1", "toolbar1#0" })
+				foreach(var place in new[] { Place.Auto, Place.Inside }) {
+					Assert.That(await model.EditAsync(e => e.Add("Gtk.Entry", target, place)), Is.False);
+					Assert.That(model.Error, Does.Contain("Add button"));
+				}
+			Assert.That(await model.EditAsync(e => e.Add("Gtk.Entry", "toolbar1", Place.Before)), model.Error);
+			string entry = model.Selected.Id;
+			Assert.That(await model.EditAsync(e => e.Move(entry, "toolbar1")), Is.False);
+			Assert.That(await model.EditAsync(e => e.Paste(e.Copy(entry), "toolbar1#0")), model.Error);
+			Assert.That(model.Root.All().First(n => n.Id == Box).Children.Last().Id, Is.EqualTo(model.Selected.Id));
+		}
+
+		[Test]
+		public void SharedActionsAreOnlyShown()
+		{
+			var document = SteticDocument.Parse("<stetic-interface><action-group name=\"Common\"><action id=\"act1\"><property name=\"Label\">Open</property></action></action-group>"
+				+ "<widget class=\"Gtk.Bin\" id=\"Sample.View\"><child><widget class=\"Gtk.Toolbar\" id=\"bar1\"><node name=\"bar1\" type=\"Toolbar\"><node type=\"Toolitem\" action=\"act1\" /><node type=\"Toolitem\" action=\"gone\" /></node></widget></child></widget></stetic-interface>");
+			var catalog = Fixture.Get("Sample").NewCatalog();
+			var items = BarItem.Of((XmlElement)document.Views[0].Element.SelectSingleNode("child/widget"));
+			Assert.That(items.Select(i => i.SharedGroup), Is.EqualTo(new[] { "Common", null }));
+			Assert.That(PropertyList.Describe(items[0]).All(e => e.IsReadOnly) && PropertyList.Describe(items[0]).Any(e => e.Name == "Label" && e.Value == "Open"));
+			Assert.That(PropertyList.Describe(items[1]).Select(e => e.Value), Is.EqualTo(new[] { "gone", "The action does not exist" }));
+			var editor = new ViewEditor(document, document.Views[0], catalog, new Conventions(document, catalog));
+			Assert.That(() => editor.SetProperty("bar1#0", "Label", "Other"), Throws.TypeOf<EditException>().With.Message.Contains("Common"));
+			editor.Delete("bar1#0");
+			Assert.That(document.Xml.OuterXml, Does.Contain("<action id=\"act1\">"));
 		}
 
 		[Test]

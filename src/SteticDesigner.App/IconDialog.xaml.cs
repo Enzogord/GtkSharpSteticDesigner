@@ -52,12 +52,17 @@ namespace SteticDesigner.App
 		private readonly string current;
 		private List<IconItem> images = new List<IconItem>(), stock = new List<IconItem>();
 		private bool filling;
+		private readonly bool isStockId;
 
-		public IconDialog(DesignerModel model, string current)
+		/// <summary>With isStockId the value is only the name of a stock icon.</summary>
+		public IconDialog(DesignerModel model, string current, bool isStockId = false)
 		{
 			InitializeComponent();
 			this.model = model;
-			this.current = current ?? "";
+			this.isStockId = isStockId;
+			this.current = isStockId ? "stock:" + current + " LargeToolbar" : current ?? "";
+			if(isStockId)
+				ProjectPage.Visibility = SizePanel.Visibility = Visibility.Collapsed;
 			filling = true;
 			int space = this.current.LastIndexOf(' ');
 			SizeBox.SelectedValue = "Menu";
@@ -70,7 +75,7 @@ namespace SteticDesigner.App
 		}
 
 		/// <summary>The chosen picture in the notation of the markup, null if nothing is chosen.</summary>
-		public string Value => ((Tabs.SelectedIndex == 0 ? ProjectList : StockList).SelectedItem as IconItem)?.Value;
+		public string Value => (Tabs.SelectedIndex == 0 ? ProjectList : StockList).SelectedItem is IconItem item ? isStockId ? item.Name : item.Value : null;
 
 		private async void OnLoaded(object sender, RoutedEventArgs e)
 		{
@@ -80,7 +85,8 @@ namespace SteticDesigner.App
 
 		public async Task LoadAsync()
 		{
-			LoadImages(current);
+			if(!isStockId)
+				LoadImages(current);
 			await LoadStockAsync(current);
 		}
 
