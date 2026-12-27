@@ -37,6 +37,10 @@ namespace GtkSharpSteticDesigner.Rename
 				result.Problem = "The class " + request.Type + " was not found in the code of " + Path.GetFileNameWithoutExtension(request.Projects[0].File);
 				return result;
 			}
+			if(request.Handlers.Count > 0) {
+				await FindHandlersAsync(solution, home, type);
+				return result;
+			}
 			var declared = new HashSet<string>(type.DeclaringSyntaxReferences.Select(r => r.SyntaxTree.FilePath), StringComparer.OrdinalIgnoreCase);
 			// The errors of the present code do not depend on the names, so they are found meanwhile
 			var known = FindErrorsAsync(solution);
@@ -60,6 +64,70 @@ namespace GtkSharpSteticDesigner.Rename
 			await FindMentionsAsync(solution, names, declared);
 			return result;
 		}
+
+		#region Event handlers
+
+		/// <summary>Finds the methods in the class and its base classes. The missing ones are added to the part of the class that is written by hand.</summary>
+		private async Task FindHandlersAsync(Solution solution, ProjectId home, INamedTypeSymbol type)
+		{
+			var missing = new List<KeyValuePair<string, string>>();
+			foreach(var handler in request.Handlers) {
+				IMethodSymbol method = null;
+				for(var level = type; level != null && method == null; level = level.BaseType)
+					method = level.GetMembers(handler.Key).OfType<IMethodSymbol>().FirstOrDefault(m => ReferenceEquals(level, type) || m.DeclaredAccessibility != Accessibility.Private);
+				if(method == null) {
+					missing.Add(handler);
+					continue;
+				}
+				var place = method.Locations.FirstOrDefault(l => l.IsInSource);
+				result.Handlers.Add(new HandlerPlace { Name = handler.Key, Path = place?.SourceTree.FilePath ?? "", Line = place == null ? 0 : place.GetLineSpan().StartLinePosition.Line + 1 });
+			}
+			if(missing.Count == 0)
+				return;
+			// The generated half is written from the markup, so it is not the place for code
+			var part = type.DeclaringSyntaxReferences.Where(r => !Path.GetFileName(Path.GetDirectoryName(r.SyntaxTree.FilePath)).Equals("gtk-gui", StringComparison.OrdinalIgnoreCase))
+				.OrderByDescending(r => Path.GetFileName(r.SyntaxTree.FilePath).Equals(ShortName + ".cs", StringComparison.OrdinalIgnoreCase))
+				.ThenBy(r => r.SyntaxTree.FilePath, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+			if(part == null) {
+				result.Problem = "The class " + request.Type + " has no file written by hand";
+				return;
+			}
+			var declaration = (TypeDeclarationSyntax)await part.GetSyntaxAsync();
+			var compilation = await solution.GetProject(home).GetCompilationAsync();
+			AddHandlers(part.SyntaxTree.FilePath, declaration, compilation.GetSemanticModel(part.SyntaxTree), missing);
+		}
+
+		private void AddHandlers(string path, TypeDeclarationSyntax declaration, SemanticModel model, List<KeyValuePair<string, string>> missing)
+		{
+			string text = files[path].Text, newLine = text.Contains("\r\n") || !text.Contains("\n") ? "\r\n" : "\n", unit = text.Contains("\n\t") ? "\t" : "    ";
+			int Line(int at) => text.Take(at).Count(c => c == '\n') + 1;
+			int brace = declaration.CloseBraceToken.SpanStart, lineStart = brace == 0 ? 0 : text.LastIndexOf('\n', brace - 1) + 1;
+			bool isOwnLine = text.Substring(lineStart, brace - lineStart).Trim().Length == 0;
+			string outer = isOwnLine ? text.Substring(lineStart, brace - lineStart) : Regex.Match(text.Substring(lineStart, brace - lineStart), @"^\s*").Value, indent = outer + unit;
+			// The new methods look like the class: with the brace on its own line or not
+			bool isAllman = Line(declaration.OpenBraceToken.SpanStart) != Line(declaration.Identifier.SpanStart);
+			int position = isOwnLine ? lineStart : brace;
+			bool isFirst = text.Substring(0, position).TrimEnd().EndsWith("{");
+			var block = new System.Text.StringBuilder(isOwnLine ? "" : newLine);
+			var lines = new List<int>();
+			foreach(var handler in missing) {
+				string args = model.Compilation.GetTypeByMetadataName(handler.Value)?.ToMinimalDisplayString(model, brace) ?? handler.Value.Replace('+', '.');
+				string sender = model.Compilation.GetSpecialType(SpecialType.System_Object).ToMinimalDisplayString(model, brace);
+				if(!isFirst || lines.Count > 0)
+					block.Append(newLine);
+				lines.Add(Line(position) + block.ToString().Count(c => c == '\n'));
+				block.Append(indent).Append("protected void ").Append(handler.Key).Append('(').Append(sender).Append(" sender, ").Append(args).Append(" e)");
+				block.Append(isAllman ? newLine + indent + "{" : " {").Append(newLine).Append(indent).Append('}').Append(newLine);
+			}
+			if(!isOwnLine)
+				block.Append(outer);
+			var file = new CodeFileEdits { Path = path, Stamp = files[path].Stamp, IsDeclaration = true };
+			file.Edits.Add(new CodeEdit { Start = position, Old = "", New = block.ToString() });
+			result.Files.Add(file);
+			result.Handlers.AddRange(missing.Select((m, i) => new HandlerPlace { Name = m.Key, Path = path, Line = lines[i], IsNew = true }));
+		}
+
+		#endregion
 
 		#region Loading
 

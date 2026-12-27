@@ -245,6 +245,9 @@ namespace GtkSharpSteticDesigner.Core
 			foreach(var item in type.GetEvents(Declared)) {
 				try {
 					result.Events[item.Name] = HandlerName(item.EventHandlerType);
+					var parameters = item.EventHandlerType.GetMethod("Invoke").GetParameters();
+					if(parameters.Length == 2 && parameters[1].ParameterType.FullName is string args && args != "System.EventArgs")
+						result.EventArgs[item.Name] = args;
 				} catch(FileNotFoundException) {
 					// The handler comes from an assembly that is not available, so the event cannot be used
 				}

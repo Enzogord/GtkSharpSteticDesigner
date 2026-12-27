@@ -33,6 +33,7 @@
     <DataTemplate x:Key="ValueEditor">
       <DockPanel>
         <Button x:Name="Reset" DockPanel.Dock="Right" Content="✕" Click="OnReset" ToolTip="Return to the control's own value" Padding="5,0" Margin="2,0,0,0" BorderThickness="0" Background="Transparent" Visibility="{Binding CanReset, Converter={StaticResource Visible}}" />
+        <Button x:Name="Handler" DockPanel.Dock="Right" Content="{Binding HandlerButton}" Click="OnGoToHandler" ToolTip="{Binding HandlerTip}" AutomationProperties.Name="Go to the handler" Padding="6,0" Margin="2,0,0,0" BorderThickness="0" Background="Transparent" Visibility="{Binding CanOpenHandler, Converter={StaticResource Visible}}" />
         <ContentControl x:Name="Editor" Content="{Binding}" Focusable="False" />
       </DockPanel>
       <DataTemplate.Triggers>
@@ -234,6 +235,7 @@
         <MenuItem x:Name="RedoItem" Command="Redo" Header="_Redo" InputGestureText="Ctrl+Y" />
       </MenuItem>
       <MenuItem Header="_Tools">
+        <MenuItem Header="Code _editor..." Click="OnChooseEditor" ToolTip="The program that opens the methods of event handlers" />
         <MenuItem x:Name="AgentItem" Header="_Connect agent..." Click="OnConnectAgent" ToolTip="Let Claude Code or another agent see and change the views opened here" />
       </MenuItem>
     </Menu>
@@ -255,6 +257,12 @@
     </DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">
       <TextBlock Text="{Binding Error}" Foreground="#8C1D18" TextWrapping="Wrap" />
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="#EEF1F4" Padding="8,5" x:Name="NoticeBar" Visibility="Collapsed">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="✕" Click="OnCloseNotice" ToolTip="Close" Padding="5,0" BorderThickness="0" Background="Transparent" VerticalAlignment="Top" />
+        <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+      </DockPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#E8EFF9" Padding="8,5" x:Name="UnsavedBar" Visibility="Collapsed">
       <TextBlock Text="{Binding UnsavedProjects}" TextWrapping="Wrap" />

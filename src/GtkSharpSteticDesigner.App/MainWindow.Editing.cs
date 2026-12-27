@@ -172,6 +172,37 @@ namespace GtkSharpSteticDesigner.App
 
 		private void OnChoiceClosed(object sender, EventArgs e) => ((ComboBox)sender).GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
 
+		/// <summary>Replaced in tests.</summary>
+		internal Action<string, string> StartEditor = (program, arguments) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(program, arguments) { UseShellExecute = true })?.Dispose();
+
+		private async void OnGoToHandler(object sender, RoutedEventArgs e)
+		{
+			if(((FrameworkElement)sender).DataContext is DetailRow row)
+				await GoToHandlerAsync(row);
+		}
+
+		internal async System.Threading.Tasks.Task GoToHandlerAsync(DetailRow row)
+		{
+			var place = await model.FindHandlerAsync(row);
+			if(place == null || place.Path.Length == 0)
+				return;
+			var command = EditorCommand.For(settings.EditorCommand, place.Path, place.Line);
+			try {
+				StartEditor(command.Item1, command.Item2);
+			} catch(Exception ex) when(ex is System.ComponentModel.Win32Exception || ex is System.IO.FileNotFoundException) {
+				model.Report("The editor was not started (" + command.Item1 + "): " + ex.Message + ". Choose it in Tools > Code editor.");
+			}
+		}
+
+		private void OnCloseNotice(object sender, RoutedEventArgs e) => model.ClearNotice();
+
+		private void OnChooseEditor(object sender, RoutedEventArgs e)
+		{
+			var dialog = new EditorDialog(settings.EditorCommand) { Owner = this };
+			if(dialog.ShowDialog() == true)
+				ChangeSettings(() => settings.SetEditorCommand(dialog.Command));
+		}
+
 		private async void OnReset(object sender, RoutedEventArgs e)
 		{
 			if(((FrameworkElement)sender).DataContext is DetailRow row)

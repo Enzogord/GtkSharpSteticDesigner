@@ -85,6 +85,25 @@ namespace GtkSharpSteticDesigner.App
 		public string Name => Entry.Name == "DesignWidth" ? "Design width" : Entry.Name == "DesignHeight" ? "Design height" : Entry.Name;
 		public bool IsSet => Entry.IsSet;
 		public bool CanReset => Entry.IsSet && Entry.Group != PropertyGroup.Element && !(Entry.Group == PropertyGroup.Packing && Entry.Name == "Position");
+		/// <summary>The event has a handler, whose method can be shown.</summary>
+		public bool CanOpenHandler => Entry.Group == PropertyGroup.Event && Entry.Value.Length > 0;
+
+		private bool isWithoutMethod;
+
+		/// <summary>The code does not have the method of the handler yet.</summary>
+		public bool IsWithoutMethod
+		{
+			get => isWithoutMethod;
+			set {
+				if(isWithoutMethod == value)
+					return;
+				isWithoutMethod = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+			}
+		}
+
+		public string HandlerButton => IsWithoutMethod ? "+" : "→";
+		public string HandlerTip => IsWithoutMethod ? "The code does not have this method. Create it and open it" : "Go to the method in the code";
 		public string Kind => Entry.IsReadOnly ? "ReadOnly" : Entry.Kind.ToString();
 		public IReadOnlyList<string> Options => Entry.Options;
 
@@ -119,6 +138,8 @@ namespace GtkSharpSteticDesigner.App
 
 		internal void Update(PropertyEntry entry)
 		{
+			if(entry.Value != Entry.Value)
+				isWithoutMethod = false;
 			Entry = entry;
 			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
 		}
@@ -2056,10 +2077,11 @@ namespace GtkSharpSteticDesigner.App
 			if(entries.Count == Details.Count && entries.Zip(Details, (e, r) => r.IsSameAs(e)).All(same => same)) {
 				for(int i = 0; i < entries.Count; i++)
 					Details[i].Update(entries[i]);
-				return;
+			} else {
+				Details = entries.Select(e => new DetailRow(e, CommitAsync)).ToList();
+				Changed(nameof(Details));
 			}
-			Details = entries.Select(e => new DetailRow(e, CommitAsync)).ToList();
-			Changed(nameof(Details));
+			MarkHandlers();
 		}
 
 		#endregion
@@ -2168,6 +2190,10 @@ namespace GtkSharpSteticDesigner.App
 				CheckActual(renames);
 				foreach(var rename in renames)
 					undo.Push(rename.Changes.Write());
+				var notices = new List<string>();
+				foreach(var item in ready)
+					await WriteHandlersAsync(item.Item1, item.Item1.Ready.Catalog, undo, notices);
+				SetNotice(notices);
 				foreach(var item in ready) {
 					var opened = item.Item1;
 					if(opened.Ready != null)

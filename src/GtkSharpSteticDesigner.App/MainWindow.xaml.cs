@@ -257,6 +257,9 @@ namespace GtkSharpSteticDesigner.App
 						palette.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PaletteItem.Group)));
 						PaletteList.ItemsSource = palette;
 						break;
+					case nameof(DesignerModel.Notice):
+						NoticeBar.Visibility = model.Notice.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+						break;
 					case nameof(DesignerModel.Error):
 						ErrorBar.Visibility = string.IsNullOrEmpty(model.Error) ? Visibility.Collapsed : Visibility.Visible;
 						break;

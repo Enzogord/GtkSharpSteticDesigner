@@ -46,6 +46,8 @@ namespace GtkSharpSteticDesigner.Core
 		public readonly Dictionary<string, CatalogProperty> Properties = new Dictionary<string, CatalogProperty>();
 		/// <summary>Event name and handler type in C# notation.</summary>
 		public readonly Dictionary<string, string> Events = new Dictionary<string, string>();
+		/// <summary>The type of the second argument of an event handler. Missing for plain System.EventArgs.</summary>
+		public readonly Dictionary<string, string> EventArgs = new Dictionary<string, string>();
 		public readonly Dictionary<string, long> EnumValues = new Dictionary<string, long>();
 	}
 
@@ -148,6 +150,10 @@ namespace GtkSharpSteticDesigner.Core
 		public string FindEvent(string type, string name) =>
 			Chain(type).Select(t => t.Events.TryGetValue(name, out var e) ? e : null).FirstOrDefault(e => e != null);
 
+		/// <summary>The class of the arguments that a handler of the event gets.</summary>
+		public string FindEventArgs(string type, string name) =>
+			Chain(type).FirstOrDefault(t => t.Events.ContainsKey(name)) is CatalogType owner && owner.EventArgs.TryGetValue(name, out var args) ? args : "System.EventArgs";
+
 		public string FindPackingType(string type) => Chain(type).Select(t => t.PackingType).FirstOrDefault(p => p != null);
 
 		/// <summary>The nearest base class from GTK#.</summary>
@@ -166,7 +172,7 @@ namespace GtkSharpSteticDesigner.Core
 				foreach(var p in type.Properties.Values.OrderBy(p => p.Name, StringComparer.Ordinal))
 					writer.Write("P|{0}|{1}|{2}\n", p.Name, p.Type, p.CanWrite ? 1 : 0);
 				foreach(var e in type.Events.OrderBy(e => e.Key, StringComparer.Ordinal))
-					writer.Write("E|{0}|{1}\n", e.Key, e.Value);
+					writer.Write("E|{0}|{1}{2}\n", e.Key, e.Value, type.EventArgs.TryGetValue(e.Key, out var args) ? "|" + args : "");
 				foreach(var v in type.EnumValues.OrderBy(v => v.Key, StringComparer.Ordinal))
 					writer.Write("V|{0}|{1}\n", v.Key, v.Value.ToString(CultureInfo.InvariantCulture));
 			}
@@ -201,6 +207,8 @@ namespace GtkSharpSteticDesigner.Core
 						break;
 					case "E":
 						current.Events[f[1]] = f[2];
+						if(f.Length > 3)
+							current.EventArgs[f[1]] = f[3];
 						break;
 					case "V":
 						current.EnumValues[f[1]] = long.Parse(f[2], CultureInfo.InvariantCulture);

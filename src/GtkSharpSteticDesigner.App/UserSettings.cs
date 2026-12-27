@@ -36,7 +36,7 @@ namespace GtkSharpSteticDesigner.App
 	public sealed class UserSettings
 	{
 		private const int MaxRecent = 20;
-		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties", Namespaces = "show-namespaces", AgentWrites = "agent-may-save", Placement = "window";
+		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties", Namespaces = "show-namespaces", AgentWrites = "agent-may-save", Placement = "window", Editor = "editor-command";
 		private readonly string file;
 
 		public static string DefaultFile => FileIn(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
@@ -128,6 +128,15 @@ namespace GtkSharpSteticDesigner.App
 			Replace(Load(), new XElement(AgentWrites, value));
 		}
 
+		/// <summary>Opens a file of code, empty for the program associated with it. See EditorCommand.</summary>
+		public string EditorCommand { get; private set; } = "";
+
+		public void SetEditorCommand(string value)
+		{
+			EditorCommand = value;
+			Replace(Load(), new XElement(Editor, value));
+		}
+
 		private void Replace(XElement root, XElement setting)
 		{
 			root.Elements(setting.Name).Remove();
@@ -161,6 +170,7 @@ namespace GtkSharpSteticDesigner.App
 			ShowAllProperties = Flag(root, AllProperties, false);
 			ShowNamespaces = Flag(root, Namespaces, true);
 			AgentMaySave = Flag(root, AgentWrites, false);
+			EditorCommand = root.Element(Editor)?.Value ?? "";
 			ReadPlacement(root.Element(Placement));
 		}
 

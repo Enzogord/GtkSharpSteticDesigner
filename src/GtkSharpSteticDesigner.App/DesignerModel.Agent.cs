@@ -234,6 +234,8 @@ namespace GtkSharpSteticDesigner.App
 			CheckOwn();
 			if(!AgentMaySave || !await SaveAsync(renames))
 				throw new EditException(Conflicts.Count > 0 ? "Not saved: changed both here and on disk: " + string.Join(", ", Conflicts) + ". The user has to choose the version" : Error.Length > 0 ? Error : "Not saved");
+			if(Notice.Length > 0)
+				saved.Add(Notice);
 			foreach(var changes in renames.Select(r => r.Changes)) {
 				saved.AddRange(changes.Files.Where(f => f.IsChanged).Select(f => "new names in " + f.Path));
 				saved.AddRange(changes.Options.Select(o => "the old name is still in a text or comment in " + o.File.Path + ", line " + o.Line));

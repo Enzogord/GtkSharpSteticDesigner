@@ -52,6 +52,8 @@ namespace GtkSharpSteticDesigner.Core
 		public string NewName = "";
 		/// <summary>Old and new names of the members of the class. All of them are renamed at the same time.</summary>
 		public List<KeyValuePair<string, string>> Members = new List<KeyValuePair<string, string>>();
+		/// <summary>Names of event handlers and classes of their arguments. With them nothing is renamed: the methods are looked for.</summary>
+		public List<KeyValuePair<string, string>> Handlers = new List<KeyValuePair<string, string>>();
 
 		public void Write(BinaryWriter writer)
 		{
@@ -63,6 +65,7 @@ namespace GtkSharpSteticDesigner.Core
 			writer.Write(Type);
 			writer.Write(NewName);
 			CodeProject.WriteList(writer, Members.SelectMany(m => new[] { m.Key, m.Value }).ToList());
+			CodeProject.WriteList(writer, Handlers.SelectMany(m => new[] { m.Key, m.Value }).ToList());
 			writer.Flush();
 		}
 
@@ -78,6 +81,9 @@ namespace GtkSharpSteticDesigner.Core
 			var names = CodeProject.ReadList(reader);
 			for(int i = 0; i < names.Count; i += 2)
 				result.Members.Add(new KeyValuePair<string, string>(names[i], names[i + 1]));
+			var handlers = CodeProject.ReadList(reader);
+			for(int i = 0; i < handlers.Count; i += 2)
+				result.Handlers.Add(new KeyValuePair<string, string>(handlers[i], handlers[i + 1]));
 			return result;
 		}
 	}
@@ -95,6 +101,8 @@ namespace GtkSharpSteticDesigner.Core
 		public string ViewModel = "";
 		/// <summary>Members that the class does not have in its code.</summary>
 		public List<string> Missing = new List<string>();
+		/// <summary>Where the requested event handlers are or will be.</summary>
+		public List<HandlerPlace> Handlers = new List<HandlerPlace>();
 
 		public void Write(BinaryWriter writer)
 		{
@@ -123,6 +131,13 @@ namespace GtkSharpSteticDesigner.Core
 			CodeProject.WriteList(writer, NewErrors);
 			writer.Write(ViewModel);
 			CodeProject.WriteList(writer, Missing);
+			writer.Write(Handlers.Count);
+			foreach(var handler in Handlers) {
+				writer.Write(handler.Name);
+				writer.Write(handler.Path);
+				writer.Write(handler.Line);
+				writer.Write(handler.IsNew);
+			}
 			writer.Flush();
 		}
 
@@ -140,6 +155,8 @@ namespace GtkSharpSteticDesigner.Core
 			result.NewErrors = CodeProject.ReadList(reader);
 			result.ViewModel = reader.ReadString();
 			result.Missing = CodeProject.ReadList(reader);
+			for(int i = reader.ReadInt32(); i > 0; i--)
+				result.Handlers.Add(new HandlerPlace { Name = reader.ReadString(), Path = reader.ReadString(), Line = reader.ReadInt32(), IsNew = reader.ReadBoolean() });
 			return result;
 		}
 	}
