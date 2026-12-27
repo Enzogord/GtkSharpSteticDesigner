@@ -58,6 +58,12 @@ namespace GtkSharpSteticDesigner.Core
 		/// <summary>The icon of a class for the palette, null if the library does not provide one.</summary>
 		public virtual byte[] Icon(string name) => null;
 
+		/// <summary>The controls of the libraries that can be added to a view, also those that the project does not use yet.</summary>
+		public virtual IReadOnlyList<string> PaletteTypes => new string[0];
+
+		/// <summary>The file of the library that has the control, null for GTK and for unknown classes.</summary>
+		public virtual string LibraryFile(string type) => null;
+
 		/// <summary>The markup a library was built with, null if the library does not contain it.</summary>
 		public virtual SteticDocument BuiltMarkup(string assembly) => null;
 
@@ -204,5 +210,7 @@ namespace GtkSharpSteticDesigner.Core
 		}
 
 		protected override CatalogType Load(string name) => all.TryGetValue(name, out var type) ? type : null;
+
+		public override IReadOnlyList<string> PaletteTypes => all.Values.Where(t => t.Library != null).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
 	}
 }

@@ -396,9 +396,12 @@ namespace GtkSharpSteticDesigner.App
 	/// <summary>The state of the window without the window itself: what is open, selected, drawn and changed.</summary>
 	public sealed partial class DesignerModel : INotifyPropertyChanged, IDisposable
 	{
-		private static readonly string[] basic = {
+		/// <summary>The controls of the palette of Stetic, the most common ones first.</summary>
+		private static readonly string[] standard = {
 			"Gtk.VBox", "Gtk.HBox", "Gtk.Table", "Gtk.Label", "Gtk.Button", "Gtk.Entry", "Gtk.CheckButton", "Gtk.RadioButton", "Gtk.ToggleButton", "Gtk.SpinButton", "Gtk.ComboBox",
-			"Gtk.TreeView", "Gtk.TextView", "Gtk.ScrolledWindow", "Gtk.Notebook", "Gtk.Frame", "Gtk.Expander", "Gtk.HPaned", "Gtk.VPaned", "Gtk.HSeparator", "Gtk.VSeparator", "Gtk.Image", "Gtk.ProgressBar", "Gtk.EventBox", "Gtk.Alignment"
+			"Gtk.TreeView", "Gtk.TextView", "Gtk.ScrolledWindow", "Gtk.Notebook", "Gtk.Frame", "Gtk.Expander", "Gtk.HPaned", "Gtk.VPaned", "Gtk.HSeparator", "Gtk.VSeparator", "Gtk.Image", "Gtk.ProgressBar", "Gtk.EventBox", "Gtk.Alignment",
+			"Gtk.HButtonBox", "Gtk.VButtonBox", "Gtk.Fixed", "Gtk.Arrow", "Gtk.Calendar", "Gtk.ColorButton", "Gtk.ColorSelection", "Gtk.ComboBoxEntry", "Gtk.DrawingArea", "Gtk.FileChooserButton", "Gtk.FileChooserWidget",
+			"Gtk.FontButton", "Gtk.FontSelection", "Gtk.HScale", "Gtk.VScale", "Gtk.HScrollbar", "Gtk.VScrollbar", "Gtk.IconView", "Gtk.NodeView", "Gtk.MenuBar", "Gtk.Toolbar", "Gtk.Statusbar"
 		};
 
 		private const string Containers = "Containers", Widgets = "Widgets", Others = "Other", OwnViews = "Project views";
@@ -576,7 +579,7 @@ namespace GtkSharpSteticDesigner.App
 			}
 		}
 
-		/// <summary>Controls already used in the project, frequent ones first, then the standard ones and the project views.</summary>
+		/// <summary>Controls already used in the project, frequent ones first, then the other standard and library ones and the project views.</summary>
 		public IReadOnlyList<PaletteItem> Palette
 		{
 			get {
@@ -597,7 +600,7 @@ namespace GtkSharpSteticDesigner.App
 			var own = OwnControls(opened);
 			return tools.Conventions.Classes.Where(c => !own.Contains(c.Key) && c.Key != "Gtk.Bin" && c.Key != "Gtk.Viewport" && tools.Catalog.Is(c.Key, "Gtk.Widget") && !tools.Catalog.Is(c.Key, "Gtk.Window"))
 				.OrderByDescending(c => c.Value).Select(c => c.Key)
-				.Concat(basic.Where(b => tools.Catalog.Find(b) != null)).Concat(own.OrderBy(i => i, StringComparer.OrdinalIgnoreCase)).Distinct();
+				.Concat(standard.Where(b => tools.Catalog.Find(b) != null)).Concat(tools.Catalog.PaletteTypes.Where(t => !own.Contains(t))).Concat(own.OrderBy(i => i, StringComparer.OrdinalIgnoreCase)).Distinct();
 		}
 
 		/// <summary>Group controls by namespace instead of category.</summary>
@@ -2167,6 +2170,8 @@ namespace GtkSharpSteticDesigner.App
 					undo.Push(rename.Changes.Write());
 				foreach(var item in ready) {
 					var opened = item.Item1;
+					if(opened.Ready != null)
+						SteticProject.ListUsedLibraries(opened.SteticFile, opened.Document, opened.Ready.Catalog);
 					opened.Document.Save(opened.SteticFile);
 					foreach(var id in opened.Modified.Where(opened.Editors.ContainsKey))
 						opened.Editors[id].MarkSaved();

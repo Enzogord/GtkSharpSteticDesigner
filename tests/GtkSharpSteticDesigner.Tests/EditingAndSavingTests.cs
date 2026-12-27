@@ -434,6 +434,7 @@ namespace GtkSharpSteticDesigner.Tests
 		public void PaletteOffersControlsAndViews()
 		{
 			Assert.That(model.Palette.Select(p => p.Type), Does.Contain("Gtk.Entry").And.Contain(Other).And.Not.Contain("Gtk.Bin"));
+			Assert.That(model.Palette.Select(p => p.Type), Does.Contain("Gtk.Arrow").And.Contain("Gtk.HButtonBox"), "controls that are not used yet are offered too");
 			model.PaletteSearch = "entry";
 			Assert.That(model.Palette.All(p => p.Type.ToLower().Contains("entry")));
 		}

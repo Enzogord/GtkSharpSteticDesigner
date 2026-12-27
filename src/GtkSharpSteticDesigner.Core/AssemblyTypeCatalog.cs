@@ -27,7 +27,11 @@ namespace GtkSharpSteticDesigner.Core
 			public Assembly Assembly;
 			public string Category, Icon;
 			public LibraryControl Control;
+			public bool IsInternal;
 		}
+
+		private readonly Dictionary<Assembly, string> libraryFiles = new Dictionary<Assembly, string>();
+		private List<string> paletteTypes;
 
 		public AssemblyTypeCatalog(IEnumerable<string> gtkAssemblies, IEnumerable<string> libraries, IEnumerable<string> searchDirectories)
 		{
@@ -38,6 +42,8 @@ namespace GtkSharpSteticDesigner.Core
 			context = new MetadataLoadContext(resolver, "mscorlib");
 			foreach(var path in gtk.Concat(libs))
 				assemblies.Add(resolver.LoadFile(context, path));
+			foreach(var path in libs)
+				libraryFiles[resolver.LoadFile(context, path)] = path;
 			foreach(var assembly in assemblies)
 				ReadToolbox(assembly);
 		}
@@ -60,7 +66,58 @@ namespace GtkSharpSteticDesigner.Core
 				var control = item.GetAttribute("base-type").Length == 0 ? null : new LibraryControl { Base = item.GetAttribute("base-type"), AllowsChildren = children != "false" && children != "no" };
 				control?.Properties.AddRange((item["itemgroups"]?.GetElementsByTagName("property").OfType<XmlElement>() ?? new XmlElement[0]).Select(p =>
 					new LibraryControl.Property { Name = p.GetAttribute("name"), IsTranslatable = p.HasAttribute("translatable") }));
-				toolbox[item.GetAttribute("type")] = new ToolboxEntry { Assembly = assembly, Category = item.GetAttribute("palette-category"), Icon = item.GetAttribute("icon"), Control = control };
+				toolbox[item.GetAttribute("type")] = new ToolboxEntry { Assembly = assembly, Category = item.GetAttribute("palette-category"), Icon = item.GetAttribute("icon"), Control = control, IsInternal = item.HasAttribute("internal") };
+			}
+		}
+
+		public override string LibraryFile(string type)
+		{
+			var assembly = assemblies.FirstOrDefault(a => a.GetType(type, false) != null);
+			return assembly != null && libraryFiles.TryGetValue(assembly, out var path) ? path : null;
+		}
+
+		/// <summary>What the descriptions of the libraries offer and the classes marked for the toolbox.</summary>
+		public override IReadOnlyList<string> PaletteTypes
+		{
+			get {
+				if(paletteTypes == null) {
+					var names = toolbox.Where(t => t.Value.Category.Length > 0 && !t.Value.IsInternal && libraryFiles.ContainsKey(t.Value.Assembly)).Select(t => t.Key).ToList();
+					foreach(var assembly in libraryFiles.Keys)
+						names.AddRange(TypesOf(assembly).Where(t => IsOffered(t, described.Contains(assembly))).Select(t => t.FullName));
+					paletteTypes = names.Distinct().Where(CanBeAdded).OrderBy(n => n, StringComparer.Ordinal).ToList();
+				}
+				return paletteTypes;
+			}
+		}
+
+		private static IEnumerable<Type> TypesOf(Assembly assembly)
+		{
+			try {
+				return assembly.GetTypes();
+			} catch(ReflectionTypeLoadException e) {
+				// Some classes need assemblies that are not available
+				return e.Types.Where(t => t != null);
+			}
+		}
+
+		private bool IsOffered(Type type, bool isDescribed)
+		{
+			try {
+				if(!type.IsClass || !type.IsPublic || type.IsAbstract || type.IsGenericTypeDefinition)
+					return false;
+				bool isMarked = Attributes(type, "ToolboxItem").LastOrDefault()?.ConstructorArguments[0].Value is true;
+				return isMarked || !isDescribed && Find(type.FullName)?.Library != null;
+			} catch(FileNotFoundException) {
+				return false;
+			}
+		}
+
+		private bool CanBeAdded(string name)
+		{
+			try {
+				return Find(name) is CatalogType type && type.HasDefaultConstructor && Is(name, "Gtk.Widget") && !Is(name, "Gtk.Window");
+			} catch(FileNotFoundException) {
+				return false;
 			}
 		}
 

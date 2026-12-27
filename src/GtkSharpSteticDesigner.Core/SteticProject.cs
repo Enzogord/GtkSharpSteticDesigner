@@ -81,6 +81,17 @@ namespace GtkSharpSteticDesigner.Core
 			throw new FileNotFoundException("gui.stetic was not found for " + path);
 		}
 
+		/// <summary>Adds the libraries of the controls in the changed views that the file does not list yet.</summary>
+		public static void ListUsedLibraries(string file, SteticDocument document, TypeCatalog catalog)
+		{
+			var listed = new HashSet<string>(ListedLibraries(file, document).Select(Path.GetFileName), StringComparer.OrdinalIgnoreCase);
+			foreach(var type in document.Views.Where(v => v.IsModified).SelectMany(v => Markup.Widgets(v.Element)).Select(w => w.Class()).Distinct().ToList()) {
+				string library = catalog.LibraryFile(type);
+				if(library != null && listed.Add(Path.GetFileName(library)))
+					document.AddLibrary(Uri.UnescapeDataString(new Uri(file).MakeRelativeUri(new Uri(library)).ToString()));
+			}
+		}
+
 		public static List<string> FindLibraries(string file, SteticDocument document, List<string> problems)
 		{
 			return FindLibraries(ListedLibraries(file, document), problems);

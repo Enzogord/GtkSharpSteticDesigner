@@ -148,6 +148,22 @@ namespace GtkSharpSteticDesigner.Core
 			return hasBom ? new byte[] { 0xEF, 0xBB, 0xBF }.Concat(body).ToArray() : body;
 		}
 
+		/// <summary>Lists one more control library in the header of the file.</summary>
+		public void AddLibrary(string name)
+		{
+			var import = Children(Xml.DocumentElement, "import").FirstOrDefault();
+			int end = text.IndexOf("</import>", StringComparison.Ordinal);
+			if(import == null || end < 0 || views.Count > 0 && end > views[0].Start)
+				return;
+			int lineStart = text.LastIndexOf('\n', end) + 1;
+			var library = Markup.New(import, "widget-library", "name", name);
+			string line = text.Substring(lineStart, end - lineStart) + "  " + library.OuterXml + newLine;
+			text = text.Insert(lineStart, line);
+			foreach(var view in views)
+				view.Start += line.Length;
+			Markup.Insert(import, library, null);
+		}
+
 		public void Save(string path)
 		{
 			SafeFile.Write(path, ToBytes());
