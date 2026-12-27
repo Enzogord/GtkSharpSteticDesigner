@@ -1,6 +1,6 @@
 # Stetic designer for GTK# 2.12.45
 
-Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Renaming and deleting views and editing menus are not supported yet.
+Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Deleting views, moving them to another namespace and editing menus are not supported yet.
 
 Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`, and the examples of non-Latin text in `tests/SteticDesigner.ReferenceTests`.
 
@@ -35,6 +35,7 @@ A solution opens all its projects that have `gui.stetic`:
 - The button with two arrows next to them shows the open view in the list, like "Sync with Active Document" in Visual Studio. It expands the project and clears the search and the filter if they hide the view
 - The right button selects a view or the header of a project, and the context menu works with it. The view is not opened by this. For a project "New view..." creates the view in it and "Update the code" takes all its outdated views in the list
 - "New view..." in the File menu (Ctrl+N) and in the context menu of the views list creates a widget, a dialog or a window from the templates of MonoDevelop. It writes the class, its generated half, the lines in the csproj and in `gui.stetic` at once, so Undo does not take it back. Existing files are never replaced, and if something fails, the project is left as it was. Unsaved edits of other views stay unsaved
+- "Rename..." in the context menu of the views list (F2) gives a view another name everywhere, see Renaming
 - "Open the code file location" in the context menu of the views list shows the generated file of the view in Explorer
 - To bring outdated code in line with the markup, press "Update the code" on the Code tab, or select views in the list (Ctrl and Shift work, the context menu can select all outdated ones) and choose "Update the code" there. Only the code files are written. If event handlers or elements would disappear from the code because the markup does not have them, a list of them is shown first, and such views are not selected. The same question is asked on saving
 - The Stetic and Code tabs highlight the syntax with AvalonEdit (MIT, the license is in `licenses`)
@@ -67,6 +68,16 @@ The code is always generated from the markup, and manual edits in it are replace
 After an unexpected error the designer stays open so that you can save, and writes the details to `%TEMP%\SteticDesigner-errors.log`.
 
 The method of an event handler still has to be added to your partial class by hand.
+
+Renaming:
+- A view gets its new name in all parts of its class with their constructors, in all code of the solution that uses it, in its markup and in the views that contain it, in its generated file, and in the names of the files `OldName.cs` and `OldName.*.cs` together with their lines in the csproj files. A file with another name keeps it, and the namespace does not change
+- "Find changes" only reads and shows every file with the lines that will change. In a solution as big as Sample it takes up to half a minute. "Rename" writes all files or none, and Undo does not take it back
+- The code is read by the C# compiler (Roslyn), so other things with the same name stay as they are. Comments, texts and code switched off by `#if` are listed separately and change only if you select them
+- Nothing is written if the name is taken, if the code would get new compile errors, or if a file has changed since the list was made. Save the files that are open in the IDE before you rename
+- The designer warns about a view of a submodule, because other solutions may use it, and about a view that Some MVVM libraries can find for its view model by the name
+- Until the project is built, the designer remembers the new name in memory and uses the built class with the previous one. If the designer is started again before the build, views with this control say that its type was not found
+- New names of elements and event handlers are entered in the properties as before. If the code written by hand uses them, saving shows what changes there and writes it together with the view. "Save without changing the code" leaves that code as it is. A handler method gets the new name only when no other event uses the old one
+- The compiler works in a separate process, `rename/stetic-rename.exe`, only while it searches. Roslyn is under the MIT license, the text is in `licenses`
 
 Starting from an IDE:
 - Visual Studio: Tools, External Tools, arguments `"$(SolutionDir)$(SolutionFileName)" "$(ItemPath)"`

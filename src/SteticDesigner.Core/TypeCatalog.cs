@@ -61,14 +61,31 @@ namespace SteticDesigner.Core
 		/// <summary>The markup a library was built with, null if the library does not contain it.</summary>
 		public virtual SteticDocument BuiltMarkup(string assembly) => null;
 
+		/// <summary>New names of classes and the names they had before. The built libraries still have the previous ones.</summary>
+		public IReadOnlyDictionary<string, string> Renamed { get; set; }
+
+		/// <summary>The name a renamed class has in the built libraries.</summary>
+		protected string BuiltName(string name, Func<string, bool> exists)
+		{
+			string found = name;
+			for(int i = 0; i < 50 && Renamed != null && !exists(found) && Renamed.TryGetValue(found, out var before); i++)
+				found = before;
+			return found;
+		}
+
 		public CatalogType Find(string name)
 		{
 			if(name == null)
 				return null;
 			lock(types) {
-				if(!types.TryGetValue(name, out var type))
-					types[name] = type = Load(name);
-				return type;
+				if(types.TryGetValue(name, out var type) && (type != null || Renamed == null || !Renamed.ContainsKey(name)))
+					return type;
+				type = Load(name);
+				if(type == null && BuiltName(name, n => Load(n) != null) is string before && before != name && Load(before) is CatalogType built) {
+					built.Name = name;
+					type = built;
+				}
+				return types[name] = type;
 			}
 		}
 

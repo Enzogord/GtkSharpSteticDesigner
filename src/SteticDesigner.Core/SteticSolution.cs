@@ -129,6 +129,9 @@ namespace SteticDesigner.Core
 			return null;
 		}
 
+		/// <summary>All projects, also those without Stetic markup.</summary>
+		public IReadOnlyCollection<SolutionProject> AllProjects => byFile.Values;
+
 		public SolutionProject FindProject(string steticFile) => Projects.FirstOrDefault(p => p.SteticFile.Equals(steticFile, StringComparison.OrdinalIgnoreCase));
 
 		/// <summary>

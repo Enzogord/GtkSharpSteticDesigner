@@ -224,9 +224,20 @@ namespace SteticDesigner.App
 			var losses = await FindLossesOnSaveAsync();
 			if(losses.Count > 0)
 				throw new EditException("Not saved: saving would remove code that is not in the markup. Ask the user to save. It would remove:\n" + string.Join("\n", losses.SelectMany(l => l.Losses.Select(t => l.Id + ": " + t))));
+			var renames = await FindRenamedMembersAsync();
+			await FindChangesAsync(renames);
+			foreach(var rename in renames) {
+				string problem = rename.Problem.Length > 0 ? rename.Problem : rename.Changes.NewErrors.FirstOrDefault();
+				if(problem != null)
+					throw new EditException("Not saved: the new names in " + rename.Id + " cannot be written into its code: " + problem);
+			}
 			CheckOwn();
-			if(!AgentMaySave || !await SaveAsync())
+			if(!AgentMaySave || !await SaveAsync(renames))
 				throw new EditException(Conflicts.Count > 0 ? "Not saved: changed both here and on disk: " + string.Join(", ", Conflicts) + ". The user has to choose the version" : Error.Length > 0 ? Error : "Not saved");
+			foreach(var changes in renames.Select(r => r.Changes)) {
+				saved.AddRange(changes.Files.Where(f => f.IsChanged).Select(f => "new names in " + f.Path));
+				saved.AddRange(changes.Options.Select(o => "the old name is still in a text or comment in " + o.File.Path + ", line " + o.Line));
+			}
 			return saved;
 		}
 	}

@@ -10,7 +10,7 @@ using System.Xml;
 namespace SteticDesigner.Core
 {
 	/// <summary>Adds items to a csproj as text. The rest of the file is not touched, so the git history stays clean.</summary>
-	internal static class ProjectText
+	public static class ProjectText
 	{
 		/// <summary>
 		/// The project file with new items next to each other. Gets the existing items of this kind and returns the index of the one
@@ -41,6 +41,41 @@ namespace SteticDesigner.Core
 
 		private static string IncludeOf(string item) =>
 			Unescape(System.Net.WebUtility.HtmlDecode(Regex.Match(item, @"\sInclude\s*=\s*(?:""([^""]*)""|'([^']*)')").Result("$1$2"))).Replace('/', '\\');
+
+		public static bool IsPattern(string include) => include.IndexOfAny("*?".ToCharArray()) >= 0;
+
+		/// <summary>The files that a pattern of a csproj takes.</summary>
+		public static Regex Pattern(string include) =>
+			new Regex("^" + Regex.Escape(Unescape(include)).Replace(@"\*\*\\", @"(?:.*\\)?").Replace(@"\*", @"[^\\]*").Replace(@"\?", @"[^\\]") + "$", RegexOptions.IgnoreCase);
+
+		/// <summary>The replacements that a project file needs when its files get new names. The names are full paths.</summary>
+		public static List<CodeEdit> RenameItems(string text, IReadOnlyDictionary<string, string> renamed, string projectFolder)
+		{
+			var result = new List<CodeEdit>();
+			if(renamed.Count == 0)
+				return result;
+			string Find(string item) => !IsPattern(item) && !item.Contains("$(") && !item.Contains("@(") && renamed.TryGetValue(Path.GetFullPath(Path.Combine(projectFolder, item)), out var name) ? name : null;
+			string FindNear(string item) => renamed.Where(r => Path.GetFileName(r.Key).Equals(Path.GetFileName(item), StringComparison.OrdinalIgnoreCase)).Select(r => r.Value).FirstOrDefault();
+			string visible = Regex.Replace(text, "<!--.*?-->", m => new string(' ', m.Length), RegexOptions.Singleline);
+			void Replace(Group place, Func<string, string> find)
+			{
+				int start = place.Index;
+				foreach(var part in place.Value.Split(';')) {
+					string old = part.Trim();
+					if(old.Length > 0 && find(Unescape(System.Net.WebUtility.HtmlDecode(old)).Replace('/', '\\')) is string name) {
+						// Only the name of the file changes, the folder stays as it is written
+						int folder = old.LastIndexOfAny(new[] { '\\', '/' }) + 1;
+						result.Add(new CodeEdit { Start = start + part.IndexOf(old, StringComparison.Ordinal) + folder, Old = old.Substring(folder), New = SecurityElement.Escape(Escape(Path.GetFileName(name))) });
+					}
+					start += part.Length + 1;
+				}
+			}
+			foreach(Match match in Regex.Matches(visible, @"\s(?:Include|Update|Remove|Exclude)\s*=\s*(?:""([^""]*)""|'([^']*)')"))
+				Replace(match.Groups[1].Success ? match.Groups[1] : match.Groups[2], Find);
+			foreach(Match match in Regex.Matches(visible, @"\s(?:DependentUpon|Link)\s*=\s*""([^""]*)""|<(?:DependentUpon|Link)\s*>([^<]*)</"))
+				Replace(match.Groups[1].Success ? match.Groups[1] : match.Groups[2], FindNear);
+			return result.OrderBy(e => e.Start).ToList();
+		}
 
 		public static string FolderOf(string include)
 		{

@@ -33,8 +33,8 @@ namespace SteticDesigner.Core
 			includesAll = (document.DocumentElement.HasAttribute("Sdk") || nodes.Any(e => e.LocalName == "Sdk" || e.LocalName == "Import" && e.HasAttribute("Sdk"))) && !IsOff("EnableDefaultItems") && !IsOff("EnableDefaultCompileItems");
 			foreach(var part in nodes.Where(e => e.LocalName == "Compile" && e.HasAttribute("Include")).SelectMany(e => e.GetAttribute("Include").Split(';'))) {
 				string include = part.Trim().Replace('/', '\\');
-				if(include.IndexOfAny("*?".ToCharArray()) >= 0)
-					patterns.Add(new Regex("^" + Regex.Escape(ProjectText.Unescape(include)).Replace(@"\*\*\\", @"(?:.*\\)?").Replace(@"\*", @"[^\\]*").Replace(@"\?", @"[^\\]") + "$", RegexOptions.IgnoreCase));
+				if(ProjectText.IsPattern(include))
+					patterns.Add(ProjectText.Pattern(include));
 				else if(include.Length > 0 && !include.Contains("$("))
 					includes.Add(ProjectText.Unescape(include));
 			}

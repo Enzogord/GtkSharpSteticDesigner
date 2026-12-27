@@ -151,6 +151,7 @@ namespace SteticDesigner.Core
 		{
 			string old = action.Id();
 			action.SetAttribute("id", name);
+			names.Rename(old, name, false);
 			foreach(var node in Root.SelectNodes("descendant::node").OfType<XmlElement>().Where(n => n.GetAttribute("action") == old))
 				node.SetAttribute("action", name);
 		}

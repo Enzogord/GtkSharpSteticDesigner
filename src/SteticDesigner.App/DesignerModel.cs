@@ -958,6 +958,9 @@ namespace SteticDesigner.App
 			Changed(nameof(ChangedOnDisk));
 			Error = "";
 			Changed(nameof(Views));
+			// The open view may have got a new name
+			if(opened == project && CurrentView != null && document.FindView(CurrentView) == null && renamedViews.FirstOrDefault(r => r.Value == CurrentView && document.FindView(r.Key) != null).Key is string renamed)
+				CurrentView = renamed;
 			if(opened == project && CurrentView != null && document.FindView(CurrentView) == null) {
 				version++;
 				IsBusy = false;
@@ -1125,7 +1128,7 @@ namespace SteticDesigner.App
 			opened.Defaults.Clear();
 			var owner = solution;
 			var loading = opened.Tools = Task.Run(() => {
-				var types = openCatalog(opened.SteticFile, owner);
+				var types = OpenCatalog(opened.SteticFile, owner);
 				// A separate copy of the markup: the main one may be edited meanwhile
 				var copy = SteticDocument.Load(opened.SteticFile);
 				var result = new Tools { Catalog = types, Conventions = new Conventions(copy, types), Libraries = owner?.FindLibraries(opened.SteticFile, copy, new List<string>()) };
@@ -1244,7 +1247,7 @@ namespace SteticDesigner.App
 						}
 						try {
 							var state = new LibraryState(FindLibraries(owner, source.Project.SteticFile, source.Listed));
-							var types = openCatalog(source.Project.SteticFile, owner);
+							var types = OpenCatalog(source.Project.SteticFile, owner);
 							try {
 								var entries = Snapshot(SteticDocument.Load(source.Project.SteticFile), types);
 								if(entries == null)
@@ -1457,7 +1460,7 @@ namespace SteticDesigner.App
 						var state = new LibraryState(libraries);
 						if(!force && (source.Old == null || state.IsSameAs(source.Old)))
 							continue;
-						var types = openCatalog(source.Project.SteticFile, owner);
+						var types = OpenCatalog(source.Project.SteticFile, owner);
 						var copy = SteticDocument.Parse(source.Bytes);
 						var entries = Snapshot(copy, types);
 						if(entries == null)
@@ -2108,14 +2111,17 @@ namespace SteticDesigner.App
 
 		#region Saving
 
-		/// <summary>Writes the markup and the code of the changed views. The code is always regenerated from the markup.</summary>
-		public async Task<bool> SaveAsync()
+		/// <summary>
+		/// Writes the markup and the code of the changed views. The code is always regenerated from the markup. New names of elements are also written
+		/// into the code of the user if the found changes are given.
+		/// </summary>
+		public async Task<bool> SaveAsync(IReadOnlyList<MemberChanges> renames = null)
 		{
 			saving++;
 			try {
 				await writing.WaitAsync();
 				try {
-					return await SaveAllAsync();
+					return await SaveAllAsync(renames ?? new MemberChanges[0]);
 				} finally {
 					writing.Release();
 				}
@@ -2124,7 +2130,7 @@ namespace SteticDesigner.App
 			}
 		}
 
-		private async Task<bool> SaveAllAsync()
+		private async Task<bool> SaveAllAsync(IReadOnlyList<MemberChanges> renames)
 		{
 			if(!IsModified)
 				return true;
@@ -2133,6 +2139,7 @@ namespace SteticDesigner.App
 			foreach(var opened in changed)
 				if(!await ReloadAsync(opened))
 					return false;
+			var undo = new Stack<Action>();
 			try {
 				// All code is generated before the first write: an error in one view will not leave the projects half saved
 				var ready = new List<Tuple<OpenedProject, List<ViewCheck>>>();
@@ -2155,9 +2162,16 @@ namespace SteticDesigner.App
 					}
 					ready.Add(Tuple.Create(opened, checks));
 				}
+				CheckActual(renames);
+				foreach(var rename in renames)
+					undo.Push(rename.Changes.Write());
 				foreach(var item in ready) {
 					var opened = item.Item1;
 					opened.Document.Save(opened.SteticFile);
+					foreach(var id in opened.Modified.Where(opened.Editors.ContainsKey))
+						opened.Editors[id].MarkSaved();
+					// From now on the new names are in the markup
+					undo.Clear();
 					opened.PendingCode.Clear();
 					opened.PendingCode.UnionWith(item.Item2.Select(c => c.Id));
 					foreach(var check in item.Item2) {
@@ -2169,7 +2183,9 @@ namespace SteticDesigner.App
 					}
 				}
 				Error = "";
-			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
+			} catch(Exception ex) when(ex is GenerationException || ex is EditException || IsFileProblem(ex)) {
+				while(undo.Count > 0)
+					undo.Pop()();
 				Fail("Not saved: " + ex.Message);
 				NotifyState();
 				return false;

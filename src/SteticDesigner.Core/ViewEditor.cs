@@ -37,6 +37,7 @@ namespace SteticDesigner.Core
 		private readonly PackingRules packing;
 		private readonly Stack<string> undo = new Stack<string>();
 		private readonly Stack<string> redo = new Stack<string>();
+		private readonly NameHistory names;
 
 		public ViewEditor(SteticDocument document, SteticView view, TypeCatalog catalog, Conventions conventions)
 		{
@@ -45,6 +46,7 @@ namespace SteticDesigner.Core
 			this.catalog = catalog;
 			this.conventions = conventions;
 			packing = new PackingRules(catalog, conventions);
+			names = new NameHistory(view.SavedMarkup);
 		}
 
 		/// <summary>The same view in a re-read file; the edit history is kept.</summary>
@@ -52,6 +54,7 @@ namespace SteticDesigner.Core
 		{
 			undo = previous.undo;
 			redo = previous.redo;
+			names = previous.names;
 			lastTask = previous.lastTask;
 			lastMarkup = previous.lastMarkup;
 			lastCount = previous.lastCount;
@@ -74,6 +77,7 @@ namespace SteticDesigner.Core
 				throw new EditHeldException();
 			to.Push(Root.OuterXml);
 			view.Replace(from.Pop());
+			names.Return(Root.OuterXml);
 		}
 
 		private T Change<T>(Func<T> edit)
@@ -93,10 +97,12 @@ namespace SteticDesigner.Core
 					throw new EditHeldException();
 				undo.Push(before);
 				redo.Clear();
+				names.Remember(Root.OuterXml);
 				return result;
 			} catch {
 				if(Root.OuterXml != before)
 					view.Replace(before);
+				names.Return(before);
 				throw;
 			}
 		}
@@ -428,7 +434,10 @@ namespace SteticDesigner.Core
 				var last = widget.ChildNodes.OfType<XmlElement>().LastOrDefault(e => e.LocalName == "signal" || e.LocalName == "property" || e.LocalName == "action-group");
 				Markup.InsertAfter(widget, signal, last);
 			} else {
+				string old = signal.GetAttribute("handler");
 				signal.SetAttribute("handler", handler);
+				if(old != handler && !Handlers(Root).Contains(old))
+					names.Rename(old, handler, true);
 			}
 		});
 
@@ -444,13 +453,14 @@ namespace SteticDesigner.Core
 				return;
 			}
 			if(widget == Root)
-				throw new EditException("The name of the view itself cannot be changed here: the class has to be renamed with it");
+				throw new EditException("The name of the view itself is changed with \"Rename...\" in the list of views: its class and the code that uses it are renamed together");
 			if(name == id)
 				return;
 			CheckIdentifier(name);
 			if(Ids().Contains(name))
 				throw new EditException("The name " + name + " is already taken");
 			widget.SetAttribute("id", name);
+			names.Rename(id, name, false);
 			if(widget.ParentNode.ParentNode is XmlElement table && Is(table, "Gtk.Table")) {
 				var cell = (XmlElement)widget.ParentNode;
 				Markup.Remove(cell);

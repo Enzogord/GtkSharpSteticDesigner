@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="SteticDesigner.Tests" />
     <ProjectReference Include="..\SteticDesigner.Core\SteticDesigner.Core.csproj" />
     <ProjectReference Include="..\SteticDesigner.Render\SteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\SteticDesigner.Rename\SteticDesigner.Rename.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\SteticDesigner.Mcp\SteticDesigner.Mcp.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <!-- The rendering process is 32-bit, so it lives next to the program in a folder of its own -->
@@ -22,6 +23,13 @@
       <RendererFile Include="..\SteticDesigner.Render\bin\$(Configuration)\net48\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(RendererFile)" DestinationFolder="$(OutDir)render" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- The compiler and its libraries are needed only for renaming -->
+  <Target Name="CopyRenamer" AfterTargets="Build">
+    <ItemGroup>
+      <RenamerFile Include="..\SteticDesigner.Rename\bin\$(Configuration)\net48\*.*" Exclude="..\SteticDesigner.Rename\bin\$(Configuration)\net48\*.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RenamerFile)" DestinationFolder="$(OutDir)rename" SkipUnchangedFiles="true" />
   </Target>
   <!-- An agent keeps its server running, so the server has a folder of its own and does not hold the files of the program -->
   <Target Name="CopyMcpServer" AfterTargets="Build">

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 
 namespace SteticDesigner.Core
@@ -174,6 +175,20 @@ namespace SteticDesigner.Core
 			}
 			result.Append(text, position, text.Length - position);
 			return result.ToString();
+		}
+
+		/// <summary>The replacements in the text of the file that give a view another name: in the view itself and where other views contain it.</summary>
+		internal static List<CodeEdit> RenameView(string text, bool hasView, string id, string name)
+		{
+			var result = new List<CodeEdit>();
+			string visible = Regex.Replace(text, "<!--.*?-->", m => new string(' ', m.Length), RegexOptions.Singleline);
+			foreach(Match tag in Regex.Matches(visible, @"<widget\s(?:[^>""']|""[^""]*""|'[^']*')*>"))
+				foreach(Match attribute in Regex.Matches(tag.Value, @"\s(class|id)\s*=\s*(?:""([^""]*)""|'([^']*)')")) {
+					var value = attribute.Groups[2].Success ? attribute.Groups[2] : attribute.Groups[3];
+					if(value.Value == id && (attribute.Groups[1].Value == "class" || hasView))
+						result.Add(new CodeEdit { Start = tag.Index + value.Index, Old = id, New = name });
+				}
+			return result;
 		}
 
 		private static List<Tuple<int, int>> FindViewRanges(string text)

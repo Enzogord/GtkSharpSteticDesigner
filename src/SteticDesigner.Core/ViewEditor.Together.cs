@@ -38,6 +38,7 @@ namespace SteticDesigner.Core
 			} catch {
 				if(Root.OuterXml != before)
 					view.Replace(before);
+				names.Return(before);
 				Restore(undo, undoBefore);
 				Restore(redo, redoBefore);
 				throw;

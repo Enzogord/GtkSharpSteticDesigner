@@ -134,7 +134,7 @@ namespace SteticDesigner.Core
 		{
 			lock(icons) {
 				if(!icons.TryGetValue(name, out var icon))
-					icons[name] = icon = FindIcon(name);
+					icons[name] = icon = FindIcon(BuiltName(name, toolbox.ContainsKey));
 				return icon;
 			}
 		}

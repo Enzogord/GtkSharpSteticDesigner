@@ -36,12 +36,16 @@ namespace SteticDesigner.App
 			await SaveAsync();
 		}
 
-		private async Task<bool> SaveAsync()
+		internal async Task<bool> SaveAsync()
 		{
 			var losses = await model.FindLossesOnSaveAsync();
 			if(losses.Count > 0 && new CodeUpdateDialog(losses, CodeQuestion.Save) { Owner = this }.ShowDialog() != true)
 				return false;
-			return await model.SaveAsync();
+			var renamed = await model.FindRenamedMembersAsync();
+			if(renamed.Count == 0)
+				return await model.SaveAsync();
+			var dialog = new RenameDialog(model, renamed) { Owner = this };
+			return ShowRename(dialog) == true && await model.SaveAsync(dialog.Accepted);
 		}
 
 		private async void OnUndo(object sender, ExecutedRoutedEventArgs e)

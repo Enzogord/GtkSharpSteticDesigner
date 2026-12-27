@@ -93,7 +93,7 @@ namespace SteticDesigner.Mcp
 				"name*", Of("string", "Name of the class without the namespace"), "kind*", Of("string", "What to create", "widget", "dialog", "window"), "project", Of("string", "Name of the project from get_status. Needed if several projects are opened"),
 				"folder", Of("string", "Folder of the class relative to the project, by default the project folder. A new one is created"), "namespace", Of("string", "By default it follows from the folder")),
 			New("undo_task", "Undo the last task", false, "Takes back your last task in a view, if the user has not changed the view after it.", "view*", Of("string", ViewText)),
-			New("save", "Save", false, "Writes gui.stetic and the generated code of the views you have changed. Works only if the user has allowed it in the designer. Call it only when the user asks to save.")
+			New("save", "Save", false, "Writes gui.stetic and the generated code of the views you have changed. If you have renamed elements or event handlers, their names in the code written by hand are changed too, and the answer lists these files. Works only if the user has allowed it in the designer. Call it only when the user asks to save.")
 		};
 	}
 }

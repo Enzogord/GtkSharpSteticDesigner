@@ -430,8 +430,13 @@ namespace SteticDesigner.App
 
 		private async void OnViewKey(object sender, KeyEventArgs e)
 		{
-			if(e.Key == Key.Enter && DataUnder<ViewItem>(e.OriginalSource) is ViewItem item)
+			var item = DataUnder<ViewItem>(e.OriginalSource);
+			if(e.Key == Key.Enter && item != null) {
 				await OpenSelectedAsync(item);
+			} else if(e.Key == Key.F2 && item != null) {
+				e.Handled = true;
+				await AskRenameAsync(item);
+			}
 		}
 
 		private Task OpenSelectedAsync(ViewItem item) =>
@@ -496,6 +501,24 @@ namespace SteticDesigner.App
 			CommitInput();
 			string file = project == null ? null : model.SteticFileOf(project);
 			ShowNewView(new NewViewDialog(model, file == null ? near : null, file) { Owner = this });
+		}
+
+		private async void OnRenameView(object sender, RoutedEventArgs e) => await AskRenameAsync(menuView);
+
+		/// <summary>Replaced in tests.</summary>
+		internal Func<RenameDialog, bool?> ShowRename = dialog => dialog.ShowDialog();
+		internal Func<string, bool> Confirm = question => MessageBox.Show(question, "Rename view", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+		internal async Task AskRenameAsync(ViewItem view)
+		{
+			CommitInput();
+			var unsaved = view == null ? new string[0] : model.UnsavedForRename(view);
+			if(view == null || unsaved.Count > 0 && (!Confirm("The new name is written to disk, so these views have to be saved first:\n" + string.Join("\n", unsaved) + "\n\nSave all changes now?") || !await SaveAsync() || model.UnsavedForRename(view).Count > 0))
+				return;
+			// Saving may have read the project again
+			var fresh = model.FindItem(view);
+			if(fresh != null)
+				ShowRename(new RenameDialog(model, fresh) { Owner = this });
 		}
 
 		private async void OnRefresh(object sender, ExecutedRoutedEventArgs e)
@@ -635,6 +658,7 @@ namespace SteticDesigner.App
 			int count = menuUpdates.Count;
 			UpdateSelectedItem.Header = count == 0 ? "Update the code" : "Update the code (" + count + ")...";
 			UpdateSelectedItem.IsEnabled = count > 0;
+			RenameViewItem.IsEnabled = menuView != null;
 			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);
 		}
 
