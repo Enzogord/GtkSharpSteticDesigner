@@ -983,7 +983,9 @@ namespace SteticDesigner.Tests
 				WindowPicture.Wait(Task.Delay(300));
 				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "toolbar-properties.png"));
 				window.StructurePage.IsSelected = true;
-				WindowPicture.Wait(Task.Delay(500));
+				// The rows appear after the tab is drawn, which takes longer on a busy computer
+				for(int i = 0; i < 100 && window.Tree.SelectedItem == null; i++)
+					WindowPicture.Wait(Task.Delay(100));
 				Assert.That((window.Tree.SelectedItem as ElementNode)?.Id, Is.EqualTo("toolbar1#2"));
 				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "toolbar-structure.png"));
 
@@ -1024,7 +1026,7 @@ namespace SteticDesigner.Tests
 					!(Item(h).Command is System.Windows.Input.RoutedCommand command) || command.CanExecute(null, Item(h).CommandTarget ?? window)));
 				string Text() => opened.Details.Single(r => r.Name == "LabelProp").Value;
 
-				Assert.That(window.MainMenu.Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header), Is.EqualTo(new[] { "_File", "_Edit" }));
+				Assert.That(window.MainMenu.Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header), Is.EqualTo(new[] { "_File", "_Edit", "_Tools" }));
 				Assert.That(Enabled(), Is.EqualTo("_Open... E_xit"));
 				WindowPicture.Wait(window.OpenAsync(Solution));
 				WindowPicture.Wait(opened.ShowAsync("App.Other"));

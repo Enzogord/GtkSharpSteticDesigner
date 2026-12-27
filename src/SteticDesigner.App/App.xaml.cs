@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -36,6 +37,12 @@ namespace SteticDesigner.App
 			window.RestorePlacement();
 			window.Show();
 			window.AcceptAgents(AgentPipe.NameOf(System.Diagnostics.Process.GetCurrentProcess().Id));
+			// Connected agents get the server of this version. A failure is shown when the user connects an agent
+			var installing = Task.Run(() => {
+				try {
+					new AgentServer().Install();
+				} catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) { }
+			});
 			// A solution can be followed by a file whose view must be shown
 			foreach(var path in e.Args)
 				await window.OpenAsync(path);

@@ -76,11 +76,14 @@ The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, w
 
 ## Agents
 
-`stetic-mcp.exe` lets an agent work with the open designer window through the Model Context Protocol. It is in the `mcp` folder next to `SteticDesigner.exe`, and the agent starts it itself. For Claude Code:
+`stetic-mcp.exe` lets an agent work with the open designer window through the Model Context Protocol. To connect one, choose Tools > Connect agent... in the designer:
 
-```
-claude mcp add --scope user stetic-designer -- <folder of the designer>\mcp\stetic-mcp.exe
-```
+- For Claude Code press "Connect". The designer runs `claude mcp add --scope user stetic-designer`, and "Disconnect" removes it. A connection made by hand with another path is offered to be updated. Chats that are already open do not see the server
+- For other agents copy the ready settings (JSON or TOML)
+
+Each start of the designer copies the server to `%LOCALAPPDATA%\SteticDesigner\mcp`, so the connection does not depend on where the designer is, and survives its updates. The agent starts the server itself.
+
+How it works:
 
 - The agent works with what the user has opened. It does not open solutions and does not start the designer. If several windows are open, it has to choose one
 - It reads the list of views, the structure, the properties, the markup, the generated code and the picture, also of views that are not on the screen, and does not switch the view of the user

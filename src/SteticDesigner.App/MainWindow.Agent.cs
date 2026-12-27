@@ -28,6 +28,8 @@ namespace SteticDesigner.App
 			Closed += (s, e) => agentPipe.Dispose();
 		}
 
+		private void OnConnectAgent(object sender, RoutedEventArgs e) => new AgentDialog(new AgentServer()) { Owner = this }.ShowDialog();
+
 		private void ShowAgent()
 		{
 			AgentBar.Visibility = model.AgentStatus.Length > 0 || model.AgentViews.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
