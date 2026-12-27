@@ -4,7 +4,9 @@
         Title="Choose a picture" Width="620" Height="620" MinWidth="460" MinHeight="360"
         FontSize="13" UseLayoutRounding="True" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" Loaded="OnLoaded">
   <Window.Resources>
-    <Style TargetType="Button"><Setter Property="Padding" Value="12,4" /><Setter Property="Margin" Value="6,0,0,0" /></Style>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/GtkSharpSteticDesigner;component/Theme.xaml" /></ResourceDictionary.MergedDictionaries>
+    <Style TargetType="Button" BasedOn="{StaticResource BaseButton}"><Setter Property="Padding" Value="12,4" /><Setter Property="Margin" Value="6,0,0,0" /></Style>
     <DataTemplate x:Key="IconRow">
       <DockPanel Margin="2">
         <Border DockPanel.Dock="Left" Width="52" Height="52" Margin="0,0,10,0" Background="#F2F4F6">
@@ -16,12 +18,13 @@
         </StackPanel>
       </DockPanel>
     </DataTemplate>
-    <Style TargetType="ListBox">
+    <Style TargetType="ListBox" BasedOn="{StaticResource BaseListBox}">
       <Setter Property="ItemTemplate" Value="{StaticResource IconRow}" />
       <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
       <EventSetter Event="SelectionChanged" Handler="OnSelected" />
       <EventSetter Event="MouseDoubleClick" Handler="OnDoubleClick" />
     </Style>
+    </ResourceDictionary>
   </Window.Resources>
   <Border Padding="10">
   <DockPanel>

@@ -672,9 +672,9 @@ namespace GtkSharpSteticDesigner.Tests
 				Assert.That(spaces, Is.EqualTo(new[] { w.NamespaceBox.IsChecked == true }));
 				return opened.ShowHidden + " " + opened.ShowAllProperties + " " + opened.ShowEmpty + " " + w.NamespaceBox.IsChecked;
 			}
-			void Click(MainWindow w, System.Windows.Controls.CheckBox box)
+			void Click(MainWindow w, System.Windows.Controls.Primitives.ToggleButton box)
 			{
-				// The automation of a check box does not raise Click
+				// Setting the value does not raise Click
 				box.IsChecked = box.IsChecked != true;
 				box.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 				WindowPicture.Wait(Task.Delay(200));

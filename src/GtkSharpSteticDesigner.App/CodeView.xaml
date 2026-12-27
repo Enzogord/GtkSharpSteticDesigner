@@ -1,6 +1,11 @@
 <UserControl x:Class="GtkSharpSteticDesigner.App.CodeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/GtkSharpSteticDesigner;component/Theme.xaml" /></ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="6">
       <Button DockPanel.Dock="Right" Content="Copy all" Click="OnCopyAll" ToolTip="Copies the current text without the removed lines" Padding="10,4" Margin="6,0,0,0" />
