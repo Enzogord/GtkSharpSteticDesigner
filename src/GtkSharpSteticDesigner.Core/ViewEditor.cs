@@ -546,7 +546,7 @@ namespace GtkSharpSteticDesigner.Core
 		public bool Accepts(XmlElement container)
 		{
 			string type = container.Class();
-			if(!type.StartsWith("Gtk.") && !type.StartsWith("Sample.Widgets.") && catalog.Find(type)?.Library?.AllowsChildren != true && !conventions.HasChildren(type) || document.FindView(type) != null)
+			if(!type.StartsWith("Gtk.") && "Gtk." + EmptySlot.WrappedName(type) != catalog.GtkBase(type) && catalog.Find(type)?.Library?.AllowsChildren != true && !conventions.HasChildren(type) || document.FindView(type) != null)
 				return false;
 			if(new[] { "Gtk.Box", "Gtk.Table", "Gtk.Notebook", "Gtk.Fixed" }.Any(t => Is(container, t)))
 				return true;
@@ -599,7 +599,7 @@ namespace GtkSharpSteticDesigner.Core
 			bool isView = document.FindView(type) != null, isOwn = description?.Name == type;
 			if(!isView && !isOwn && LibraryDescription(type) is ControlDescription.LibraryVariant variant)
 				return CreateFromLibrary(type, variant, out content);
-			if(description?.HasSample != true || isView || !isOwn && type != "Sample.Widgets.x" + description.Name.Substring(4))
+			if(description?.HasSample != true || isView || !isOwn && "Gtk." + EmptySlot.WrappedName(type) != description.Name)
 				return content = CreateOther(type, isView);
 
 			var widget = description.NewControl(Root);

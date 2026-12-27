@@ -114,7 +114,7 @@ namespace GtkSharpSteticDesigner.Rename
 
 		private static async Task<INamedTypeSymbol> FindTypeAsync(Solution solution, ProjectId project, string name) => (await solution.GetProject(project).GetCompilationAsync()).Assembly.GetTypeByMetadataName(name);
 
-		/// <summary>Some MVVM libraries can find Views.OrderView for ViewModels.OrderViewModel by the names alone.</summary>
+		/// <summary>Some MVVM libraries find Views.OrderView for ViewModels.OrderViewModel by the names alone.</summary>
 		private async Task<string> FindViewModelAsync(Solution solution, ProjectId home)
 		{
 			var match = Regex.Match(request.Type, @"^(.+)\.Views((?:\.\w+)*)\.(\w+)View$");

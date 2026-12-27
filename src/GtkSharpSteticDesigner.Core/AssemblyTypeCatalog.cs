@@ -145,7 +145,7 @@ namespace GtkSharpSteticDesigner.Core
 				return entry.Icon.Length == 0 ? null : Resource(entry.Assembly, entry.Icon);
 			if(!name.StartsWith("Gtk."))
 				return null;
-			// Stetic itself kept the icons of the standard controls. The wrapper library carries copies of them: yButton and Button look the same
+			// Stetic itself kept the icons of the standard controls. The wrapper library carries copies of them: xButton and Button look the same
 			string plain = name.Substring(4);
 			var wrapper = toolbox.FirstOrDefault(t => t.Key.EndsWith(".y" + plain)).Value;
 			if(wrapper != null && wrapper.Icon.Length > 0)

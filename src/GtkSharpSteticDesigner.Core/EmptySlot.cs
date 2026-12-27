@@ -51,6 +51,17 @@ namespace GtkSharpSteticDesigner.Core
 			return result;
 		}
 
+		/// <summary>
+		/// Libraries often have their own versions of the standard controls with a short prefix, such as xButton or xHBox. They work as the originals do.
+		/// Returns the name without the prefix, or an empty string for other classes.
+		/// </summary>
+		internal static string WrappedName(string type)
+		{
+			string name = type.Substring(type.LastIndexOf('.') + 1);
+			int prefix = name.TakeWhile(char.IsLower).Count();
+			return prefix > 0 && prefix <= 3 ? name.Substring(prefix) : "";
+		}
+
 		/// <summary>Ready-made composite controls also derive from boxes, but they are not empty containers.</summary>
 		private static string Kind(XmlElement widget)
 		{
@@ -59,7 +70,7 @@ namespace GtkSharpSteticDesigner.Core
 				return "Bin";
 			if(type.StartsWith("Gtk."))
 				return type.Substring(4);
-			string kind = type.StartsWith("Sample.Widgets.x") ? type.Substring("Sample.Widgets.x".Length) : "";
+			string kind = WrappedName(type);
 			if(IsKnown(kind) || !Children(widget).Any())
 				return kind;
 			// A container of another library is seen by its contents

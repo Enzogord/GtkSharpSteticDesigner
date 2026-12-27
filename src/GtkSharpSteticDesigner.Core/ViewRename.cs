@@ -64,7 +64,7 @@ namespace GtkSharpSteticDesigner.Core
 				changes.Add(found, path => false);
 				changes.NewErrors = found.NewErrors;
 				if(found.ViewModel.Length > 0)
-					changes.Warnings.Add("Some MVVM libraries can find this view by its name for " + found.ViewModel + ". If the program relies on that and does not register the view, the view model has to be renamed too, or the view will not be found.");
+					changes.Warnings.Add("There is a view model with a matching name, " + found.ViewModel + ". If the program finds views for view models by their names, the view model has to be renamed too, or the view will not be found.");
 				foreach(var file in steticFiles) {
 					var edits = SteticDocument.RenameView(SourceFile.Read(file).Text, file == steticFile, Id, NewId);
 					if(edits.Count > 0)
