@@ -87,7 +87,7 @@ Starting from an IDE:
 
 The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, with the installed GTK# 2.12.45. It does not create classes of the project itself; nested views are drawn from their markup.
 
-The icon of the program is `src/GtkSharpSteticDesigner.App/Icon/app.ico`. It is drawn by `make-icon.ps1` next to it and does not use the GTK logo, which is a trademark of the GNOME Foundation.
+The icon of the program is `src/GtkSharpSteticDesigner.App/Icon/app.ico`. It does not use the GTK logo, which is a trademark of the GNOME Foundation.
 
 ## Agents
 
