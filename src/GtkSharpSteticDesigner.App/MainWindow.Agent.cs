@@ -28,6 +28,12 @@ namespace GtkSharpSteticDesigner.App
 			Closed += (s, e) => agentPipe.Dispose();
 		}
 
+		private void OnProjectIcons(object sender, RoutedEventArgs e)
+		{
+			if(model.SteticFile != null)
+				new ProjectIconsWindow(model) { Owner = this }.ShowDialog();
+		}
+
 		private void OnConnectAgent(object sender, RoutedEventArgs e) => new AgentDialog(new AgentServer(), model) { Owner = this }.ShowDialog();
 
 		private void ShowAgent()

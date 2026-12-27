@@ -265,6 +265,7 @@
         <MenuItem x:Name="RedoItem" Command="Redo" Header="_Redo" InputGestureText="Ctrl+Y" />
       </MenuItem>
       <MenuItem Header="_Tools">
+        <MenuItem x:Name="IconsItem" Header="Project _icons..." Click="OnProjectIcons" ToolTip="The icons the project registers under names of its own" />
         <MenuItem Header="Code _editor..." Click="OnChooseEditor" ToolTip="The program that opens the methods of event handlers" />
         <MenuItem x:Name="AgentItem" Header="_Connect agent..." Click="OnConnectAgent" ToolTip="Let Claude Code or another agent see and change the views opened here" />
       </MenuItem>
