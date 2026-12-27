@@ -95,6 +95,21 @@ namespace GtkSharpSteticDesigner.App
 			return place;
 		}
 
+		/// <summary>The hand written code of a view. Null and an error if it is not found.</summary>
+		public async Task<HandlerPlace> FindClassAsync(ViewItem item)
+		{
+			string file = item.Project.SteticFile, id = item.Id;
+			try {
+				var place = await Task.Run(() => EventHandlers.FindClass(file, id));
+				if(place == null)
+					Fail("The class " + id + " is not found in the code of the project");
+				return place;
+			} catch(Exception ex) when(ex is EditException || ex is System.Xml.XmlException || IsFileProblem(ex)) {
+				Fail(ex.Message);
+				return null;
+			}
+		}
+
 		/// <summary>Marks the events whose method is not in the code. The files are read in the background.</summary>
 		private async void MarkHandlers()
 		{

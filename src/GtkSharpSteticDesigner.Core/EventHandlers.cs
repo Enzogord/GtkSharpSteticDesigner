@@ -49,6 +49,30 @@ namespace GtkSharpSteticDesigner.Core
 		}
 
 		/// <summary>
+		/// The hand written file of the class of a view and the line of its declaration, null if the project has none. A file named after the class is preferred.
+		/// </summary>
+		public static HandlerPlace FindClass(string steticFile, string id)
+		{
+			string project = ProjectResources.FindProjectFile(steticFile);
+			if(project == null)
+				return null;
+			string own = id.Substring(id.LastIndexOf('.') + 1), space = id.Substring(0, Math.Max(0, id.LastIndexOf('.')));
+			var declaration = new Regex(@"^[^\r\n/]*\bclass\s+" + Regex.Escape(own) + @"\b", RegexOptions.Multiline);
+			var inSpace = new Regex(@"\bnamespace\s+" + Regex.Escape(space) + @"\b(?!\.)");
+			var files = new CodeProject(project).Files.Where(f => !Path.GetFileName(Path.GetDirectoryName(f)).Equals("gtk-gui", StringComparison.OrdinalIgnoreCase)).ToList();
+			// Most classes are in files of their names, the rest of the project is read only for the others
+			foreach(var group in files.GroupBy(f => Path.GetFileNameWithoutExtension(f).Equals(own, StringComparison.OrdinalIgnoreCase)).OrderByDescending(g => g.Key)) {
+				foreach(var file in group.OrderBy(f => f.Length)) {
+					string text = SourceFile.Read(file).Text;
+					var match = declaration.Match(text);
+					if(match.Success && (space.Length == 0 || inSpace.IsMatch(text)))
+						return new HandlerPlace { Name = own, Path = file, Line = text.Take(match.Index).Count(c => c == '\n') + 1 };
+				}
+			}
+			return null;
+		}
+
+		/// <summary>
 		/// The names that have no method in the files of the class and of its base classes, as far as the text tells. It is quick and does not start the compiler.
 		/// </summary>
 		public static IReadOnlyList<string> FindWithoutMethod(string steticFile, string id, IEnumerable<string> names)

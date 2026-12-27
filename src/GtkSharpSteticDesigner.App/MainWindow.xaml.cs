@@ -796,9 +796,16 @@ namespace GtkSharpSteticDesigner.App
 			int count = menuUpdates.Count;
 			UpdateSelectedItem.Header = count == 0 ? "Update the code" : "Update the code (" + count + ")...";
 			UpdateSelectedItem.IsEnabled = count > 0;
+			OpenCodeItem.IsEnabled = menuView != null;
 			RenameViewItem.IsEnabled = menuView != null;
 			DeleteViewItem.IsEnabled = menuView != null;
 			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);
+		}
+
+		private async void OnOpenCode(object sender, RoutedEventArgs e)
+		{
+			if(menuView != null && await model.FindClassAsync(menuView) is GtkSharpSteticDesigner.Core.HandlerPlace place)
+				OpenInEditor(place);
 		}
 
 		private void OnOpenLocation(object sender, RoutedEventArgs e)

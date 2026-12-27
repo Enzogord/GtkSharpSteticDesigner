@@ -1266,6 +1266,26 @@ namespace GtkSharpSteticDesigner.Tests
 					Assert.That(shown.Last(), Is.EqualTo(File.Exists(item.CodeFile) ? "/select,\"" + item.CodeFile + "\"" : "\"" + Path.GetDirectoryName(item.CodeFile) + "\""));
 					Assert.That(Path.GetFileName(item.CodeFile), Is.EqualTo(item.Id + ".cs"));
 				}
+				// The editor gets the hand written class, not the generated file
+				var started = new List<string>();
+				window.StartEditor = (program, arguments) => started.Add(program);
+				string app = Path.Combine(temp.Root, @"App\App.csproj");
+				File.WriteAllText(app, File.ReadAllText(app).Replace("</ItemGroup>", "<Compile Include=\"First.cs\" /><Compile Include=\"gtk-gui\\App.First.cs\" /></ItemGroup>"));
+				File.WriteAllText(Path.Combine(temp.Root, @"App\First.cs"), "namespace App\r\n{\r\n\t// class First in a comment\r\n\tpublic partial class First : Gtk.Bin\r\n\t{\r\n\t}\r\n}\r\n");
+				var view = opened.ViewItems.Single(i => i.Id == "App.First");
+				var place = GtkSharpSteticDesigner.Core.EventHandlers.FindClass(view.Project.SteticFile, view.Id);
+				Assert.That(place.Path, Does.EndWith("First.cs").And.Not.Contains("gtk-gui"));
+				Assert.That(File.ReadAllLines(place.Path)[place.Line - 1], Does.Contain("partial class First"));
+				var target = (UIElement)window.ViewList.ItemContainerGenerator.ContainerFromItem(view);
+				target.RaiseEvent((System.Windows.Controls.ContextMenuEventArgs)Activator.CreateInstance(typeof(System.Windows.Controls.ContextMenuEventArgs),
+					System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, new object[] { target, true }, null));
+				Assert.That(window.OpenCodeItem.IsEnabled);
+				window.OpenCodeItem.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+				var waiting = Stopwatch.StartNew();
+				while(started.Count == 0 && waiting.ElapsedMilliseconds < 10000)
+					WindowPicture.Wait(Task.Delay(100));
+				Assert.That(started, Is.EqualTo(new[] { place.Path }), "without a chosen editor the file is opened by its program");
+
 				Assert.That(shown.Any(s => s.StartsWith("/select,")) && shown.Any(s => s.StartsWith("\"")), "a view without a code file shows its folder: " + string.Join(" ", shown));
 
 				window.MismatchFilter.IsChecked = true;

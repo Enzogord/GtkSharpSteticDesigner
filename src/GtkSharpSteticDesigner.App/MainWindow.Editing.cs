@@ -368,8 +368,12 @@ namespace GtkSharpSteticDesigner.App
 		internal async System.Threading.Tasks.Task GoToHandlerAsync(DetailRow row)
 		{
 			var place = await model.FindHandlerAsync(row);
-			if(place == null || place.Path.Length == 0)
-				return;
+			if(place != null && place.Path.Length > 0)
+				OpenInEditor(place);
+		}
+
+		private void OpenInEditor(HandlerPlace place)
+		{
 			var command = EditorCommand.For(settings.EditorCommand, place.Path, place.Line);
 			try {
 				StartEditor(command.Item1, command.Item2);

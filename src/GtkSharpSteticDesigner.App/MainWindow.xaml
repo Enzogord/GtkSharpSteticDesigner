@@ -400,6 +400,7 @@
               <MenuItem x:Name="RenameViewItem" Header="Rename..." InputGestureText="F2" Click="OnRenameView" ToolTip="Rename the class together with its files, the markup and the code that uses it" />
               <MenuItem x:Name="DeleteViewItem" Header="Delete..." Click="OnDeleteView" ToolTip="Delete the class, its files and its markup if nothing uses it" />
               <Separator />
+              <MenuItem x:Name="OpenCodeItem" Header="Open the code in the editor" Click="OnOpenCode" ToolTip="The class of the view in the editor chosen in Tools" />
               <MenuItem x:Name="OpenLocationItem" Header="Open the code file location" Click="OnOpenLocation" />
               <Separator />
               <MenuItem x:Name="UpdateSelectedItem" Header="Update the code" Click="OnUpdateSelected" ToolTip="Write the code files of the selected views again from the markup" />
