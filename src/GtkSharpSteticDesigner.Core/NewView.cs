@@ -168,6 +168,13 @@ namespace GtkSharpSteticDesigner.Core
 			var items = added.Count == 0 ? null : ProjectText.WithItems(project.ProjectFile, "Compile", added, all => ProjectClasses.PlaceAfter(all, Folder));
 			string classText = Encoding.UTF8.GetString(old).Contains("\r\n") ? ClassText.Replace("\n", "\r\n") : ClassText;
 
+			// The first widget or the first stock icon of a project needs a helper class in generated.cs
+			string shared = Path.Combine(Path.GetDirectoryName(project.SteticFile), SteticProject.SharedFile);
+			string sharedCode = SharedCodeGenerator.Generate(SteticDocument.Parse(markup), catalog.Settings);
+			byte[] oldShared = File.Exists(shared) && SharedCodeGenerator.Generate(document, catalog.Settings) != sharedCode ? File.ReadAllBytes(shared) : null;
+			if(oldShared != null && Encoding.UTF8.GetString(oldShared).Contains("\r\n"))
+				sharedCode = sharedCode.Replace("\n", "\r\n");
+
 			var undo = new Stack<Action>();
 			try {
 				var missing = new Stack<string>();
@@ -187,6 +194,10 @@ namespace GtkSharpSteticDesigner.Core
 				if(items != null) {
 					SafeFile.Write(project.ProjectFile, items);
 					undo.Push(() => SafeFile.Write(project.ProjectFile, old));
+				}
+				if(oldShared != null) {
+					SafeFile.Write(shared, new UTF8Encoding(false).GetBytes(sharedCode));
+					undo.Push(() => SafeFile.Write(shared, oldShared));
 				}
 				SafeFile.Write(project.SteticFile, markup);
 			} catch {
