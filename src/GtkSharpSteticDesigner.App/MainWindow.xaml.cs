@@ -312,8 +312,12 @@ namespace GtkSharpSteticDesigner.App
 			image.StreamSource = new MemoryStream(picture.Png);
 			image.EndInit();
 			PictureImage.Source = image;
-			Canvas.Width = picture.Width;
-			Canvas.Height = picture.Height;
+			Canvas.Width = picture.ImageWidth;
+			Canvas.Height = picture.ImageHeight;
+			// The edges of the picture are not those of the view while a menu reaches beyond it
+			if(picture.ImageWidth != picture.Width || picture.ImageHeight != picture.Height)
+				foreach(var edge in new[] { ResizeRight, ResizeBottom, ResizeCorner })
+					edge.Visibility = Visibility.Collapsed;
 		}
 
 		private void OnCenterTab(object sender, SelectionChangedEventArgs e)
@@ -497,6 +501,14 @@ namespace GtkSharpSteticDesigner.App
 			var id = model.Picture?.ElementAt(point.X, point.Y);
 			if(id == null)
 				return;
+			if(BarItem.MenuOfNewItem(id) is string parent) {
+				// "New item" of an open menu: like "New button", a double click adds
+				if(e.ClickCount == 2)
+					await model.AddToMenuAsync(parent);
+				else
+					await model.SelectAsync(parent);
+				return;
+			}
 			var selected = model.SelectAsync(id);
 			// The first click has already selected the element
 			if(e.ClickCount == 2 && model.Selected?.IsNewButton == true)

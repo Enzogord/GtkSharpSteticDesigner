@@ -80,6 +80,8 @@ namespace GtkSharpSteticDesigner.Core
 		public string Error = "";
 		public byte[] Png = new byte[0];
 		public int Width, Height;
+		/// <summary>The size of the picture itself. An open menu can reach beyond the view.</summary>
+		public int ImageWidth, ImageHeight;
 		/// <summary>The view cannot be drawn smaller than this, its contents would not fit.</summary>
 		public int MinWidth, MinHeight;
 		/// <summary>Visible elements: outer ones first, then nested ones.</summary>
@@ -96,6 +98,8 @@ namespace GtkSharpSteticDesigner.Core
 			writer.Write(Png);
 			writer.Write(Width);
 			writer.Write(Height);
+			writer.Write(ImageWidth);
+			writer.Write(ImageHeight);
 			writer.Write(MinWidth);
 			writer.Write(MinHeight);
 			writer.Write(Elements.Count);
@@ -129,6 +133,8 @@ namespace GtkSharpSteticDesigner.Core
 			result.Png = reader.ReadBytes(reader.ReadInt32());
 			result.Width = reader.ReadInt32();
 			result.Height = reader.ReadInt32();
+			result.ImageWidth = reader.ReadInt32();
+			result.ImageHeight = reader.ReadInt32();
 			result.MinWidth = reader.ReadInt32();
 			result.MinHeight = reader.ReadInt32();
 			for(int i = reader.ReadInt32(); i > 0; i--)

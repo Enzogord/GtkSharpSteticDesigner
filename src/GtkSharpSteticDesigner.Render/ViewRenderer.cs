@@ -85,11 +85,14 @@ namespace GtkSharpSteticDesigner.Render
 				if(handle == IntPtr.Zero)
 					return new RenderResult { Error = "GTK did not return a picture", Problems = problems };
 				using(var picture = new Gdk.Pixbuf(handle)) {
-					return new RenderResult {
-						Png = picture.SaveToBuffer("png"), Width = picture.Width, Height = picture.Height, MinWidth = natural.Width, MinHeight = natural.Height,
-						Elements = elements.Select(e => Bounds(e.Key, e.Value, window)).Where(b => b.Width > 0).ToList(),
-						Problems = problems.Distinct().ToList()
-					};
+					var bounds = elements.Select(e => Bounds(e.Key, e.Value, window)).Where(b => b.Width > 0).ToList();
+					using(var shown = OpenMenus(view, request.Reveal, picture, bounds)) {
+						var image = shown ?? picture;
+						return new RenderResult {
+							Png = image.SaveToBuffer("png"), Width = picture.Width, Height = picture.Height, ImageWidth = image.Width, ImageHeight = image.Height,
+							MinWidth = natural.Width, MinHeight = natural.Height, Elements = bounds, Problems = problems.Distinct().ToList()
+						};
+					}
 				}
 			} finally {
 				window.Destroy();
@@ -203,6 +206,101 @@ namespace GtkSharpSteticDesigner.Render
 					notebook.CurrentPage = notebook.PageNum(widget);
 			}
 		}
+
+		#region Open menus
+
+		/// <summary>
+		/// Draws the menus on the way to the selected item over the picture, like the designer of MonoDevelop: the popups of GTK cannot be a part of
+		/// a picture, so each is a vertical menu bar in a frame. Adds the places of their items to the bounds. Null if no menu is open.
+		/// </summary>
+		private Gdk.Pixbuf OpenMenus(XmlElement view, string selected, Gdk.Pixbuf picture, List<ElementBounds> bounds)
+		{
+			if(!BarItem.IsItem(selected))
+				return null;
+			string barId = BarItem.BarOf(selected);
+			var bar = view.SelectNodes("descendant::widget").OfType<XmlElement>().FirstOrDefault(w => w.GetAttribute("id") == barId);
+			if(bar == null || !BarItem.IsMenuBar(bar))
+				return null;
+			Gdk.Pixbuf result = null;
+			var items = BarItem.Of(bar);
+			string id = barId + "#";
+			var path = (BarItem.MenuOfNewItem(selected) ?? selected).Substring(id.Length).Split('.');
+			for(int level = 0; level < path.Length; level++) {
+				if(!int.TryParse(path[level], out int index) || index >= items.Count || items[index].IsSeparator)
+					break;
+				var item = items[index];
+				// An empty submenu is opened only from the bar itself, deeper an item without a submenu is just an item
+				if(level > 0 && item.Children.Count == 0)
+					break;
+				var anchor = bounds.FirstOrDefault(b => b.Id == item.Id);
+				if(anchor.Width == 0)
+					break;
+				result = OpenMenu(item, level == 0 ? anchor.X : anchor.X + anchor.Width, level == 0 ? anchor.Y + anchor.Height : anchor.Y, result ?? picture, result, bounds);
+				items = item.Children;
+			}
+			return result;
+		}
+
+		private Gdk.Pixbuf OpenMenu(BarItem parent, int x, int y, Gdk.Pixbuf picture, Gdk.Pixbuf previous, List<ElementBounds> bounds)
+		{
+			var menu = new Gtk.MenuBar { PackDirection = Gtk.PackDirection.Ttb };
+			var places = new List<KeyValuePair<string, Gtk.Widget>>();
+			foreach(var item in parent.Children) {
+				var widget = MenuItem(item);
+				places.Add(new KeyValuePair<string, Gtk.Widget>(item.Id, widget));
+				menu.Append(widget);
+			}
+			if(showEmpty || parent.Children.Count == 0) {
+				var place = new Gtk.MenuItem();
+				place.Add(new Gtk.Label { Markup = "<i><span foreground='#5F6B76'>New item</span></i>", Xalign = 0 });
+				places.Add(new KeyValuePair<string, Gtk.Widget>(BarItem.NewItemIn(parent.Id), place));
+				menu.Append(place);
+			}
+			var frame = new Gtk.Frame { ShadowType = Gtk.ShadowType.Out };
+			frame.Add(menu);
+			var window = new Gtk.Window(gtk_offscreen_window_new());
+			try {
+				window.Add(frame);
+				window.ShowAll();
+				Pump();
+				var handle = gtk_offscreen_window_get_pixbuf(window.Handle);
+				if(handle == IntPtr.Zero)
+					return previous;
+				using(var popup = new Gdk.Pixbuf(handle)) {
+					var canvas = new Gdk.Pixbuf(Gdk.Colorspace.Rgb, true, 8, Math.Max(picture.Width, x + popup.Width), Math.Max(picture.Height, y + popup.Height));
+					canvas.Fill(0);
+					picture.CopyArea(0, 0, picture.Width, picture.Height, canvas, 0, 0);
+					popup.CopyArea(0, 0, popup.Width, popup.Height, canvas, x, y);
+					foreach(var place in places) {
+						var found = Bounds(place.Key, place.Value, window);
+						if(found.Width == 0)
+							continue;
+						found.X += x;
+						found.Y += y;
+						bounds.Add(found);
+					}
+					previous?.Dispose();
+					return canvas;
+				}
+			} finally {
+				window.Destroy();
+			}
+		}
+
+		private Gtk.MenuItem MenuItem(BarItem item)
+		{
+			if(item.IsSeparator)
+				return new Gtk.SeparatorMenuItem();
+			var action = uiManager?.ActionGroups.Select(g => g.GetAction(item.ActionName)).FirstOrDefault(a => a != null);
+			// Actions of shared groups are not connected to the manager
+			var widget = action != null ? (Gtk.MenuItem)action.CreateMenuItem() : new Gtk.MenuItem(item.Action == null ? item.ActionName : Value(item.Action, "Label") ?? item.ActionName);
+			widget.Visible = true;
+			if(item.Children.Count > 0 && widget.Child is Gtk.Label label)
+				label.LabelProp += "   \u25B8";
+			return widget;
+		}
+
+		#endregion
 
 		#region Creating controls
 

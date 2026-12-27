@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using System.Xml;
 using NUnit.Framework;
@@ -72,10 +73,26 @@ namespace GtkSharpSteticDesigner.Tests
 					Assert.That(await model.AddToBarAsync(false, false), Is.True, model.Error);
 					Assert.That(model.Picture.Elements.Select(e => e.Id), Has.Some.EqualTo(menubar + "#0"));
 					await model.SelectAsync(menubar + "#0");
-					Assert.That(await model.AddToBarAsync(false, true), Is.True, model.Error);
+					Assert.That(model.Picture.Elements.Select(e => e.Id), Has.Some.EqualTo(menubar + "#0+"), "an empty menu is open with a place for an item");
+					Assert.That(await model.AddToMenuAsync(menubar + "#0"), Is.True, model.Error);
 					Assert.That(model.Root.All().Select(n => n.Id), Has.Some.EqualTo(menubar + "#0.0"));
-					Assert.That(model.SelectedActionGroups.Single().Actions.Count, Is.EqualTo(2));
+					await model.SelectAsync(menubar + "#0");
+					var item = model.Picture.Elements.Single(e => e.Id == menubar + "#0.0");
+					var top = model.Picture.Elements.Single(e => e.Id == menubar + "#0");
+					Assert.That(item.Y, Is.GreaterThanOrEqualTo(top.Y + top.Height), "the menu opens below its name");
+					Assert.That(model.Picture.ElementAt(item.X + 2, item.Y + 2), Is.EqualTo(menubar + "#0.0"));
+					await model.SelectAsync(menubar + "#0.0");
+					Assert.That(await model.AddToBarAsync(true), Is.True, model.Error);
+					await model.SelectAsync(menubar + "#0.0");
+					Assert.That(await model.AddToBarAsync(false, true), Is.True, model.Error);
+					Assert.That(model.Picture.Elements.Single(e => e.Id == menubar + "#0.0.0").X, Is.GreaterThan(item.X), "a submenu opens to the side");
+					var shown = System.Environment.GetEnvironmentVariable("MENU_PICTURE");
+					if(shown != null)
+						File.WriteAllBytes(shown, model.Picture.Png);
+					Assert.That(model.SelectedActionGroups.Single().Actions.Count, Is.EqualTo(3));
 					Assert.That(model.Details.Single(d => d.Name == "ActionGroup").Value, Is.EqualTo("Default"));
+					await model.SelectAsync("box");
+					Assert.That(model.Picture.Elements.Select(e => e.Id), Has.None.Contains("#0."), "another selection closes the menu");
 				}
 			}
 		}

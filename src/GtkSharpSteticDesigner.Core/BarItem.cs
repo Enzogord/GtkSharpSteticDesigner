@@ -31,6 +31,10 @@ namespace GtkSharpSteticDesigner.Core
 		private string Kind => Action?.Value("Type");
 
 		public static bool IsItem(string id) => id != null && id.Contains("#");
+		/// <summary>The place in an open menu that adds an item to the submenu of this one. It is only on the picture.</summary>
+		public static string NewItemIn(string id) => id + "+";
+		/// <summary>The item whose submenu gets the new item, null if the name is not such a place.</summary>
+		public static string MenuOfNewItem(string id) => IsItem(id) && id.EndsWith("+") ? id.Substring(0, id.Length - 1) : null;
 		public static string BarOf(string id) => id.Substring(0, id.IndexOf('#'));
 
 		/// <summary>The list of the items of a toolbar or a menu bar, null for other elements.</summary>

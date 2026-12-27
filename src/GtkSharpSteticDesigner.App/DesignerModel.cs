@@ -891,6 +891,8 @@ namespace GtkSharpSteticDesigner.App
 			var node = Root?.All().FirstOrDefault(n => n.Id == id);
 			if(node == null || node == Selected)
 				return;
+			// The picture shows the menus on the way to the selected item
+			bool menus = Selected?.Item != null || node.Item != null;
 			Selected = node;
 			Changed(nameof(Selected));
 			Changed(nameof(CanEditSelected));
@@ -900,7 +902,7 @@ namespace GtkSharpSteticDesigner.App
 			Changed(nameof(SelectionBounds));
 			var known = node.IsEmpty || node.Item != null ? Task.CompletedTask : LoadDefaultsAsync(project, node.Type);
 			// The tab is switched even when its label is selected: the label itself is always visible
-			if(SelectionBounds == null || (node.Markup?.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
+			if(menus || SelectionBounds == null || (node.Markup?.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
 				await DrawAsync(++version);
 			await known;
 		}
@@ -1942,6 +1944,9 @@ namespace GtkSharpSteticDesigner.App
 		public IReadOnlyList<ViewEditor.ActionGroup> SelectedActionGroups =>
 			!CanAddToBar || CurrentView == null || ready == null ? new ViewEditor.ActionGroup[0]
 				: (project.Editors.TryGetValue(CurrentView, out var editor) ? editor : new ViewEditor(document, document.FindView(CurrentView), ready.Catalog, ready.Conventions)).ActionGroups();
+
+		/// <summary>A new item at the end of the submenu, which becomes selected.</summary>
+		public Task<bool> AddToMenuAsync(string parent) => EditAsync(e => e.AddBarItem(parent, false, true));
 
 		public Task<bool> AddToBarAsync(bool isSeparator, bool inside, string action = null)
 		{
