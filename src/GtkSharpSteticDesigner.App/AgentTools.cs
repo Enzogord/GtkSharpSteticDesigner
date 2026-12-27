@@ -17,7 +17,7 @@ namespace GtkSharpSteticDesigner.App
 	}
 
 	/// <summary>Runs the calls of an agent. The names and the arguments are described for the agent in ToolList of stetic-mcp. Used in the thread of the window.</summary>
-	internal sealed class AgentTools
+	internal sealed partial class AgentTools
 	{
 		private const int MaxText = 60000;
 		private readonly DesignerModel model;
@@ -45,14 +45,17 @@ namespace GtkSharpSteticDesigner.App
 		{
 			switch(tool) {
 				case "get_status": return Text(Status());
-				case "list_views": return Text(Views(a.Text("search", ""), a.Flag("unsaved")));
+				case "list_views":
+					await model.FreshMarksAsync();
+					return Text(Views(a.Text("search", ""), a.Flag("unsaved")));
+				case "list_icons": return Text(await model.IconsForAgentAsync(a.Text("view"), a.Text("search", "")));
 				case "get_structure": return Text(Structure(a.Text("view")));
 				case "get_properties": return Text(await PropertiesAsync(a.Text("view"), a.Text("element", ""), a.Flag("all")));
 				case "get_markup": return Text(MarkupOf(a.Text("view"), a.Text("element", ""), a.Flag("changes")));
 				case "get_code": return Text(await CodeAsync(a.Text("view"), a.Flag("changes")));
-				case "get_picture": return await PictureAsync(a.Text("view"), a.Text("element", ""), a.Flag("hidden"), a.Flag("empty_slots"));
+				case "get_picture": return await PictureAsync(a.Text("view"), a.Text("element", ""), a.Flag("hidden"), a.Flag("empty_slots"), PreviewSet(a.Text("data", "")));
 				case "list_controls": return Text(await ControlsAsync(a.Text("view"), a.Text("search", "")));
-				case "show_view": return Text(await ShowAsync(a.Text("view"), a.Text("element", "")));
+				case "show_view": return Text(await ShowAsync(a.Text("view"), a.Text("element", ""), PreviewSet(a.Text("preview", ""))));
 			}
 			if(IsUserAsked())
 				throw new EditException("Nothing is changed: the designer is waiting for the user to answer a question. Repeat the call later");
@@ -62,6 +65,13 @@ namespace GtkSharpSteticDesigner.App
 				case "undo_task":
 					await model.UndoForAgentAsync(a.Text("view"));
 					return Text("The last task is undone");
+				case "redo_task":
+					await model.RedoForAgentAsync(a.Text("view"));
+					return Text("The undone task is made again");
+				case "update_code": return Text(string.Join("\n", await model.UpdateCodeForAgentAsync(a.Names("views"))));
+				case "rename_view": return Text(await model.RenameForAgentAsync(a.Text("view"), a.Text("new_name", ""), a.Has("namespace") ? a.Text("namespace") : null));
+				case "delete_view": return Text(await model.DeleteForAgentAsync(a.Text("view")));
+				case "edit_icons": return Text(await model.EditIconsForAgentAsync(a.Text("view"), a.Text("action"), name => a.Text(name, "")));
 				case "save": return Text("Saved: " + string.Join(", ", await model.SaveForAgentAsync()));
 				default: throw new EditException("Unknown tool " + tool);
 			}
@@ -116,7 +126,8 @@ namespace GtkSharpSteticDesigner.App
 				return Status();
 			var parts = search.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 			var found = model.Projects.SelectMany(p => p.Items).Where(i => (!unsaved || i.IsModified) && parts.All(s => i.Id.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
-			return found.Count == 0 ? "No views found" : string.Join("\n", found.Select(i => i.Id + " (" + i.Project.Name + ")" + (i.IsModified ? " unsaved" : "") + (i.IsMismatched ? " code differs from markup" : "")));
+			return found.Count == 0 ? "No views found" : string.Join("\n", found.Select(i => i.Id + " (" + i.Project.Name + ")" + (i.IsModified ? " unsaved" : "") + (i.IsMismatched ? " code differs from markup" : "")
+				+ (i.Git == GitState.None ? "" : " git: " + i.Git.ToString().ToLowerInvariant())));
 		}
 
 		private string Structure(string name)
@@ -214,12 +225,18 @@ namespace GtkSharpSteticDesigner.App
 			return text.ToString();
 		}
 
-		private async Task<AgentAnswer> PictureAsync(string name, string element, bool hidden, bool empty)
+		private static string PreviewSet(string name)
+		{
+			var sets = new Dictionary<string, string> { [""] = "", ["usual"] = PreviewSets.Usual, ["long"] = PreviewSets.LongTexts, ["empty"] = PreviewSets.Empty, ["everything"] = PreviewSets.Everything };
+			return sets.TryGetValue(name, out var set) ? set : throw new EditException("The data is usual, long, empty or everything");
+		}
+
+		private async Task<AgentAnswer> PictureAsync(string name, string element, bool hidden, bool empty, string preview)
 		{
 			var view = model.FindForAgent(name).Item2;
 			if(element.Length > 0)
 				Node(view, element);
-			var picture = await model.DrawForAgentAsync(name, element, hidden, empty);
+			var picture = await model.DrawForAgentAsync(name, element, hidden, empty, preview);
 			if(picture.Error.Length > 0 || picture.Png.Length == 0)
 				throw new EditException("The view cannot be drawn: " + picture.Error);
 			var text = view.Id + ", " + picture.Width + "x" + picture.Height;
@@ -238,7 +255,10 @@ namespace GtkSharpSteticDesigner.App
 			return found.Count == 0 ? "No controls found" : string.Join("\n", found.Take(limit)) + (found.Count > limit ? "\n... " + (found.Count - limit) + " more, narrow the search" : "");
 		}
 
-		private async Task<string> ShowAsync(string name, string element)
+		/// <summary>Where the windows of previews appear, tests put them off the screen.</summary>
+		internal int PreviewLeft { get; set; } = int.MinValue;
+
+		private async Task<string> ShowAsync(string name, string element, string preview)
 		{
 			var found = model.FindForAgent(name);
 			if(element.Length > 0)
@@ -247,7 +267,12 @@ namespace GtkSharpSteticDesigner.App
 				await model.ShowAsync(found.Item2.Id);
 			if(element.Length > 0)
 				await model.SelectAsync(element);
-			return "The user sees " + found.Item2.Id + (element.Length > 0 ? ", " + element + " is selected" : "");
+			if(preview.Length > 0) {
+				await model.PreviewAsync(preview, PreviewLeft);
+				if(!model.IsPreviewShown)
+					throw new EditException("The preview was not shown: " + model.Error);
+			}
+			return (preview.Length > 0 ? "A preview window is open. " : "") + "The user sees " + found.Item2.Id + (element.Length > 0 ? ", " + element + " is selected" : "");
 		}
 
 		#endregion
@@ -270,7 +295,8 @@ namespace GtkSharpSteticDesigner.App
 				foreach(var operation in operations) {
 					string kind = operation.Text("op", "?");
 					try {
-						string id = Apply(editor, kind, operation, defaults, (element, group, name, value) => Check(editor, tools, element, group, name, value));
+						string id = Apply(editor, kind, operation, defaults, (element, group, name, value) => Check(editor, tools, element, group, name, value),
+							(from, element) => from.Length == 0 ? editor.Copy(element) : CopyFrom(from, element, tools));
 						operation.CheckUsed();
 						if(id != null)
 							done.Add((done.Count + 1) + ". " + kind + ": " + id);
@@ -283,6 +309,12 @@ namespace GtkSharpSteticDesigner.App
 				return done;
 			});
 			return string.Join("\n", results) + "\nThe edits are not saved yet. The user undoes the task in one step";
+		}
+
+		private string CopyFrom(string view, string element, Tools tools)
+		{
+			var found = model.FindForAgent(view);
+			return new ViewEditor(found.Item1.Document, found.Item2, tools.Catalog, tools.Conventions).Copy(element);
 		}
 
 		/// <summary>The editor trusts the names and the values of the property editor of the window, but an agent can be mistaken.</summary>
@@ -302,7 +334,7 @@ namespace GtkSharpSteticDesigner.App
 		}
 
 		/// <summary>Returns the name of the element the operation has created or renamed.</summary>
-		private static string Apply(ViewEditor editor, string kind, Arguments a, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> defaults, Action<string, PropertyGroup, string, string> check)
+		private static string Apply(ViewEditor editor, string kind, Arguments a, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> defaults, Action<string, PropertyGroup, string, string> check, Func<string, string, string> copy)
 		{
 			string Named(string id)
 			{
@@ -313,6 +345,7 @@ namespace GtkSharpSteticDesigner.App
 				return BarItem.IsItem(id) ? id : name;
 			}
 			switch(kind) {
+				case "copy": return Named(editor.Paste(copy(a.Text("from", ""), a.Text("element")), a.Text("target"), a.Place()));
 				case "add": return Named(editor.Add(a.Text("type"), a.Text("target"), a.Place()));
 				case "add_toolbar_button": return Named(editor.AddBarItem(a.Text("target"), false));
 				case "add_toolbar_separator": return editor.AddBarItem(a.Text("target"), true);
@@ -410,6 +443,13 @@ namespace GtkSharpSteticDesigner.App
 			public IReadOnlyList<Arguments> List(string name) =>
 				Has(name) && values[name] is System.Collections.IEnumerable list && !(values[name] is string) && list.Cast<object>().All(i => i is IDictionary<string, object>)
 					? list.Cast<IDictionary<string, object>>().Select(i => new Arguments(i)).ToList() : throw new EditException("the argument " + name + " must be a list of objects");
+
+			public IReadOnlyList<string> Names(string name)
+			{
+				used.Add(name);
+				return Has(name) && values[name] is System.Collections.IEnumerable list && !(values[name] is string) && list.Cast<object>().Any() && list.Cast<object>().All(i => i is string)
+					? list.Cast<string>().ToList() : throw new EditException("the argument " + name + " must be a list of names");
+			}
 
 			public void CheckUsed()
 			{

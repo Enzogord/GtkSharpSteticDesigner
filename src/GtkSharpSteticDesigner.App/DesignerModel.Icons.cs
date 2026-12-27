@@ -13,9 +13,10 @@ namespace GtkSharpSteticDesigner.App
 		public IReadOnlyList<ProjectIcon> ProjectIconList => project == null ? new ProjectIcon[0] : ProjectIcons.List(document);
 
 		/// <summary>Writes a change of the icons into gui.stetic and generated.cs. Unsaved changes of views stay unsaved.</summary>
-		public async Task ChangeIconsAsync(ChangeSet changes)
+		public Task ChangeIconsAsync(ChangeSet changes) => ChangeIconsAsync(project, changes);
+
+		private async Task ChangeIconsAsync(OpenedProject opened, ChangeSet changes)
 		{
-			var opened = project;
 			await writing.WaitAsync();
 			try {
 				var written = Task.Run(() => changes.Write());

@@ -108,7 +108,7 @@ namespace GtkSharpSteticDesigner.Tests
 				Assert.That(tool.Description, Is.Not.Empty);
 				Assert.That(tool.Required, Is.SubsetOf(tool.Arguments));
 			}
-			Assert.That(ToolList.All.Where(t => !t.IsReading).Select(t => t.Name), Is.EqualTo(new[] { "show_view", "edit_view", "create_view", "undo_task", "save" }));
+			Assert.That(ToolList.All.Where(t => !t.IsReading).Select(t => t.Name), Is.EqualTo(new[] { "show_view", "edit_view", "create_view", "undo_task", "redo_task", "edit_icons", "update_code", "rename_view", "delete_view", "save" }));
 		}
 	}
 

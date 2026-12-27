@@ -24,6 +24,8 @@ namespace GtkSharpSteticDesigner.App
 	public sealed partial class DesignerModel
 	{
 		private readonly HashSet<Tuple<OpenedProject, string>> agentViews = new HashSet<Tuple<OpenedProject, string>>();
+		/// <summary>The views as they were left by undo_task, for redo_task.</summary>
+		private readonly Dictionary<Tuple<OpenedProject, string>, Stack<string>> agentUndone = new Dictionary<Tuple<OpenedProject, string>, Stack<string>>();
 		private readonly List<AgentQuestion> agentQuestions = new List<AgentQuestion>();
 		private readonly Dictionary<object, string> agents = new Dictionary<object, string>();
 		private bool agentMaySave;
@@ -110,13 +112,14 @@ namespace GtkSharpSteticDesigner.App
 			return opened.Defaults.TryGetValue(type, out var known) ? known : null;
 		}
 
-		internal async Task<RenderResult> DrawForAgentAsync(string name, string reveal, bool hidden, bool empty)
+		/// <summary>With a preview set the view is filled with made up data.</summary>
+		internal async Task<RenderResult> DrawForAgentAsync(string name, string reveal, bool hidden, bool empty, string preview = "")
 		{
 			var opened = FindForAgent(name).Item1;
 			var tools = await ToolsForAgentAsync(opened);
 			var view = FindForAgent(name).Item2;
 			return await renderer.RenderAsync(new RenderRequest {
-				Libraries = tools.Libraries ?? new string[0], ChangedViews = ChangedViews(opened), SteticFile = opened.SteticFile, View = view.Id, Markup = view.Element.OuterXml, Reveal = reveal, ShowHidden = hidden, ShowEmpty = empty
+				Libraries = tools.Libraries ?? new string[0], ChangedViews = ChangedViews(opened), SteticFile = opened.SteticFile, View = view.Id, Markup = view.Element.OuterXml, Reveal = reveal, ShowHidden = hidden, ShowEmpty = empty, Preview = preview, PreviewPicture = preview.Length > 0
 			});
 		}
 
@@ -188,16 +191,176 @@ namespace GtkSharpSteticDesigner.App
 				throw new EditException("The last edit of " + found.Item2.Id + " was not made by an agent, or there are no edits. Only the user can undo it");
 			editor.IsHeld = false;
 			editor.Undo();
+			var key = Tuple.Create(found.Item1, found.Item2.Id);
+			if(!agentUndone.TryGetValue(key, out var undone))
+				agentUndone[key] = undone = new Stack<string>();
+			undone.Push(found.Item1.Document.FindView(found.Item2.Id).Element.OuterXml);
 			await ShowEditOfAgentAsync(found.Item1, found.Item2.Id);
 		}
 
-		internal const string PermissionText = "Let agents save changes and create views";
+		/// <summary>Makes again the task the agent has taken back, if the view has not been edited since then.</summary>
+		internal async Task RedoForAgentAsync(string name)
+		{
+			while(saving > 0)
+				await Task.Delay(20);
+			var found = FindForAgent(name);
+			if(!found.Item1.Editors.TryGetValue(found.Item2.Id, out var editor) || !editor.CanRedo
+				|| !agentUndone.TryGetValue(Tuple.Create(found.Item1, found.Item2.Id), out var undone) || undone.Count == 0 || undone.Peek() != found.Item2.Element.OuterXml)
+				throw new EditException("There is no undone task of yours in " + found.Item2.Id + ", or the view has been edited after the undo");
+			editor.IsHeld = false;
+			editor.Redo();
+			undone.Pop();
+			agentViews.Add(Tuple.Create(found.Item1, found.Item2.Id));
+			await ShowEditOfAgentAsync(found.Item1, found.Item2.Id);
+		}
+
+		private void CheckMayWrite(string what)
+		{
+			if(!AgentMaySave)
+				throw new EditException(what + " is not allowed, because it writes to disk at once. Ask the user to select \"" + PermissionText + "\" in Tools > Connect agent...");
+		}
+
+		/// <summary>The marks are a few seconds old otherwise.</summary>
+		internal async Task FreshMarksAsync()
+		{
+			// Without the snapshot of the code after opening there is nothing to compare with
+			await background;
+			while(marking)
+				await Task.Delay(20);
+			await RefreshMarksAsync();
+		}
+
+		/// <summary>The row of a view in the list.</summary>
+		private ViewItem ItemForAgent(string name)
+		{
+			var found = FindForAgent(name);
+			return found.Item1.Items.First(i => i.Id == found.Item2.Id);
+		}
+
+		/// <summary>Writes the code of views whose code files do not match the markup. Code that would lose something is left to the user.</summary>
+		internal async Task<IReadOnlyList<string>> UpdateCodeForAgentAsync(IEnumerable<string> names)
+		{
+			CheckMayWrite("Updating the code");
+			var items = names.Select(ItemForAgent).Distinct().ToList();
+			await FreshMarksAsync();
+			var updates = await PrepareUpdatesAsync(items);
+			if(updates.Count > 0 && !await UpdateCodeAsync(updates.Where(u => u.Losses.Count == 0).ToList()))
+				throw new EditException(Error);
+			return items.Select(item => {
+				var update = updates.FirstOrDefault(u => u.Id == item.Id && u.Project == item.Project);
+				if(item.IsModified)
+					return item.Id + ": not written, the view has unsaved changes, saving writes its code";
+				if(update == null)
+					return item.Id + (item.IsMismatched ? ": not written, " + item.Mismatch : ": the code already matches the markup");
+				return update.Losses.Count == 0 ? item.Id + ": written"
+					: item.Id + ": not written, it would remove code that is not in the markup, the user has to do it: " + string.Join("; ", update.Losses);
+			}).ToList();
+		}
+
+		internal async Task<string> RenameForAgentAsync(string name, string newName, string space)
+		{
+			CheckMayWrite("Renaming a view");
+			while(saving > 0)
+				await Task.Delay(20);
+			var item = ItemForAgent(name);
+			var rename = NewRename(item, newName.Length > 0 ? newName : item.Name, space);
+			if(rename.FindProblem(item.Project.Document) is string problem)
+				throw new EditException(problem);
+			void CheckSaved()
+			{
+				var unsaved = UnsavedForRename(item);
+				if(unsaved.Count > 0)
+					throw new EditException("Save the changes first: " + string.Join(", ", unsaved));
+			}
+			CheckSaved();
+			var changes = await FindRenameAsync(rename);
+			if(changes.NewErrors.Count > 0)
+				throw new EditException("Not renamed, the code would not compile:\n" + string.Join("\n", changes.NewErrors.Take(10)));
+			CheckMayWrite("Renaming a view");
+			bool isShown = project == item.Project && CurrentView == item.Id;
+			await RenameViewAsync(item, rename, changes);
+			if(isShown)
+				await ShowAsync(rename.NewId);
+			var lines = new List<string> { item.Id + " is now " + rename.NewId + ". Written to disk:" };
+			lines.AddRange(changes.Files.Where(f => f.IsChanged).Select(f => f.NewPath));
+			lines.AddRange(changes.Options.Select(o => "The old name is still in a text or comment in " + o.File.Path + ", line " + o.Line));
+			lines.AddRange(changes.Warnings);
+			return string.Join("\n", lines);
+		}
+
+		internal async Task<string> DeleteForAgentAsync(string name)
+		{
+			CheckMayWrite("Deleting a view");
+			while(saving > 0)
+				await Task.Delay(20);
+			var item = ItemForAgent(name);
+			var unsaved = UnsavedForRename(item);
+			if(unsaved.Count > 0)
+				throw new EditException("Save the changes first: " + string.Join(", ", unsaved));
+			var deletion = await FindDeletionAsync(item);
+			if(deletion.Usages.Count > 0)
+				throw new EditException(item.Id + " is used, so it cannot be deleted:\n" + string.Join("\n", deletion.Usages.Take(20)));
+			CheckMayWrite("Deleting a view");
+			await DeleteViewAsync(item, deletion);
+			var lines = new List<string> { item.Id + " is deleted, undo_task cannot bring it back. Deleted files:" };
+			lines.AddRange(deletion.Changes.Files.Where(f => f.IsDeleted).Select(f => f.Path));
+			lines.AddRange(deletion.Changes.Warnings);
+			return string.Join("\n", lines);
+		}
+
+		/// <summary>The icons of the project of a view: its own ones, its pictures and the stock ones.</summary>
+		internal async Task<string> IconsForAgentAsync(string name, string search)
+		{
+			var opened = FindForAgent(name).Item1;
+			var tools = await ToolsForAgentAsync(opened);
+			bool Matches(string text) => text.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
+			var lines = new List<string> { "Icons of the project, set as \"stock:<name> <size>\":" };
+			lines.AddRange(ProjectIcons.List(opened.Document).Where(i => Matches(i.Name)).Select(i => "  " + i.Name + " = " + i.Image));
+			var resources = await Task.Run(() => ProjectResources.Load(opened.SteticFile));
+			lines.Add("Pictures of the project, set as the value itself:");
+			lines.AddRange(resources == null ? new string[0] : resources.Images.Where(i => Matches(i.Name)).Select(i => "  " + i.Value).Take(100));
+			var drawn = await renderer.RenderAsync(new RenderRequest { SteticFile = opened.SteticFile, View = "", IconSize = "Menu", Libraries = tools.Libraries ?? new string[0] });
+			if(drawn.Error.Length > 0)
+				throw new EditException(drawn.Error);
+			lines.Add("Stock icons, set as \"stock:<name> <size>\" with a size Menu, SmallToolbar, LargeToolbar, Button, Dnd or Dialog:");
+			lines.Add("  " + string.Join(", ", drawn.Icons.Keys.Where(Matches).OrderBy(k => k, StringComparer.Ordinal)));
+			return string.Join("\n", lines);
+		}
+
+		internal async Task<string> EditIconsForAgentAsync(string view, string action, Func<string, string> argument)
+		{
+			CheckMayWrite("Changing the icons");
+			var opened = FindForAgent(view).Item1;
+			string file = opened.SteticFile;
+			if(action == "add_picture") {
+				string picture = argument("file");
+				if(!Path.IsPathRooted(picture) || !File.Exists(picture) || IconItem.Decode(() => File.ReadAllBytes(picture)) == null)
+					throw new EditException("Pass the full path of a picture file");
+				var resources = ProjectResources.Load(file) ?? throw new EditException("There is no csproj file next to the gtk-gui folder");
+				var added = resources.Add(picture, argument("folder").Trim().Length > 0 ? argument("folder").Trim() : "icons");
+				return "The picture is in " + Path.GetFileName(resources.ProjectFile) + " as " + added.Value + ". The program sees it after a build";
+			}
+			string name = argument("name");
+			if(action == "rename" || action == "delete") {
+				// The unsaved changes may use the icon too
+				var users = ProjectIcons.Users(opened.Document, name);
+				if(users.Count > 0)
+					throw new EditException("The icon " + name + " is used in " + string.Join(", ", users.Take(10)));
+			}
+			var changes = action == "add" ? ProjectIcons.Add(file, name, argument("image"))
+				: action == "rename" ? ProjectIcons.Rename(file, name, argument("new_name"))
+				: action == "delete" ? ProjectIcons.Delete(file, name)
+				: throw new EditException("the argument action must be add, rename, delete or add_picture");
+			await ChangeIconsAsync(opened, changes);
+			return "Written to disk: " + string.Join(", ", changes.Files.Where(f => f.IsChanged).Select(f => f.Path)) + (changes.Warnings.Count > 0 ? "\n" + string.Join("\n", changes.Warnings) : "");
+		}
+
+		internal const string PermissionText = "Let agents write files: save, create, rename and delete views";
 
 		/// <summary>Creates a view on disk at once. The user goes on looking at the same view.</summary>
 		internal async Task CreateForAgentAsync(OpenedProject opened, NewView view)
 		{
-			if(!AgentMaySave)
-				throw new EditException("Creating views is not allowed, because it writes to disk at once. Ask the user to select \"" + PermissionText + "\" in Tools > Connect agent...");
+			CheckMayWrite("Creating views");
 			await ToolsForAgentAsync(opened);
 			if(view.FindProblem(opened.Document) is string problem)
 				throw new EditException(problem);
