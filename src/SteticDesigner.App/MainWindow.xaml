@@ -383,7 +383,8 @@
           </TextBlock>
         </Grid>
         <CheckBox x:Name="NamespaceBox" DockPanel.Dock="Bottom" Content="Show namespaces" Margin="0,6,0,0" IsChecked="True" Click="OnNamespaceClick" ToolTip="Under the names of views. The full name is always in the tooltip of a view" />
-        <ListBox x:Name="ViewList" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" PreviewMouseLeftButtonUp="OnViewClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <!-- CreateRows adds the rows out of sight. The shared column makes each row as wide as the widest one, so the horizontal bar does not depend on the rows in sight -->
+        <ListBox x:Name="ViewList" Grid.IsSharedSizeScope="True" VirtualizingPanel.CacheLengthUnit="Pixel" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" PreviewMouseLeftButtonUp="OnViewClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ListBox.ContextMenu>
             <ContextMenu>
               <MenuItem x:Name="NewViewItem" Header="New view..." Click="OnNewViewNear" ToolTip="Create a view in this project, and next to a view in its folder" />
@@ -398,7 +399,9 @@
           <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ProjectGroup}" /></ListBox.GroupStyle>
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <StackPanel Orientation="Horizontal" ToolTip="{Binding Description}">
+              <Grid ToolTip="{Binding Description}">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="ViewRow" /></Grid.ColumnDefinitions>
+              <StackPanel Orientation="Horizontal">
                 <!-- The marks stand together next to the name. There is room for two, a third one is rare -->
                 <Grid MinWidth="30">
                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,2,0">
@@ -414,6 +417,7 @@
                   <TextBlock x:Name="Namespace" Text="{Binding Namespace, Mode=OneWay}" FontSize="11" Foreground="#5F6B76" />
                 </StackPanel>
               </StackPanel>
+              </Grid>
               <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsModified}" Value="True"><Setter TargetName="Dot" Property="Text" Value=" ●" /><Setter TargetName="Dot" Property="Foreground" Value="#8A5200" /></DataTrigger>
                 <DataTrigger Binding="{Binding IsChecked, ElementName=NamespaceBox}" Value="False"><Setter TargetName="Namespace" Property="Visibility" Value="Collapsed" /></DataTrigger>

@@ -39,6 +39,14 @@ namespace SteticDesigner.App
 			InitializeComponent();
 			// The menu and the toolbar are always about the view, not about the text of the focused field
 			SaveButton.CommandTarget = this;
+			// The rows of a project that has just been expanded. While rows are being created, the projects among them report the same
+			ViewList.AddHandler(Expander.ExpandedEvent, new RoutedEventHandler((s, e) => {
+				if(!rowsMissing)
+					CreateRowsLater();
+			}));
+			// From now on the user decides what is in sight
+			ViewList.PreviewMouseWheel += (s, e) => rowInSight = null;
+			ViewList.PreviewMouseDown += (s, e) => rowInSight = null;
 			UndoItem.CommandTarget = RedoItem.CommandTarget = UndoButton.CommandTarget = RedoButton.CommandTarget = this;
 			model = new DesignerModel(new RenderClient(renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
 			model.PropertyChanged += OnModelChanged;
@@ -190,6 +198,7 @@ namespace SteticDesigner.App
 						if(model.IsSolution)
 							views.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ViewItem.Group)));
 						ViewList.ItemsSource = views;
+						CreateRowsLater();
 						goto case nameof(DesignerModel.CurrentView);
 					case nameof(DesignerModel.CurrentView):
 						if(ViewList.SelectedItem != model.CurrentItem || model.CurrentItem == null) {
@@ -197,7 +206,7 @@ namespace SteticDesigner.App
 							// A group that has just been expanded has no rows yet
 							Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => {
 								if(ViewList.SelectedItem != null)
-									ViewList.ScrollIntoView(ViewList.SelectedItem);
+									Reveal(ViewList.SelectedItem);
 							}));
 						}
 						Hint.Visibility = model.CurrentView == null ? Visibility.Visible : Visibility.Collapsed;
@@ -477,6 +486,58 @@ namespace SteticDesigner.App
 			await model.SetShowEmptyAsync(show);
 		}
 
+		private const double RowsStep = 1500;
+		private object rowInSight;
+		private bool rowsMissing;
+
+		/// <summary>
+		/// Creates the rows out of sight, some at a time, so that the window does not stop. Without them the list guesses its size from the first project,
+		/// and the scroll bars jump while scrolling. Rows are created with the Background priority, that is before the next step.
+		/// </summary>
+		private void CreateRowsLater()
+		{
+			VirtualizingPanel.SetCacheLength(ViewList, new VirtualizationCacheLength(RowsStep));
+			if(!rowsMissing)
+				Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(CreateRows));
+			rowsMissing = true;
+		}
+
+		private void CreateRows()
+		{
+			double created = VirtualizingPanel.GetCacheLength(ViewList).CacheAfterViewport;
+			var panels = PanelsIn(ViewList).ToList();
+			rowsMissing = panels.Count > 0 && created < panels[0].ExtentHeight && created < 200000;
+			if(rowsMissing)
+				VirtualizingPanel.SetCacheLength(ViewList, new VirtualizationCacheLength(created + RowsStep));
+			else
+				// The width is taken from the new rows only when the list is measured again
+				panels.ForEach(p => p.InvalidateMeasure());
+			// The list was scrolled to this row by a guess, and it moves away when the sizes become known
+			if(rowInSight != null && rowInSight == ViewList.SelectedItem) {
+				ViewList.UpdateLayout();
+				ViewList.ScrollIntoView(rowInSight);
+			}
+			if(rowsMissing)
+				Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(CreateRows));
+			else
+				rowInSight = null;
+		}
+
+		private void Reveal(object item)
+		{
+			ViewList.ScrollIntoView(item);
+			rowInSight = rowsMissing ? item : null;
+		}
+
+		/// <summary>The panel of the projects and the panels of their views.</summary>
+		private static IEnumerable<VirtualizingStackPanel> PanelsIn(DependencyObject part)
+		{
+			if(part is ListBoxItem)
+				return new VirtualizingStackPanel[0];
+			var inside = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(part)).SelectMany(i => PanelsIn(VisualTreeHelper.GetChild(part, i)));
+			return part is VirtualizingStackPanel panel ? new[] { panel }.Concat(inside) : inside;
+		}
+
 		private void OnNamespaceClick(object sender, RoutedEventArgs e) => ChangeSettings(() => settings.SetShowNamespaces(NamespaceBox.IsChecked == true));
 
 		private async void OnHiddenClick(object sender, RoutedEventArgs e)
@@ -632,7 +693,7 @@ namespace SteticDesigner.App
 			Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => {
 				if(model.CurrentItem == null)
 					return;
-				ViewList.ScrollIntoView(model.CurrentItem);
+				Reveal(model.CurrentItem);
 				ViewList.UpdateLayout();
 				(ViewList.ItemContainerGenerator.ContainerFromItem(model.CurrentItem) as ListBoxItem)?.Focus();
 			}));

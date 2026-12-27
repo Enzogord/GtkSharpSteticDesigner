@@ -487,7 +487,7 @@ namespace SteticDesigner.Tests
 			}
 		}
 
-		private static IEnumerable<DependencyObject> AllVisuals(DependencyObject from) =>
+		internal static IEnumerable<DependencyObject> AllVisuals(DependencyObject from) =>
 			new[] { from }.Concat(Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(from)).SelectMany(i => AllVisuals(System.Windows.Media.VisualTreeHelper.GetChild(from, i))));
 
 		[Test, RequiresThread(ApartmentState.STA)]
