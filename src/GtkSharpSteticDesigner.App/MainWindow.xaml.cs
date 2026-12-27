@@ -104,14 +104,15 @@ namespace GtkSharpSteticDesigner.App
 		/// <summary>Asks before a project without views gets its markup.</summary>
 		public Func<string, bool> ConfirmNewMarkup { get; set; }
 
-		/// <summary>Offers to start the markup of a GTK# project that has none. False if the project cannot be opened then.</summary>
+		/// <summary>Offers to start the markup of a GTK# project that has none. False if that has failed.</summary>
 		private bool PrepareProject(ref string path)
 		{
 			if(!(NewMarkup.FindCandidate(path) is string project))
 				return true;
 			string question = Path.GetFileName(project) + " has no Stetic views yet. Create gtk-gui\\gui.stetic and gtk-gui\\generated.cs and add them to the project?";
+			// After a refusal the project is reported as one without views
 			if(ConfirmNewMarkup != null ? !ConfirmNewMarkup(question) : MessageBox.Show(this, question, "Start designing", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
-				return false;
+				return true;
 			try {
 				NewMarkup.Create(project);
 			} catch(Exception ex) when(ex is EditException || ex is IOException || ex is UnauthorizedAccessException || ex is System.Xml.XmlException) {

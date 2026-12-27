@@ -568,7 +568,13 @@ namespace GtkSharpSteticDesigner.Tests
 				Assert.That(opened.OpenedFile, Is.Null);
 				Assert.That(window.ErrorBar.IsVisible && window.StartPage.IsVisible);
 				string plain = Path.Combine(temp.Root, @"Plain\Plain.csproj");
+				int questions = 0;
+				window.ConfirmNewMarkup = _ => {
+					questions++;
+					return false;
+				};
 				Assert.That(Open(plain), Does.StartWith("There are no Stetic views"));
+				Assert.That(questions, Is.EqualTo(1), "a GTK# project without views is offered to get them");
 				string nested = Path.Combine(temp.Root, @"App\Nested\Nested.csproj");
 				Write(nested, "<Project />");
 				Assert.That(Open(nested), Does.StartWith("The project has no Stetic views"));
