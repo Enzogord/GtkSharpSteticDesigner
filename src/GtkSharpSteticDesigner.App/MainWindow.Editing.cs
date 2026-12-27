@@ -112,11 +112,131 @@ namespace GtkSharpSteticDesigner.App
 			bool inTable = model.SelectedCell != null;
 			foreach(var item in ((ContextMenu)sender).Items.OfType<FrameworkElement>().Where(i => i.Tag is string)) {
 				var tag = (string)item.Tag;
+				if(PrepareCommand(item, tag))
+					continue;
 				if(tag.StartsWith("bar"))
 					item.Visibility = model.CanAddToBar ? Visibility.Visible : Visibility.Collapsed;
 				else
 					item.IsEnabled = tag.StartsWith("empty") ? model.IsSelectedInBox : inTable;
 			}
+		}
+
+		/// <summary>The commands that depend on the class of the element are shown only for it.</summary>
+		private bool PrepareCommand(FrameworkElement item, string tag)
+		{
+			var parts = tag.Split(' ');
+			bool isShown, isEnabled = true;
+			switch(parts[0]) {
+				case "select": {
+					var menu = (MenuItem)item;
+					menu.Items.Clear();
+					foreach(var parent in model.SelectedParents) {
+						var choice = new MenuItem { Header = (parent.Caption + "  " + parent.ShortType).Replace("_", "__"), Tag = parent.Id };
+						choice.Click += OnSelectParent;
+						menu.Items.Add(choice);
+					}
+					isShown = menu.Items.Count > 0;
+					break;
+				}
+				case "option":
+					bool? value = model.SelectedOption(parts[1]);
+					isShown = value != null;
+					((MenuItem)item).IsChecked = value == true;
+					break;
+				case "label":
+					isShown = model.IsSelected("Gtk.Label");
+					break;
+				case "check":
+					isShown = model.IsSelected("Gtk.CheckButton");
+					isEnabled = isShown && (model.Selected.Markup.Value("HasLabel") != "False") != (parts[1] == "True");
+					break;
+				case "border":
+					isShown = model.IsSelected("Gtk.Container") && !model.IsSelected("Gtk.Button");
+					break;
+				case "page":
+					isShown = model.SelectedPage != null;
+					isEnabled = isShown && model.PageElement(parts[1] == "previous" ? -1 : parts[1] == "next" ? 1 : 0) != null;
+					break;
+				case "buttons":
+					isShown = model.SelectedButtonBox != null;
+					break;
+				default:
+					return false;
+			}
+			item.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
+			item.IsEnabled = isEnabled;
+			return true;
+		}
+
+		private async void OnSelectParent(object sender, RoutedEventArgs e)
+		{
+			e.Handled = true;
+			await model.SelectAsync((string)((MenuItem)sender).Tag);
+		}
+
+		private static string Argument(object menuItem) => ((string)((MenuItem)menuItem).Tag).Split(' ')[1];
+
+		private async void OnOption(object sender, RoutedEventArgs e)
+		{
+			string id = model.Selected.Id, name = Argument(sender);
+			await model.EditAsync(editor => {
+				editor.ToggleOption(id, name);
+				return id;
+			});
+		}
+
+		private async void OnAlign(object sender, RoutedEventArgs e)
+		{
+			string id = model.Selected.Id, side = Argument(sender);
+			await model.EditAsync(editor => {
+				editor.AlignText(id, side);
+				return id;
+			});
+		}
+
+		private async void OnHasLabel(object sender, RoutedEventArgs e)
+		{
+			string id = model.Selected.Id, value = Argument(sender);
+			await model.EditAsync(editor => {
+				editor.SetProperty(id, "HasLabel", value);
+				return id;
+			});
+		}
+
+		private async void OnBorder(object sender, RoutedEventArgs e)
+		{
+			string id = model.Selected.Id;
+			int delta = int.Parse(Argument(sender));
+			await model.EditAsync(editor => {
+				editor.ChangeBorderWidth(id, delta);
+				return id;
+			});
+		}
+
+		private async void OnPage(object sender, RoutedEventArgs e) => await ChangePageAsync(Argument(sender));
+
+		internal async System.Threading.Tasks.Task ChangePageAsync(string command)
+		{
+			var page = model.SelectedPage;
+			string element = model.PageElement(command == "previous" ? -1 : command == "next" ? 1 : 0);
+			if(page == null || element == null)
+				return;
+			if(command == "previous" || command == "next") {
+				await model.SelectAsync(element);
+			} else if(command == "delete") {
+				await model.EditAsync(editor => {
+					editor.DeletePage(page.Item1, page.Item2);
+					return page.Item1;
+				});
+			} else {
+				await model.EditAsync(editor => editor.InsertEmpty(element, command == "after"));
+			}
+		}
+
+		private async void OnInsertButton(object sender, RoutedEventArgs e)
+		{
+			if(model.SelectedButtonBox is Tuple<string, string> box)
+				await model.EditAsync(editor => editor.InsertButton(box.Item1, box.Item2, true));
 		}
 
 		private async void OnAddToBar(object sender, RoutedEventArgs e) => await model.AddToBarAsync((string)((MenuItem)sender).Tag == "bar separator");

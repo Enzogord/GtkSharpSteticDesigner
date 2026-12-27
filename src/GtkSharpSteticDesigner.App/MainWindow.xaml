@@ -12,6 +12,27 @@
       <MenuItem Header="Add button" Tag="bar button" Click="OnAddToBar" ToolTip="A new button after the selected one or at the end of the toolbar" />
       <MenuItem Header="Add separator" Tag="bar separator" Click="OnAddToBar" />
       <Separator Tag="bar" />
+      <MenuItem Header="Select" Tag="select" />
+      <MenuItem Header="Expand" Tag="option Expand" Click="OnOption" IsCheckable="True" ToolTip="The element takes a share of the free space of the box" />
+      <MenuItem Header="Fill" Tag="option Fill" Click="OnOption" IsCheckable="True" ToolTip="The element is stretched over its share of the space" />
+      <MenuItem Header="Expand horizontally" Tag="option XExpand" Click="OnOption" IsCheckable="True" />
+      <MenuItem Header="Fill horizontally" Tag="option XFill" Click="OnOption" IsCheckable="True" />
+      <MenuItem Header="Expand vertically" Tag="option YExpand" Click="OnOption" IsCheckable="True" />
+      <MenuItem Header="Fill vertically" Tag="option YFill" Click="OnOption" IsCheckable="True" />
+      <MenuItem Header="Align left" Tag="label Left" Click="OnAlign" />
+      <MenuItem Header="Align center" Tag="label Center" Click="OnAlign" />
+      <MenuItem Header="Align right" Tag="label Right" Click="OnAlign" />
+      <MenuItem Header="Remove label" Tag="check False" Click="OnHasLabel" ToolTip="Any element can be put in place of the text" />
+      <MenuItem Header="Restore label" Tag="check True" Click="OnHasLabel" />
+      <MenuItem Header="Increase border width" Tag="border 3" Click="OnBorder" />
+      <MenuItem Header="Decrease border width" Tag="border -3" Click="OnBorder" />
+      <MenuItem Header="Insert page before" Tag="page before" Click="OnPage" />
+      <MenuItem Header="Insert page after" Tag="page after" Click="OnPage" />
+      <MenuItem Header="Delete page" Tag="page delete" Click="OnPage" ToolTip="The page with its contents and its title" />
+      <MenuItem Header="Previous page" Tag="page previous" Click="OnPage" />
+      <MenuItem Header="Next page" Tag="page next" Click="OnPage" />
+      <MenuItem Header="Insert button" Tag="buttons add" Click="OnInsertButton" ToolTip="A new button after the selected one or at the end" />
+      <Separator />
       <MenuItem Command="Cut" Header="Cut" />
       <MenuItem Command="Copy" Header="Copy" />
       <MenuItem Command="Paste" Header="Paste" />

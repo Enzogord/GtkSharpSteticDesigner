@@ -82,6 +82,10 @@ namespace GtkSharpSteticDesigner.Core
 			}
 			if(catalog.Is(type, "Gtk.CheckButton"))
 				Add("HasLabel", PropertyKind.Flag);
+			if(isRoot && catalog.Is(type, "Gtk.Dialog")) {
+				Add("Buttons", PropertyKind.Text);
+				Add("HelpButton", PropertyKind.Flag);
+			}
 			if(catalog.Is(type, "Gtk.ComboBox") && widget.Value("IsTextCombo") == "True")
 				Add("Items", PropertyKind.Text);
 			if(catalog.FindProperty(type, "Adjustment") != null && (catalog.Is(type, "Gtk.Range") || catalog.Is(type, "Gtk.SpinButton")))
@@ -98,7 +102,8 @@ namespace GtkSharpSteticDesigner.Core
 				entry.IsSet = true;
 			}
 			foreach(var entry in entries.Values) {
-				entry.IsUsual = entry.IsSet || entry.Kind == PropertyKind.Image || entry.Name == "Type" || entry.Name == "ButtonStyle" || used.Contains(entry.Name) || entry.Name == "WidthRequest" || entry.Name == "HeightRequest" || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
+				entry.IsNumber |= entry.Name == "Buttons";
+				entry.IsUsual = entry.IsSet || entry.Name == "Buttons" || entry.Name == "HelpButton" || entry.Kind == PropertyKind.Image || entry.Name == "Type" || entry.Name == "ButtonStyle" || used.Contains(entry.Name) || entry.Name == "WidthRequest" || entry.Name == "HeightRequest" || entry.Name == "Visible" || entry.Name == "Tooltip" || entry.Name == "Sensitive";
 				entry.Default = entry.Name == "Visible" || entry.Name == "GeneratePublic" ? "True" : entry.Name == "HasDefault" ? "False" : entry.Name == "Tooltip" ? "" : null;
 				if(entry.Default == null && defaults != null && defaults.TryGetValue(entry.Name, out var value))
 					entry.Default = value;

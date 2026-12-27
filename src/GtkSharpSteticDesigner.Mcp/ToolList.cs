@@ -60,9 +60,9 @@ namespace GtkSharpSteticDesigner.Mcp
 				["type"] = "object", ["required"] = new[] { "op" }, ["additionalProperties"] = false,
 				["properties"] = new Dictionary<string, object> {
 					["op"] = Of("string", "What to do", "add", "add_toolbar_button", "add_toolbar_separator", "add_empty_slot", "delete", "move", "move_by", "move_to_cell", "rename", "set", "reset",
-						"set_packing", "reset_packing", "set_handler", "resize", "insert_row", "insert_column", "delete_row", "delete_column"),
+						"set_packing", "reset_packing", "set_handler", "resize", "insert_row", "insert_column", "delete_row", "delete_column", "delete_page", "insert_button"),
 					["element"] = Of("string", "Name of the element to change, from get_structure"),
-					["target"] = Of("string", "For add and move: a container, an empty slot such as vbox1/2 or table1/0,3, or a neighbour. For rows and columns: the table. For toolbar buttons: the toolbar or its item such as toolbar1#0"),
+					["target"] = Of("string", "For add and move: a container, an empty slot such as vbox1/2 or table1/0,3, or a neighbour. For rows and columns: the table. For toolbar buttons: the toolbar or its item such as toolbar1#0. For insert_button: the button box, for example of a dialog, element is the button next to it"),
 					["place"] = Of("string", "Where to put it relative to the target", "auto", "inside", "before", "after"),
 					["type"] = Of("string", "Class of the new control, e.g. Gtk.Entry. See list_controls"),
 					["name"] = Of("string", "Name of the property, of the packing property or of the event, from get_properties"),
@@ -70,7 +70,7 @@ namespace GtkSharpSteticDesigner.Mcp
 					["new_name"] = Of("string", "For rename, add and add_toolbar_button: the name of the element, or of the action of a button"),
 					["delta"] = Of("integer", "For move_by: how many places, negative to move back"),
 					["row"] = Of("integer", "For move_to_cell, from 0"), ["column"] = Of("integer", "For move_to_cell, from 0"),
-					["index"] = Of("integer", "For rows and columns, from 0"),
+					["index"] = Of("integer", "For rows, columns and pages of a notebook (delete_page, target is the notebook), from 0"),
 					["width"] = Of("integer", "For resize: the design size of the view"), ["height"] = Of("integer", "For resize")
 				}
 			}

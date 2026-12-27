@@ -320,6 +320,10 @@ namespace GtkSharpSteticDesigner.App
 				case "delete":
 					editor.Delete(a.Text("element"));
 					return null;
+				case "delete_page":
+					editor.DeletePage(a.Text("target"), a.Number("index"));
+					return null;
+				case "insert_button": return Named(editor.InsertButton(a.Text("target"), a.Has("element") ? a.Text("element") : null, a.Place() != Place.Before));
 				case "move": return editor.Move(a.Text("element"), a.Text("target"), a.Place());
 				case "move_by": return editor.MoveBy(a.Text("element"), a.Number("delta"));
 				case "move_to_cell":
