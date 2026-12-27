@@ -4,7 +4,7 @@ A designer of Stetic views for GTK# 2.12.45.
 
 Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Deleting views, moving them to another namespace and editing menus are not supported yet.
 
-Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`, and the examples of non-Latin text in `tests/GtkSharpSteticDesigner.ReferenceTests`.
+Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages.
 
 ## Command line
 
@@ -73,10 +73,10 @@ The method of an event handler still has to be added to your partial class by ha
 
 Renaming:
 - A view gets its new name in all parts of its class with their constructors, in all code of the solution that uses it, in its markup and in the views that contain it, in its generated file, and in the names of the files `OldName.cs` and `OldName.*.cs` together with their lines in the csproj files. A file with another name keeps it, and the namespace does not change
-- "Find changes" only reads and shows every file with the lines that will change. In a solution as big as Sample it takes up to half a minute. "Rename" writes all files or none, and Undo does not take it back
+- "Find changes" only reads and shows every file with the lines that will change. In a solution with hundreds of views it takes up to half a minute. "Rename" writes all files or none, and Undo does not take it back
 - The code is read by the C# compiler (Roslyn), so other things with the same name stay as they are. Comments, texts and code switched off by `#if` are listed separately and change only if you select them
 - Nothing is written if the name is taken, if the code would get new compile errors, or if a file has changed since the list was made. Save the files that are open in the IDE before you rename
-- The designer warns about a view of a submodule, because other solutions may use it, and about a view that Some MVVM libraries can find for its view model by the name
+- The designer warns about a view of a submodule, because other solutions may use it, and about a view whose view model has a matching name, because some MVVM libraries find views by names
 - Until the project is built, the designer remembers the new name in memory and uses the built class with the previous one. If the designer is started again before the build, views with this control say that its type was not found
 - New names of elements and event handlers are entered in the properties as before. If the code written by hand uses them, saving shows what changes there and writes it together with the view. "Save without changing the code" leaves that code as it is. A handler method gets the new name only when no other event uses the old one
 - The compiler works in a separate process, `rename/stetic-rename.exe`, only while it searches. Roslyn is under the MIT license, the text is in `licenses`
@@ -111,36 +111,12 @@ How it works:
 
 ## Tests
 
-`dotnet test`. Conformance with the original is checked on a snapshot of Sample in `tests/GtkSharpSteticDesigner.Tests/Fixtures`. Known differences and their reasons are in `*.known.txt`, and any change of this list fails the test.
+`dotnet test`. GTK# 2.12.45 has to be installed. Windows are opened outside the screen.
 
-Drawing of all views and the window are tested on a built Sample, which is only read. The `SAMPLE_PROJECT` variable sets another path; without the project these tests are skipped.
+`tests/GtkSharpSteticDesigner.Tests/Fixtures/Sample` is an invented project with six views and their code. Its library of controls is `Sample.Widgets.cs` with the description `Sample.objects.xml`. The generator must give exactly this code. After an intended change of the generator, write it again with `stetic generate` and look at the difference.
 
-- Update the snapshot: `python -I tests/make-fixtures.py <stetic.exe> <project folder> <name>`
-- Accept a new list: `python -I tests/accept-differences.py <name>`, then fill in the reasons
+`src/GtkSharpSteticDesigner.Core/Templates/Controls.xml` tells the editor what the original Stetic knows about controls: the order of properties, values that are not written, stretching and new controls.
 
-## Reference generator
+## License
 
-`reference` holds the original code generator of MonoDevelop, built without changes in its sources, to compare our code with. It is not a part of the designer and is built separately: `dotnet build reference/SteticReference`, tests are in `reference/SteticReference.Tests`.
-
-- `stetic-reference generate <gui.stetic> <folder>` writes the code of the original and `saved.stetic`, the markup as the original saves it
-- `stetic-reference batch <folder>` does the same for every `<name>.stetic` of the folder
-- `stetic-reference catalog <file.xml>` lists the classes, properties and signals the original knows
-- `stetic-reference apply <cases.xml> <answers.xml>` makes the same changes as the user does in the designer of MonoDevelop and writes the markup and the code after them
-
-The original formats the code with the formatter of the IDE, which is not included. Compare the meaning of the code (`CodeComparer`), not its indentation. `ColorSelectionDialog`, `FileChooserDialog` and `FontSelectionDialog` fail in the original itself.
-
-### The same changes in the original and here
-
-`tests/GtkSharpSteticDesigner.ReferenceTests` does not depend on any project. `CaseBuilder` makes the examples from the catalog of the original: every control, property, event, packing property and command of containers, and also windows, menus, actions, icons and two libraries of the user, one with `objects.xml` and one without it. The answers of the original are saved in `Fixtures/answers.zip`. The tests compare:
-
-- `code`: our code by the markup of the original with its own code
-- `editing`: our markup after a change with the markup of the original after the same change
-- `code after editing`: the code of both after that change
-- `compilation`: what the compiler says about both codes with the real GTK#
-- `original`: what the original does not allow or cannot do itself
-
-Known differences are in `Fixtures/<kind>.known.txt`, the reasons in `<kind>.reasons.txt`. A line starts with `-` for what only the original has, `+` for what only we have, `*` for different values (original / ours), `~` for another order, `!` for a refusal. A new difference, one that is gone and one without a reason all fail the tests.
-
-- Accept the current differences: `SAVE_KNOWN=1 dotnet test tests/GtkSharpSteticDesigner.ReferenceTests`
-- Ask the original again (about a minute): `dotnet test reference/SteticReference.Tests --filter AnswerTests`, with `SAVE_ANSWERS=1` it saves the new answers. Needed after any change of `CaseBuilder`.
-- `src/GtkSharpSteticDesigner.Core/Templates/Controls.xml` tells the editor what the original knows about controls: the order of properties, values that are not written, stretching and new controls. It is made of the answers: `SAVE_CONTROLS=1 dotnet test tests/GtkSharpSteticDesigner.ReferenceTests --filter DescriptionsOfControls`. Do it after new answers
+MIT, see `LICENSE`. The generator and its templates follow Stetic, the designer of MonoDevelop, which is also under the MIT license. Its notice and the licenses of the libraries are in `licenses`.
