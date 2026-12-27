@@ -805,7 +805,7 @@ namespace GtkSharpSteticDesigner.App
 		private async void OnOpenCode(object sender, RoutedEventArgs e)
 		{
 			if(menuView != null && await model.FindClassAsync(menuView) is GtkSharpSteticDesigner.Core.HandlerPlace place)
-				OpenInEditor(place);
+				await OpenInEditorAsync(place);
 		}
 
 		private void OnOpenLocation(object sender, RoutedEventArgs e)

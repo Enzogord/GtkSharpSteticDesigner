@@ -369,12 +369,17 @@ namespace GtkSharpSteticDesigner.App
 		{
 			var place = await model.FindHandlerAsync(row);
 			if(place != null && place.Path.Length > 0)
-				OpenInEditor(place);
+				await OpenInEditorAsync(place);
 		}
 
-		private void OpenInEditor(HandlerPlace place)
+		/// <summary>Replaced in tests.</summary>
+		internal Func<string, int, System.Threading.Tasks.Task<bool>> OpenInRunningStudio = VisualStudio.OpenAsync;
+
+		private async System.Threading.Tasks.Task OpenInEditorAsync(HandlerPlace place)
 		{
 			var command = EditorCommand.For(settings.EditorCommand, place.Path, place.Line);
+			if(VisualStudio.IsStudio(command.Item1) && await OpenInRunningStudio(place.Path, place.Line))
+				return;
 			try {
 				StartEditor(command.Item1, command.Item2);
 			} catch(Exception ex) when(ex is System.ComponentModel.Win32Exception || ex is System.IO.FileNotFoundException) {
