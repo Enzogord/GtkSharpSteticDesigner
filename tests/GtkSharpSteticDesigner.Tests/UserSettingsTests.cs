@@ -137,6 +137,18 @@ namespace GtkSharpSteticDesigner.Tests
 			Assert.That(new UserSettings(old).RecentProjects.Select(p => p.Path), Is.EqualTo(new[] { @"C:\a.sln" }), "the old file is only read");
 		}
 
+		/// <summary>Windows shows this icon for the file, and WPF for the windows that have no icon of their own.</summary>
+		[Test]
+		public void ProgramHasItsIcon()
+		{
+			using(var icon = System.Drawing.Icon.ExtractAssociatedIcon(typeof(MainWindow).Assembly.Location))
+			using(var bitmap = icon.ToBitmap()) {
+				var colors = Enumerable.Range(0, bitmap.Width * bitmap.Height).Select(i => bitmap.GetPixel(i % bitmap.Width, i / bitmap.Width)).ToList();
+				Assert.That(colors.Contains(System.Drawing.Color.FromArgb(0x1D, 0x3F, 0x72)), "the frame of the window");
+				Assert.That(colors.Contains(System.Drawing.Color.FromArgb(0x2F, 0x7D, 0xE1)), "the selected button");
+			}
+		}
+
 		[Test]
 		public void AgentsKeepTheirConnection()
 		{

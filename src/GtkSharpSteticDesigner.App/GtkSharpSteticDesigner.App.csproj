@@ -5,6 +5,7 @@
     <RootNamespace>GtkSharpSteticDesigner.App</RootNamespace>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Icon\app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="..\..\licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

@@ -87,6 +87,8 @@ Starting from an IDE:
 
 The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, with the installed GTK# 2.12.45. It does not create classes of the project itself; nested views are drawn from their markup.
 
+The icon of the program is `src/GtkSharpSteticDesigner.App/Icon/app.ico`. It is drawn by `make-icon.ps1` next to it and does not use the GTK logo, which is a trademark of the GNOME Foundation.
+
 ## Agents
 
 `stetic-mcp.exe` lets an agent work with the open designer window through the Model Context Protocol. To connect one, choose Tools > Connect agent... in the designer:
