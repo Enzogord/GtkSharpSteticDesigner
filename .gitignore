@@ -3,6 +3,4 @@ obj/
 .vs/
 .idea/
 *.user
-experiments/**/*.exe
-experiments/codegen/out/
 __pycache__/

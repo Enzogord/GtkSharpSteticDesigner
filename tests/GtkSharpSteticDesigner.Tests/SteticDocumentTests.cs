@@ -12,17 +12,16 @@ namespace GtkSharpSteticDesigner.Tests
 		private const string Small = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- <widget> -->\n<stetic-interface>\n  <widget class=\"Gtk.Bin\" id=\"A\">\n    <property name=\"Visible\">False</property>\n  </widget>\n"
 			+ "  <widget class=\"Gtk.Bin\" id=\"B\" note=\"a>b\" />\n  <widget class=\"Gtk.Bin\" id='C'  >\n    <property name=\"X\" />\n  </widget >\n</stetic-interface>";
 
-		[TestCase("Sample")]
-		[TestCase("Sample.Views")]
-		public void UnchangedFileIsSavedByteForByte(string name) =>
-			Assert.That(Fixture.Get(name).NewDocument().ToBytes().SequenceEqual(Fixture.Get(name).Files["gui.stetic"]));
+		[Test]
+		public void UnchangedFileIsSavedByteForByte() =>
+			Assert.That(Fixture.Sample.NewDocument().ToBytes().SequenceEqual(Fixture.Sample.Files["gui.stetic"]));
 
 		[Test]
-		public void EditingOneViewKeepsTheRestOfRealFile()
+		public void EditingOneViewKeepsTheRestOfTheFile()
 		{
-			var document = Fixture.Get("Sample").NewDocument();
-			string before = Fixture.Get("Sample").Text("gui.stetic");
-			var view = document.FindView("Sample.OrderDialog");
+			var document = Fixture.Sample.NewDocument();
+			string before = Fixture.Sample.Text("gui.stetic");
+			var view = document.FindView("Sample.Dialogs.OrderDialog");
 			view.Element["property"].InnerText = "CHANGED";
 			string after = Encoding.UTF8.GetString(document.ToBytes());
 

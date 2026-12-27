@@ -7,7 +7,7 @@ namespace GtkSharpSteticDesigner.Tests
 {
 	public class TypeCatalogTests
 	{
-		private readonly TypeCatalog snapshot = Fixture.Get("Sample").NewCatalog();
+		private readonly TypeCatalog snapshot = Fixture.Sample.NewCatalog();
 
 		[Test]
 		public void CategorySurvivesSnapshot()
@@ -35,11 +35,11 @@ namespace GtkSharpSteticDesigner.Tests
 		[Test]
 		public void SnapshotSurvivesRoundTrip()
 		{
-			foreach(var line in Fixture.Get("Sample").Text("types.txt").Split('\n').Where(l => l.StartsWith("T|")))
+			foreach(var line in Fixture.Sample.Text("types.txt").Split('\n').Where(l => l.StartsWith("T|")))
 				snapshot.Find(line.Split('|')[1]);
 			var writer = new StringWriter();
 			snapshot.WriteSnapshot(writer);
-			Assert.That(writer.ToString() == Fixture.Get("Sample").Text("types.txt"));
+			Assert.That(writer.ToString() == Fixture.Sample.Text("types.txt"));
 		}
 
 		/// <summary>The snapshot and the installed GTK# 2.12.45 must describe the same controls.</summary>
@@ -56,9 +56,9 @@ namespace GtkSharpSteticDesigner.Tests
 					return;
 				}
 				using(opened) {
-					var names = Fixture.Get("Sample").Text("types.txt").Split('\n').Where(l => l.StartsWith("T|Gtk.")).Select(l => l.Split('|')[1]).ToList();
+					var names = Fixture.Sample.Text("types.txt").Split('\n').Where(l => l.StartsWith("T|Gtk.")).Select(l => l.Split('|')[1]).ToList();
 					Assert.That(names.Count, Is.GreaterThan(30));
-					var own = Fixture.Get("Sample").NewCatalog();
+					var own = Fixture.Sample.NewCatalog();
 					foreach(var name in names) {
 						Assert.That(opened.Catalog.Find(name), Is.Not.Null, name);
 						own.Find(name);

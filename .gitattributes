@@ -1,1 +1,2 @@
-reference/original/** -text
+# Tests compare these files byte by byte
+tests/GtkSharpSteticDesigner.Tests/Fixtures/Sample/** -text

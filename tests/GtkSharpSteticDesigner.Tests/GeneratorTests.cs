@@ -8,7 +8,7 @@ namespace GtkSharpSteticDesigner.Tests
 	/// <summary>The generator rules one by one, on small markup.</summary>
 	public class GeneratorTests
 	{
-		private readonly TypeCatalog catalog = Fixture.Get("Sample").NewCatalog();
+		private readonly TypeCatalog catalog = Fixture.Sample.NewCatalog();
 
 		private GeneratedView Generate(string content, string type = "Gtk.Bin", string version = "2.12", string id = "My.View")
 		{

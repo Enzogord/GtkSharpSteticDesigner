@@ -11,26 +11,7 @@ using GtkSharpSteticDesigner.Core;
 
 namespace GtkSharpSteticDesigner.Tests
 {
-	public static class Paths
-	{
-		public static string Repository
-		{
-			get {
-				string directory = TestContext.CurrentContext.TestDirectory;
-				while(!File.Exists(Path.Combine(directory, "GtkSharpSteticDesigner.sln")))
-					directory = Path.GetDirectoryName(directory);
-				return directory;
-			}
-		}
-
-		public static string Renderer => Path.Combine(Repository, @"src\GtkSharpSteticDesigner.Render\bin\Debug\net48\stetic-render.exe");
-
-		/// <summary>The built Sample project. Another location can be given in the SAMPLE_PROJECT variable.</summary>
-		public static string Sample => Environment.GetEnvironmentVariable("SAMPLE_PROJECT")
-			?? @"C:\Sample";
-	}
-
-	/// <summary>Rendering with the standard controls, without the Sample libraries.</summary>
+	/// <summary>Rendering with the standard controls.</summary>
 	public class RenderTests
 	{
 		private TempProject project;

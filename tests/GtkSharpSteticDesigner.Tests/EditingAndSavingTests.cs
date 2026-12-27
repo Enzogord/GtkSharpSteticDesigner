@@ -23,7 +23,7 @@ namespace GtkSharpSteticDesigner.Tests
 	{
 		private const string View = "Sample.Views.FilterView";
 		private const string Other = "Sample.Views.FilterListView";
-		private readonly Fixture fixture = Fixture.Get("Sample.Views");
+		private readonly Fixture fixture = Fixture.Sample;
 		private TempProject project;
 		private DesignerModel model;
 
@@ -33,16 +33,8 @@ namespace GtkSharpSteticDesigner.Tests
 			project = new TempProject();
 			foreach(var file in fixture.Files.Where(f => f.Key != "types.txt"))
 				File.WriteAllBytes(project.File(file.Key), file.Value);
-			// The catalog of the large project also knows the standard controls
-			model = new DesignerModel(new RenderClient(Paths.Renderer), f => new JoinedCatalog(fixture.NewCatalog(), Fixture.Get("Sample").NewCatalog()));
+			model = new DesignerModel(new RenderClient(Paths.Renderer), f => fixture.NewCatalog());
 			await model.OpenAsync(project.File(View + ".cs"));
-		}
-
-		private sealed class JoinedCatalog : TypeCatalog
-		{
-			private readonly TypeCatalog[] parts;
-			public JoinedCatalog(params TypeCatalog[] parts) => this.parts = parts;
-			protected override CatalogType Load(string name) => parts.Select(p => p.Find(name)).FirstOrDefault(t => t != null);
 		}
 
 		[TearDown]
@@ -180,7 +172,7 @@ namespace GtkSharpSteticDesigner.Tests
 		{
 			var document = SteticDocument.Parse("<stetic-interface><action-group name=\"Common\"><action id=\"act1\"><property name=\"Label\">Open</property></action></action-group>"
 				+ "<widget class=\"Gtk.Bin\" id=\"Sample.View\"><child><widget class=\"Gtk.Toolbar\" id=\"bar1\"><node name=\"bar1\" type=\"Toolbar\"><node type=\"Toolitem\" action=\"act1\" /><node type=\"Toolitem\" action=\"gone\" /></node></widget></child></widget></stetic-interface>");
-			var catalog = Fixture.Get("Sample").NewCatalog();
+			var catalog = Fixture.Sample.NewCatalog();
 			var items = BarItem.Of((XmlElement)document.Views[0].Element.SelectSingleNode("child/widget"));
 			Assert.That(items.Select(i => i.SharedGroup), Is.EqualTo(new[] { "Common", null }));
 			Assert.That(PropertyList.Describe(items[0]).All(e => e.IsReadOnly) && PropertyList.Describe(items[0]).Any(e => e.Name == "Label" && e.Value == "Open"));

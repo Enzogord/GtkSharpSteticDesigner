@@ -433,7 +433,7 @@ namespace App.Stuff
 			var document = SteticDocument.Parse(Encoding.UTF8.GetBytes("<stetic-interface><widget class=\"Gtk.Bin\" id=\"A.View\"><property name=\"MemberName\" /><child><widget class=\"Gtk.VBox\" id=\"box\"><property name=\"MemberName\" />"
 				+ string.Join("", new[] { "a", "b" }.Select((id, i) => "<child><widget class=\"Gtk.Label\" id=\"" + id + "\"><property name=\"MemberName\" /></widget><packing><property name=\"Position\">" + i + "</property></packing></child>"))
 				+ "</widget></child></widget></stetic-interface>"));
-			var types = Fixture.Get("Sample").NewCatalog();
+			var types = Fixture.Sample.NewCatalog();
 			var editor = new ViewEditor(document, document.FindView("A.View"), types, new Conventions(document, types));
 			string Names() => string.Join(" ", editor.RenamedMembers.Select(m => m.Key + "=" + m.Value).OrderBy(n => n, StringComparer.Ordinal));
 			editor.Rename("a", "x");

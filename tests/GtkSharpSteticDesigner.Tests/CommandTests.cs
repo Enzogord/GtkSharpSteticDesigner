@@ -13,7 +13,7 @@ namespace GtkSharpSteticDesigner.Tests
 	public class CommandTests
 	{
 		private const string View = "Sample.Views.FilterView";
-		private readonly Fixture fixture = Fixture.Get("Sample.Views");
+		private readonly Fixture fixture = Fixture.Sample;
 		private TempProject project;
 		private StringWriter output;
 		private StringWriter error;

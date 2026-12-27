@@ -10,8 +10,8 @@ namespace GtkSharpSteticDesigner.Tests
 	/// <summary>Edits of small markup: each one is checked by its result, by undo and by redo.</summary>
 	public class ViewEditorTests
 	{
-		private static readonly TypeCatalog catalog = Fixture.Get("Sample").NewCatalog();
-		private static readonly Conventions conventions = new Conventions(Fixture.Get("Sample").NewDocument(), catalog);
+		private static readonly TypeCatalog catalog = Fixture.Sample.NewCatalog();
+		private static readonly Conventions conventions = new Conventions(Fixture.Sample.NewDocument(), catalog);
 
 		private const string Source = @"<stetic-interface>
   <widget class=""Gtk.Bin"" id=""My.View"" design-size=""300 200"">
@@ -598,7 +598,7 @@ namespace GtkSharpSteticDesigner.Tests
 		[SetUp]
 		public void SetUp()
 		{
-			catalog = new SnapshotTypeCatalog(new System.IO.StringReader(Fixture.Get("Sample").Text("types.txt") + Library));
+			catalog = new SnapshotTypeCatalog(new System.IO.StringReader(Fixture.Sample.Text("types.txt") + Library));
 			document = SteticDocument.Parse("<stetic-interface><widget class=\"Gtk.Bin\" id=\"My.View\" design-size=\"300 200\"><property name=\"MemberName\" /><child><widget class=\"Gtk.VBox\" id=\"box\"><property name=\"MemberName\" /></widget></child></widget></stetic-interface>");
 			editor = new ViewEditor(document, document.Views[0], catalog, new Conventions(document, catalog));
 		}
@@ -661,11 +661,11 @@ namespace GtkSharpSteticDesigner.Tests
 		}
 	}
 
-	/// <summary>Edits of all views of a real project.</summary>
-	public class ViewEditorOnRealViewsTests
+	/// <summary>Edits of all views of the sample project.</summary>
+	public class ViewEditorOnAllViewsTests
 	{
-		private readonly Fixture fixture = Fixture.Get("Sample");
-		private readonly TypeCatalog catalog = Fixture.Get("Sample").NewCatalog();
+		private readonly Fixture fixture = Fixture.Sample;
+		private readonly TypeCatalog catalog = Fixture.Sample.NewCatalog();
 
 		/// <summary>Removes each property and adds it again: its place must match the choice of MonoDevelop.</summary>
 		[Test]
@@ -674,7 +674,7 @@ namespace GtkSharpSteticDesigner.Tests
 			var document = fixture.NewDocument();
 			var conventions = new Conventions(document, catalog);
 			int right = 0, total = 0;
-			foreach(var widget in document.Views.Where((v, i) => i % 5 == 0).SelectMany(v => Markup.Widgets(v.Element)).ToList()) {
+			foreach(var widget in document.Views.SelectMany(v => Markup.Widgets(v.Element)).ToList()) {
 				foreach(var owner in new[] { widget, (widget.ParentNode as XmlElement)?["packing"] }.Where(o => o != null)) {
 					var names = owner.Elements("property").Select(p => p.GetAttribute("name")).ToList();
 					if(names.Distinct().Count() != names.Count)
@@ -700,7 +700,7 @@ namespace GtkSharpSteticDesigner.Tests
 		{
 			var results = Enumerable.Range(0, 4).AsParallel().WithDegreeOfParallelism(4).Select(EditPart).ToList();
 			TestContext.WriteLine("Views checked: " + results.Sum());
-			Assert.That(results.Sum(), Is.GreaterThan(500));
+			Assert.That(results.Sum(), Is.EqualTo(5));
 		}
 
 		private int EditPart(int part)
@@ -739,7 +739,7 @@ namespace GtkSharpSteticDesigner.Tests
 		public void AddAndDeleteLeaveNoTrace()
 		{
 			var document = fixture.NewDocument();
-			var view = document.FindView("Sample.OrderDialog");
+			var view = document.FindView("Sample.Views.FilterView");
 			var editor = new ViewEditor(document, view, catalog, new Conventions(document, catalog));
 			string id = editor.Add("Gtk.Entry", "hbox1", Place.Inside);
 			int index = EmptySlot.Children(editor.Find("hbox1")).FindIndex(c => c["widget"]?.Id() == id);

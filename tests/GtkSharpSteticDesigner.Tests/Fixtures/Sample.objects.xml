@@ -1,0 +1,87 @@
+<objects attr-sync="off">
+  <object type="Sample.Widgets.xButton" palette-category="Sample" allow-children="false" base-type="Gtk.Button">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.xCheckButton" palette-category="Sample" allow-children="false" base-type="Gtk.CheckButton">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.xEntry" palette-category="Sample" allow-children="false" base-type="Gtk.Entry">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals>
+      <itemgroup label="Sample">
+        <signal name="Accepted" />
+      </itemgroup>
+    </signals>
+  </object>
+  <object type="Sample.Widgets.xHBox" palette-category="Sample" allow-children="true" base-type="Gtk.HBox">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.xLabel" palette-category="Sample" allow-children="false" base-type="Gtk.Label">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.xSpinButton" palette-category="Sample" allow-children="false" base-type="Gtk.SpinButton">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.xTable" palette-category="Sample" allow-children="true" base-type="Gtk.Table">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.xTreeView" palette-category="Sample" allow-children="false" base-type="Gtk.TreeView">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.xVBox" palette-category="Sample" allow-children="true" base-type="Gtk.VBox">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Key" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+  <object type="Sample.Widgets.DatePicker" palette-category="Sample" allow-children="false" base-type="Gtk.HBox">
+    <itemgroups>
+      <itemgroup label="Sample">
+        <property name="Date" />
+        <property name="WithTime" />
+      </itemgroup>
+    </itemgroups>
+    <signals />
+  </object>
+</objects>

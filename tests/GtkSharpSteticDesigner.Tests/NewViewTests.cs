@@ -24,7 +24,7 @@ namespace GtkSharpSteticDesigner.Tests
   </ItemGroup>
 </Project>";
 		private const string Stetic = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<stetic-interface>\n  <widget class=\"Gtk.Bin\" id=\"My.App.Views.Orders.OrderView\" design-size=\"100 100\">\n    <property name=\"MemberName\" />\n  </widget></stetic-interface>";
-		private static readonly TypeCatalog catalog = Fixture.Get("Sample").NewCatalog();
+		private static readonly TypeCatalog catalog = Fixture.Sample.NewCatalog();
 		private TempProject temp;
 
 		[SetUp]
