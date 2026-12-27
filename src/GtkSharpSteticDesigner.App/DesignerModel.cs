@@ -1945,6 +1945,31 @@ namespace GtkSharpSteticDesigner.App
 			!CanAddToBar || CurrentView == null || ready == null ? new ViewEditor.ActionGroup[0]
 				: (project.Editors.TryGetValue(CurrentView, out var editor) ? editor : new ViewEditor(document, document.FindView(CurrentView), ready.Catalog, ready.Conventions)).ActionGroups();
 
+		private readonly PreviewProcess preview = new PreviewProcess();
+
+		public bool IsPreviewShown => preview.IsShown;
+
+		/// <summary>Shows the open view with its unsaved changes as a window with made up data. One window at a time.</summary>
+		public async Task PreviewAsync(string set, int left = int.MinValue)
+		{
+			var request = PreviewRequest(set);
+			if(request == null)
+				return;
+			request.PreviewLeft = left;
+			string problem = await Task.Run(() => preview.Show(renderer.Executable, request));
+			if(problem.Length > 0)
+				Fail(problem);
+		}
+
+		/// <summary>Null if no view is open.</summary>
+		public RenderRequest PreviewRequest(string set)
+		{
+			var view = CurrentView == null ? null : document.FindView(CurrentView);
+			return view == null ? null : new RenderRequest {
+				Libraries = project.Ready?.Libraries ?? new string[0], ChangedViews = ChangedViews(project), SteticFile = SteticFile, View = CurrentView, Markup = view.Element.OuterXml, Preview = set
+			};
+		}
+
 		/// <summary>A new item at the end of the submenu, which becomes selected.</summary>
 		public Task<bool> AddToMenuAsync(string parent) => EditAsync(e => e.AddBarItem(parent, false, true));
 
@@ -2324,6 +2349,7 @@ namespace GtkSharpSteticDesigner.App
 		{
 			disposed = true;
 			renderer.Dispose();
+			preview.Dispose();
 			// The files of a new view are written all or none
 			((IAsyncResult)creation).AsyncWaitHandle.WaitOne(10000);
 			// It never needs this thread and stops at the next view

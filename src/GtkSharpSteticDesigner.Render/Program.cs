@@ -42,6 +42,7 @@ namespace GtkSharpSteticDesigner.Render
 					return 0;
 				}
 				RenderResult result;
+				Gtk.Window preview = null;
 				try {
 					var current = File.GetLastWriteTimeUtc(request.SteticFile);
 					if(!renderers.TryGetValue(request.SteticFile, out var renderer) || stamps[request.SteticFile] != current) {
@@ -51,12 +52,36 @@ namespace GtkSharpSteticDesigner.Render
 						renderer.Document = document;
 						stamps[request.SteticFile] = current;
 					}
+					if(request.Preview.Length > 0) {
+						preview = renderer.Preview(request, request.PreviewPicture, out result);
+						if(!request.PreviewPicture && preview != null) {
+							result.Write(output);
+							// This process is the window: it ends when the window is closed
+							Show(preview, request.PreviewLeft);
+							return 0;
+						}
+						preview?.Destroy();
+					} else
 					result = request.IconSize.Length > 0 ? renderer.StockIcons(request.IconSize) : request.Describe.Length > 0 ? renderer.Describe(request.Describe) : renderer.Render(request);
 				} catch(Exception ex) {
 					result = new RenderResult { Error = (ex.GetBaseException()).Message };
 				}
 				result.Write(output);
 			}
+		}
+
+		private static void Show(Gtk.Window window, int left)
+		{
+			window.DeleteEvent += (s, e) => Gtk.Application.Quit();
+			window.KeyPressEvent += (s, e) => {
+				if(e.Event.Key == Gdk.Key.Escape)
+					Gtk.Application.Quit();
+			};
+			if(left != int.MinValue)
+				window.Move(left, 0);
+			else
+				window.Present();
+			Gtk.Application.Run();
 		}
 	}
 

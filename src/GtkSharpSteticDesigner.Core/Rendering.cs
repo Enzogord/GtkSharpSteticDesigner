@@ -6,6 +6,13 @@ using System.Threading.Tasks;
 
 namespace GtkSharpSteticDesigner.Core
 {
+	/// <summary>The sets of made up data of a preview.</summary>
+	public static class PreviewSets
+	{
+		public const string Usual = "usual data", LongTexts = "long texts", Empty = "no data", Everything = "everything visible and enabled";
+		public static IReadOnlyList<string> All { get; } = new[] { Usual, LongTexts, Empty, Everything };
+	}
+
 	public sealed class RenderRequest
 	{
 		public string SteticFile;
@@ -21,6 +28,12 @@ namespace GtkSharpSteticDesigner.Core
 		public string Describe = "";
 		/// <summary>A Gtk.IconSize: pictures of all stock icons are needed in this size. The view is not drawn in this case.</summary>
 		public string IconSize = "";
+		/// <summary>One of PreviewSets: the view is shown as a window with such data.</summary>
+		public string Preview = "";
+		/// <summary>Only a picture of the preview, without a window.</summary>
+		public bool PreviewPicture;
+		/// <summary>Where to put the window of the preview, int.MinValue leaves it to the system.</summary>
+		public int PreviewLeft = int.MinValue;
 		/// <summary>The control libraries if they are not the ones listed in the file.</summary>
 		public IReadOnlyList<string> Libraries = new string[0];
 		/// <summary>Current markup of the library views that differ from the built library, by class name.</summary>
@@ -36,6 +49,9 @@ namespace GtkSharpSteticDesigner.Core
 			writer.Write(ShowEmpty);
 			writer.Write(Describe);
 			writer.Write(IconSize);
+			writer.Write(Preview);
+			writer.Write(PreviewPicture);
+			writer.Write(PreviewLeft);
 			writer.Write(Libraries.Count);
 			foreach(var library in Libraries)
 				writer.Write(library);
@@ -51,7 +67,7 @@ namespace GtkSharpSteticDesigner.Core
 		{
 			var result = new RenderRequest {
 				SteticFile = reader.ReadString(), View = reader.ReadString(), Markup = reader.ReadString(), Reveal = reader.ReadString(), ShowHidden = reader.ReadBoolean(), ShowEmpty = reader.ReadBoolean(),
-				Describe = reader.ReadString(), IconSize = reader.ReadString()
+				Describe = reader.ReadString(), IconSize = reader.ReadString(), Preview = reader.ReadString(), PreviewPicture = reader.ReadBoolean(), PreviewLeft = reader.ReadInt32()
 			};
 			var libraries = new string[reader.ReadInt32()];
 			for(int i = 0; i < libraries.Length; i++)
@@ -163,6 +179,73 @@ namespace GtkSharpSteticDesigner.Core
 	/// Keeps a separate process with GTK#. A crashing control takes down only that process,
 	/// and the next request starts it again.
 	/// </summary>
+	/// <summary>The window of a preview: a render process of its own that lives until the window is closed.</summary>
+	public sealed class PreviewProcess : IDisposable
+	{
+		private readonly object gate = new object();
+		private Process process;
+		private bool disposed;
+
+		public bool IsShown
+		{
+			get {
+				lock(gate)
+					return process != null && !process.HasExited;
+			}
+		}
+
+		/// <summary>Closes the previous window and shows a new one. Returns why it could not be shown, or an empty string.</summary>
+		public string Show(string executable, RenderRequest request, int timeoutMilliseconds = 60000)
+		{
+			lock(gate) {
+				Stop();
+				if(disposed)
+					return "";
+				try {
+					var current = process = Process.Start(new ProcessStartInfo(executable) {
+						UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
+					});
+					current.ErrorDataReceived += (s, e) => { };
+					current.BeginErrorReadLine();
+					var work = Task.Run(() => {
+						request.Write(new BinaryWriter(current.StandardInput.BaseStream));
+						return RenderResult.Read(new BinaryReader(current.StandardOutput.BaseStream));
+					});
+					if(work.Wait(timeoutMilliseconds))
+						return work.Result.Error;
+					work.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+					Stop();
+					return "The preview was not shown in the allotted time";
+				} catch(Exception ex) {
+					Stop();
+					return "The preview process has exited: " + ex.GetBaseException().Message;
+				}
+			}
+		}
+
+		private void Stop()
+		{
+			if(process == null)
+				return;
+			try {
+				if(!process.HasExited)
+					process.Kill();
+			} catch(Exception ex) when(ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) {
+				// The window has just been closed
+			}
+			process.Dispose();
+			process = null;
+		}
+
+		public void Dispose()
+		{
+			lock(gate) {
+				disposed = true;
+				Stop();
+			}
+		}
+	}
+
 	public sealed class RenderClient : IDisposable
 	{
 		private readonly string executable;
@@ -170,6 +253,8 @@ namespace GtkSharpSteticDesigner.Core
 		private readonly object gate = new object();
 		private Process process;
 		private bool disposed;
+
+		public string Executable => executable;
 
 		public RenderClient(string executable, int timeoutMilliseconds = 60000)
 		{

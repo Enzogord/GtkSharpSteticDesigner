@@ -265,6 +265,7 @@
         <MenuItem x:Name="RedoItem" Command="Redo" Header="_Redo" InputGestureText="Ctrl+Y" />
       </MenuItem>
       <MenuItem Header="_Tools">
+        <MenuItem x:Name="PreviewItem" Header="_Preview" InputGestureText="F9" ToolTip="Show the view as a window with made up data" />
         <MenuItem x:Name="IconsItem" Header="Project _icons..." Click="OnProjectIcons" ToolTip="The icons the project registers under names of its own" />
         <MenuItem Header="Code _editor..." Click="OnChooseEditor" ToolTip="The program that opens the methods of event handlers" />
         <MenuItem x:Name="AgentItem" Header="_Connect agent..." Click="OnConnectAgent" ToolTip="Let Claude Code or another agent see and change the views opened here" />
@@ -284,6 +285,7 @@
       <Border Width="1" Background="#D5D9DE" Margin="4,3,8,3" />
       <Button x:Name="BackButton" Command="{x:Static local:MainWindow.BackCommand}" Content="← Back" ToolTip="Alt+Left. Return to the view the control was opened from" Visibility="Collapsed" />
       <CheckBox x:Name="HiddenBox" Content="Show hidden elements" VerticalAlignment="Center" Margin="6,0" Click="OnHiddenClick" />
+      <Button x:Name="PreviewButton" Content="▶ Preview" Click="OnPreviewMenu" Margin="0,0,6,0" Padding="10,2" ToolTip="Show the view as a window with made up data (F9)" />
       <CheckBox x:Name="EmptyBox" Content="Show empty slots" VerticalAlignment="Center" Margin="6,0" Click="OnEmptyClick" ToolTip="Slots of containers that have nothing in them yet. They are not visible in the program" />
     </DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">

@@ -11,7 +11,7 @@ using GtkSharpSteticDesigner.Core;
 namespace GtkSharpSteticDesigner.Render
 {
 	/// <summary>Builds a view from live GTK# controls in an invisible window and takes a picture of it.</summary>
-	public sealed class ViewRenderer
+	public sealed partial class ViewRenderer
 	{
 		private const int MaxDepth = 12;
 		private const int MaxSize = ViewEditor.MaxDesignSize;
@@ -50,16 +50,7 @@ namespace GtkSharpSteticDesigner.Render
 
 		public RenderResult Render(RenderRequest request)
 		{
-			problems = new List<string>(library.Problems);
-			elements = new List<KeyValuePair<string, Gtk.Widget>>();
-			hidden = new List<Gtk.Widget>();
-			radioGroups = new Dictionary<string, Gtk.RadioButton>();
-			tabPages = new Dictionary<Gtk.Widget, Gtk.Widget>();
-			uiManager = null;
-			showEmpty = request.ShowEmpty;
-			changedViews = request.ChangedViews;
-			AddProjectIcons();
-
+			Reset(request);
 			var view = request.Markup.Length > 0 ? Parse(request.Markup) : Document.FindView(request.View)?.Element;
 			if(view == null)
 				return new RenderResult { Error = "gui.stetic has no view " + request.View };
@@ -143,6 +134,19 @@ namespace GtkSharpSteticDesigner.Render
 				widget.Destroy();
 			}
 			return result;
+		}
+
+		private void Reset(RenderRequest request)
+		{
+			problems = new List<string>(library.Problems);
+			elements = new List<KeyValuePair<string, Gtk.Widget>>();
+			hidden = new List<Gtk.Widget>();
+			radioGroups = new Dictionary<string, Gtk.RadioButton>();
+			tabPages = new Dictionary<Gtk.Widget, Gtk.Widget>();
+			uiManager = null;
+			showEmpty = request.ShowEmpty;
+			changedViews = request.ChangedViews;
+			AddProjectIcons();
 		}
 
 		private static XmlElement Parse(string markup)

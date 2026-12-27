@@ -37,6 +37,7 @@ namespace GtkSharpSteticDesigner.App
 		{
 			this.settings = settings ?? new UserSettings();
 			InitializeComponent();
+			SetUpPreview();
 			// The menu and the toolbar are always about the view, not about the text of the focused field
 			SaveButton.CommandTarget = this;
 			// The rows of a project that has just been expanded. While rows are being created, the projects among them report the same
