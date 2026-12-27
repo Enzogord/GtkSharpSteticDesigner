@@ -79,7 +79,7 @@ The code is always generated from the markup, and manual edits in it are replace
 
 After an unexpected error the designer stays open so that you can save, and writes the details to `%TEMP%\GtkSharpSteticDesigner-errors.log`.
 
-The method of an event handler still has to be added to your partial class by hand.
+On saving, a method that a newly connected event handler does not have yet is added to your partial class.
 
 Renaming:
 - A view gets its new name in all parts of its class with their constructors, in all code of the solution that uses it, in its markup and in the views that contain it, in its generated file, and in the names of the files `OldName.cs` and `OldName.*.cs` together with their lines in the csproj files. A file with another name keeps it, and the namespace does not change
