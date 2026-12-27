@@ -11,7 +11,10 @@
     <DockPanel>
       <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" HorizontalAlignment="Right" Margin="0,14,0,0" />
       <StackPanel>
-        <TextBlock TextWrapping="Wrap" Text="A connected agent can look at the views opened in the designer and change them. Its changes stay unsaved until you save them or allow the agent to do it." />
+        <TextBlock TextWrapping="Wrap" Text="A connected agent can look at the views opened in the designer and change them." />
+        <TextBlock Text="Permissions" Style="{StaticResource Header}" />
+        <CheckBox x:Name="SaveBox" Content="Let agents save changes and create views" IsChecked="{Binding AgentMaySave}" />
+        <TextBlock Margin="20,2,0,0" Foreground="#5F6B76" TextWrapping="Wrap" Text="Without this the changes of agents stay unsaved until you save them. A new view is written to disk at once: its class, its code, gui.stetic and the project file." />
         <TextBlock Text="Claude Code" Style="{StaticResource Header}" Margin="0,14,0,6" />
         <DockPanel>
           <Button x:Name="DisconnectButton" DockPanel.Dock="Right" Content="Disconnect" Click="OnDisconnect" IsEnabled="False" VerticalAlignment="Top" />

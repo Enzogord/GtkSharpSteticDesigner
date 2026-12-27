@@ -24,7 +24,7 @@ namespace SteticDesigner.Mcp
 		private static readonly string[] older = { "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05" };
 		private const string Prefix = "io.modelcontextprotocol/";
 		private const string Instructions = "Works with the Stetic Designer window that the user has open: GTK# views described in gui.stetic. Begin with get_status, find a view with list_views, look at it with get_structure and get_picture, "
-			+ "and change it with edit_view. After an edit look at get_picture again. Edits appear in the window at once and stay unsaved: usually the user saves them. Do not edit gui.stetic or the generated code yourself, the designer writes both.";
+			+ "and change it with edit_view. A new view is made with create_view. After an edit look at get_picture again. Edits appear in the window at once and stay unsaved: usually the user saves them. Do not edit gui.stetic or the generated code yourself, the designer writes both.";
 
 		private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 200 };
 		private readonly Func<string, string, IDictionary<string, object>, ToolResult> call;

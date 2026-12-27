@@ -36,7 +36,7 @@ namespace SteticDesigner.App
 	public sealed class UserSettings
 	{
 		private const int MaxRecent = 20;
-		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties", Namespaces = "show-namespaces", Placement = "window";
+		private const string Recent = "recent-projects", Hidden = "show-hidden-elements", Empty = "show-empty-slots", AllProperties = "show-all-properties", Namespaces = "show-namespaces", AgentWrites = "agent-may-save", Placement = "window";
 		private readonly string file;
 
 		public static string DefaultFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SteticDesigner", "settings.xml");
@@ -104,6 +104,15 @@ namespace SteticDesigner.App
 			Replace(Load(), new XElement(Namespaces, value));
 		}
 
+		/// <summary>Agents may save their edits and create views.</summary>
+		public bool AgentMaySave { get; private set; }
+
+		public void SetAgentMaySave(bool value)
+		{
+			AgentMaySave = value;
+			Replace(Load(), new XElement(AgentWrites, value));
+		}
+
 		private void Replace(XElement root, XElement setting)
 		{
 			root.Elements(setting.Name).Remove();
@@ -136,6 +145,7 @@ namespace SteticDesigner.App
 			ShowEmpty = Flag(root, Empty, true);
 			ShowAllProperties = Flag(root, AllProperties, false);
 			ShowNamespaces = Flag(root, Namespaces, true);
+			AgentMaySave = Flag(root, AgentWrites, false);
 			ReadPlacement(root.Element(Placement));
 		}
 

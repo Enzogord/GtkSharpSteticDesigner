@@ -88,7 +88,8 @@ How it works:
 - The agent works with what the user has opened. It does not open solutions and does not start the designer. If several windows are open, it has to choose one
 - It reads the list of views, the structure, the properties, the markup, the generated code and the picture, also of views that are not on the screen, and does not switch the view of the user
 - `edit_view` makes all operations of a call or none. Calls with the same task are one step of undo until the user edits the view. Names and values are checked, so a mistyped property is an error
-- Edits stay unsaved. The bar at the bottom shows the connected agent and the views it has changed. The agent can save only while "Let the agent save" is selected, only if no other views have unsaved changes, and only if saving does not remove handlers or elements from the code
+- Edits stay unsaved. The bar at the bottom shows the connected agent and the views it has changed. The agent can save and create views only while "Let agents save changes and create views" is selected in Tools > Connect agent... or in the bar. The setting is remembered and is off at first. Saving also works only if no other views have unsaved changes, and only if saving does not remove handlers or elements from the code
+- `create_view` makes a widget, a dialog or a window with its class. Like File > New view, it writes to disk at once and cannot be undone
 - If the code file of a view differs from the markup, the agent cannot edit the view until the user presses "Review..." and agrees
 - The server and the window talk through a named pipe that only programs of the same user on the same computer can open. Nothing goes over the network. The agent itself sends what it reads to its model, as it does with source files
 - The protocol is implemented here without packages (`McpServer.cs`): version 2026-07-28, and also 2024-11-05 to 2025-11-25 for older clients

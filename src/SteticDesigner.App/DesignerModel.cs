@@ -2067,21 +2067,37 @@ namespace SteticDesigner.App
 		public async Task CreateViewAsync(string steticFile, NewView view)
 		{
 			var opened = projects.First(p => p.SteticFile == steticFile);
-			var types = (await ToolsAsync(opened)).Catalog;
-			string code = await Task.Run(() => view.Create(types));
-			if(!projects.Contains(opened) || !await ReloadAsync(opened))
+			if(!await CreateAsync(opened, view))
 				return;
-			var created = opened.Document.FindView(view.Id);
-			if(created == null)
-				return;
-			if(opened.Accepted != null)
-				opened.Accepted[view.Id] = opened.Current[view.Id] = new SnapshotEntry(created.SavedMarkup, code, null);
 			// The new view must be seen in the list
 			if(!Matches(view.Id, search))
 				Search = "";
 			Filter = ViewMarks.None;
 			await ShowAsync(opened, view.Id);
 			await RefreshMarksAsync();
+		}
+
+		/// <summary>Returns false if the view has been created, but the project could not be read again.</summary>
+		private async Task<bool> CreateAsync(OpenedProject opened, NewView view)
+		{
+			var types = (await ToolsAsync(opened)).Catalog;
+			string code;
+			await writing.WaitAsync();
+			try {
+				var creating = Task.Run(() => view.Create(types));
+				creation = creating;
+				code = await creating;
+			} finally {
+				writing.Release();
+			}
+			if(!projects.Contains(opened) || !await ReloadAsync(opened))
+				return false;
+			var created = opened.Document.FindView(view.Id);
+			if(created == null)
+				return false;
+			if(opened.Accepted != null)
+				opened.Accepted[view.Id] = opened.Current[view.Id] = new SnapshotEntry(created.SavedMarkup, code, null);
+			return true;
 		}
 
 		#endregion
@@ -2093,7 +2109,12 @@ namespace SteticDesigner.App
 		{
 			saving++;
 			try {
-				return await SaveAllAsync();
+				await writing.WaitAsync();
+				try {
+					return await SaveAllAsync();
+				} finally {
+					writing.Release();
+				}
 			} finally {
 				saving--;
 			}
@@ -2202,6 +2223,8 @@ namespace SteticDesigner.App
 		{
 			disposed = true;
 			renderer.Dispose();
+			// The files of a new view are written all or none
+			((IAsyncResult)creation).AsyncWaitHandle.WaitOne(10000);
 			// It never needs this thread and stops at the next view
 			background.Wait(10000);
 		}

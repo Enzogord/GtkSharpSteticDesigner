@@ -12,9 +12,10 @@ namespace SteticDesigner.App
 	{
 		private readonly AgentServer server;
 
-		public AgentDialog(AgentServer server)
+		public AgentDialog(AgentServer server, DesignerModel model)
 		{
 			this.server = server;
+			DataContext = model;
 			InitializeComponent();
 			ShowSettings();
 		}

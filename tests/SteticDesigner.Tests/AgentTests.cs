@@ -108,7 +108,7 @@ namespace SteticDesigner.Tests
 				Assert.That(tool.Description, Is.Not.Empty);
 				Assert.That(tool.Required, Is.SubsetOf(tool.Arguments));
 			}
-			Assert.That(ToolList.All.Where(t => !t.IsReading).Select(t => t.Name), Is.EqualTo(new[] { "show_view", "edit_view", "undo_task", "save" }));
+			Assert.That(ToolList.All.Where(t => !t.IsReading).Select(t => t.Name), Is.EqualTo(new[] { "show_view", "edit_view", "create_view", "undo_task", "save" }));
 		}
 	}
 
@@ -259,6 +259,64 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public async Task AgentCreatesViewsOnlyWithPermission()
+		{
+			var wanted = new object[] { "project", "app", "kind", "dialog", "name", "AskName", "folder", @"Dialogs\Small" };
+			Assert.That(await AskError("create_view", wanted), Does.Contain("Nothing is open"));
+			await model.OpenAsync(Solution);
+			await model.ShowAsync("App.First");
+			string folder = Path.GetDirectoryName(AppProject), before = File.ReadAllText(AppStetic);
+			Assert.That(await AskError("create_view", wanted), Does.Contain("not allowed").And.Contain(DesignerModel.PermissionText));
+			model.AgentMaySave = true;
+			Assert.That(await AskError("create_view", "kind", "dialog", "name", "AskName"), Does.Contain("Projects: "));
+			Assert.That(await AskError("create_view", "project", "None", "kind", "dialog", "name", "AskName"), Does.Contain("no project None"));
+			Assert.That(await AskError("create_view", "project", "App", "kind", "frame", "name", "AskName"), Does.Contain("widget, dialog or window"));
+			Assert.That(await AskError("create_view", "project", "App", "kind", "dialog", "name", "2x"), Does.Contain("2x"));
+			Assert.That(await AskError("create_view", "project", "App", "kind", "dialog", "name", "AskName", "folder", @"..\Lib", "namespace", "App"), Does.Contain("inside the project"));
+			Assert.That(await AskError("create_view", "project", "App", "kind", "widget", "name", "First", "namespace", "App"), Does.Contain("already has App.First"));
+			Assert.That(File.ReadAllText(AppStetic), Is.EqualTo(before));
+
+			await EditByAgent("App.Other", "Text", Op("set", "element", "label1", "name", "LabelProp", "value", "Unsaved"));
+			Assert.That(await Ask("create_view", wanted), Does.StartWith("Created App.Dialogs.Small.AskName in App"));
+			Assert.That(File.ReadAllText(Path.Combine(folder, @"Dialogs\Small\AskName.cs")), Does.Contain("partial class AskName : Gtk.Dialog"));
+			Assert.That(File.ReadAllText(AppStetic), Does.Contain("App.Dialogs.Small.AskName").And.Not.Contain("Unsaved"));
+			Assert.That(model.CurrentView, Is.EqualTo("App.First"));
+			Assert.That(model.ModifiedViews, Is.EqualTo(new[] { "App.Other" }));
+			Assert.That(await AskError("create_view", wanted), Does.Contain("already has"));
+
+			// The usual course: fill the new view and save
+			await EditByAgent("App.Dialogs.Small.AskName", "Field", Op("add", "type", "Gtk.Entry", "target", await FirstSlot("App.Dialogs.Small.AskName"), "new_name", "entryName"));
+			await Ask("save");
+			Assert.That(model.IsModified, Is.False);
+			Assert.That(File.ReadAllText(Path.Combine(folder, @"gtk-gui\App.Dialogs.Small.AskName.cs")), Does.Contain("entryName"));
+		}
+
+		private async Task<string> FirstSlot(string view)
+		{
+			string structure = await Ask("get_structure", "view", view);
+			return structure.Split('\n').Select(l => l.Trim().Split(':', ' ')[0]).First(id => id.Contains("/"));
+		}
+
+		/// <summary>The user can press Ctrl+S at any moment.</summary>
+		[Test]
+		public async Task SavingAndCreatingDoNotLoseEachOther()
+		{
+			await model.OpenAsync(Solution);
+			model.AgentMaySave = true;
+			await model.ShowAsync("App.Third");
+			for(int i = 0; i < 5; i++) {
+				string text = "Text " + i;
+				await model.EditAsync(e => { e.SetProperty("label1", "LabelProp", text); return null; });
+				var creating = Ask("create_view", "project", "App", "kind", "widget", "name", "New" + i);
+				var saving = model.SaveAsync();
+				await creating;
+				Assert.That(await saving, model.Error);
+				Assert.That(File.ReadAllText(AppStetic), Does.Contain(text).And.Contain("App.New" + i));
+				Assert.That(model.IsModified, Is.False);
+			}
+		}
+
+		[Test]
 		public async Task AgentWaitsForConsentToReplaceDifferentCode()
 		{
 			string file = Path.Combine(Path.GetDirectoryName(AppStetic), "App.Other.cs");
@@ -284,7 +342,8 @@ namespace SteticDesigner.Tests
 		{
 			string pipe = "SteticDesigner-test-" + Guid.NewGuid().ToString("N");
 			var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			string settings = Path.Combine(temp.Root, "settings.xml");
+			var window = new MainWindow(Paths.Renderer, new UserSettings(settings)) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
 			window.Show();
 			var server = Process.Start(new ProcessStartInfo(typeof(McpServer).Assembly.Location, "--pipe " + pipe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = new UTF8Encoding(false) });
 			try {
@@ -322,9 +381,14 @@ namespace SteticDesigner.Tests
 				Assert.That(Call("save")["isError"], Is.True);
 				WindowPicture.Wait(Task.Delay(300));
 				Assert.That(window.AgentBar.IsVisible && window.AgentSaveBox.IsChecked == false);
+				Assert.That(window.AgentSaveBox.Content, Is.EqualTo(DesignerModel.PermissionText));
 				Assert.That(window.AgentList.Items.Cast<ViewItem>().Select(v => v.Id), Is.EqualTo(new[] { "App.Other" }));
 				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "agent.png"));
 				window.AgentSaveBox.IsChecked = true;
+				Assert.That(new UserSettings(settings).AgentMaySave, "remembered for the next start");
+				var next = new MainWindow(Paths.Renderer, new UserSettings(settings));
+				Assert.That(((DesignerModel)next.DataContext).AgentMaySave);
+				next.Close();
 				Assert.That(Text(Call("save")), Is.EqualTo("Saved: App.Other"));
 
 				input.Close();

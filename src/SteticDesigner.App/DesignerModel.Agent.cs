@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using SteticDesigner.Core;
 
@@ -27,6 +28,9 @@ namespace SteticDesigner.App
 		private readonly Dictionary<object, string> agents = new Dictionary<object, string>();
 		private bool agentMaySave;
 		private int saving;
+		/// <summary>Saving and creating a view both write gui.stetic as a whole, so they wait for each other.</summary>
+		private readonly SemaphoreSlim writing = new SemaphoreSlim(1, 1);
+		private Task creation = Task.CompletedTask;
 
 		/// <summary>The connected agents, empty if there are none.</summary>
 		public string AgentStatus => agents.Count == 0 ? "" : "Agent connected: " + string.Join(", ", agents.Values.Distinct());
@@ -34,7 +38,7 @@ namespace SteticDesigner.App
 		public IReadOnlyList<ViewItem> AgentViews => agentViews.Select(v => v.Item1.Items.FirstOrDefault(i => i.Id == v.Item2)).Where(i => i != null).OrderBy(i => i.Id, StringComparer.OrdinalIgnoreCase).ToList();
 		public AgentQuestion AgentQuestion => agentQuestions.FirstOrDefault();
 
-		/// <summary>The user allows it for this window only, it is not remembered.</summary>
+		/// <summary>Agents may write to disk: save their edits and create views. The window remembers it.</summary>
 		public bool AgentMaySave
 		{
 			get => agentMaySave;
@@ -187,11 +191,26 @@ namespace SteticDesigner.App
 			await ShowEditOfAgentAsync(found.Item1, found.Item2.Id);
 		}
 
+		internal const string PermissionText = "Let agents save changes and create views";
+
+		/// <summary>Creates a view on disk at once. The user goes on looking at the same view.</summary>
+		internal async Task CreateForAgentAsync(OpenedProject opened, NewView view)
+		{
+			if(!AgentMaySave)
+				throw new EditException("Creating views is not allowed, because it writes to disk at once. Ask the user to select \"" + PermissionText + "\" in Tools > Connect agent...");
+			await ToolsForAgentAsync(opened);
+			if(view.FindProblem(opened.Document) is string problem)
+				throw new EditException(problem);
+			if(!await CreateAsync(opened, view))
+				throw new EditException("The files of " + view.Id + " are created, but the project could not be read again: " + (opened.Conflicts.Count > 0 ? "changed both here and on disk: " + string.Join(", ", opened.Conflicts) : Error) + ". Ask the user to look at the designer");
+			await RefreshMarksAsync();
+		}
+
 		/// <summary>Saves the edits of the agent. Throws an exception with the reason if they are not saved.</summary>
 		internal async Task<IReadOnlyList<string>> SaveForAgentAsync()
 		{
 			if(!AgentMaySave)
-				throw new EditException("Saving is not allowed. The edits stay unsaved in the designer: the user can save them there or select \"Let the agent save\"");
+				throw new EditException("Saving is not allowed. The edits stay unsaved in the designer: the user can save them there or select \"" + PermissionText + "\" in Tools > Connect agent...");
 			void CheckOwn()
 			{
 				var own = projects.SelectMany(p => p.Modified.Select(id => Tuple.Create(p, id))).Where(v => !agentViews.Contains(v)).ToList();

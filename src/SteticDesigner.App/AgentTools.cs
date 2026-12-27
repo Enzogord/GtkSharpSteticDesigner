@@ -58,6 +58,7 @@ namespace SteticDesigner.App
 				throw new EditException("Nothing is changed: the designer is waiting for the user to answer a question. Repeat the call later");
 			switch(tool) {
 				case "edit_view": return Text(await EditAsync(a.Text("view"), a.Text("task"), a.List("operations")));
+				case "create_view": return Text(await CreateAsync(a));
 				case "undo_task":
 					await model.UndoForAgentAsync(a.Text("view"));
 					return Text("The last task is undone");
@@ -67,6 +68,27 @@ namespace SteticDesigner.App
 		}
 
 		private static AgentAnswer Text(string text) => new AgentAnswer { Text = text };
+
+		private async Task<string> CreateAsync(Arguments a)
+		{
+			if(model.OpenedFile == null)
+				throw new EditException("Nothing is open in the designer. Ask the user to open a solution or a project");
+			string name = a.Text("project", ""), names = string.Join(", ", model.Projects.Select(p => p.Name));
+			if(name.Length == 0 && model.Projects.Count > 1)
+				throw new EditException("the argument project is missing. Projects: " + names);
+			var found = model.Projects.Where(p => name.Length == 0 || p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+			if(found.Count != 1)
+				throw new EditException((found.Count == 0 ? "There is no project " : "There are several projects ") + name + ". Projects: " + names);
+			var kinds = new Dictionary<string, ViewKind> { ["widget"] = ViewKind.Widget, ["dialog"] = ViewKind.Dialog, ["window"] = ViewKind.Window };
+			if(!kinds.TryGetValue(a.Text("kind"), out var kind))
+				throw new EditException("the argument kind must be widget, dialog or window");
+			string folder = a.Text("folder", "");
+			var classes = new ProjectClasses(found[0].SteticFile);
+			var view = new NewView(classes, kind, a.Text("name"), folder, a.Text("namespace", classes.NamespaceOf(folder.Trim())));
+			await model.CreateForAgentAsync(found[0], view);
+			return "Created " + view.Id + " in " + found[0].Name + ". Written to disk:\n" + view.ClassFile + "\n" + view.CodeFile + "\nand the lines about them in gui.stetic and " + Path.GetFileName(classes.ProjectFile)
+				+ "\nThe first file is written by hand from now on, for example its handlers. Fill the view with edit_view";
+		}
 
 		#region Reading
 
@@ -84,7 +106,7 @@ namespace SteticDesigner.App
 				text.AppendLine("Changed both here and on disk: " + string.Join(", ", model.Conflicts));
 			if(model.ChangedOnDisk.Length > 0)
 				text.AppendLine(model.ChangedOnDisk + " The user has to press Reload");
-			text.AppendLine("Saving by an agent: " + (model.AgentMaySave ? "allowed" : "not allowed, the user saves"));
+			text.AppendLine("Saving and creating views by an agent: " + (model.AgentMaySave ? "allowed" : "not allowed, the user does it"));
 			return text.ToString();
 		}
 

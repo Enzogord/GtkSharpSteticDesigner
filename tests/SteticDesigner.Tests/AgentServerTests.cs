@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Threading;
 using NUnit.Framework;
 using SteticDesigner.App;
+using SteticDesigner.Core;
 using SteticDesigner.Mcp;
 
 namespace SteticDesigner.Tests
@@ -117,7 +118,8 @@ namespace SteticDesigner.Tests
 		{
 			SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
 			File.WriteAllText(Registered, @"E:\old place\stetic-mcp.exe" + "\r\n");
-			var dialog = new AgentDialog(server) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false };
+			var model = new DesignerModel(new RenderClient(Paths.Renderer), (file, solution) => SteticProject.Open(file, solution).Catalog);
+			var dialog = new AgentDialog(server, model) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false };
 			dialog.Show();
 			try {
 				void Until(Func<bool> ready)
@@ -130,6 +132,10 @@ namespace SteticDesigner.Tests
 				Assert.That(dialog.StatusText.Text, Does.Contain("old place"));
 				Assert.That(dialog.ConnectButton.Content, Is.EqualTo("Update"));
 				WindowPicture.Save(dialog, Path.Combine(TestContext.CurrentContext.WorkDirectory, "agent-dialog.png"));
+				Assert.That(dialog.SaveBox.IsChecked, Is.False);
+				Assert.That(dialog.SaveBox.Content, Is.EqualTo(DesignerModel.PermissionText));
+				dialog.SaveBox.IsChecked = true;
+				Assert.That(model.AgentMaySave);
 				Click(dialog.ConnectButton);
 				Until(() => dialog.DisconnectButton.IsEnabled);
 				Assert.That(dialog.StatusText.Text, Does.StartWith("Connected. Start a new chat"));
@@ -144,6 +150,7 @@ namespace SteticDesigner.Tests
 				Assert.That(dialog.SettingsBox.Text, Does.StartWith("[mcp_servers.stetic-designer]\ncommand = \"").And.Contain("my place\\\\mcp"));
 			} finally {
 				dialog.Close();
+				model.Dispose();
 				Dispatcher.CurrentDispatcher.InvokeShutdown();
 			}
 		}

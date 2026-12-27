@@ -78,7 +78,7 @@ namespace SteticDesigner.Mcp
 
 		public static readonly IReadOnlyList<Tool> All = new[] {
 			New("list_windows", "Open designer windows", true, "Lists the open windows of Stetic Designer with the solutions opened in them."),
-			New("get_status", "State of the designer", true, "What is open in the designer, what the user looks at, which views have unsaved changes, and whether you may save."),
+			New("get_status", "State of the designer", true, "What is open in the designer, what the user looks at, which views have unsaved changes, and whether you may save and create views."),
 			New("list_views", "Find views", true, "Lists the views of the opened projects.", "search", Of("string", "Parts of the name separated by spaces, all of them must match"), "unsaved", Of("boolean", "Only views with unsaved changes")),
 			New("get_structure", "Structure of a view", true, "The tree of the elements of a view: name, class, text. Empty slots (vbox1/2), toolbar items (toolbar1#0) are shown too and can be used as targets in edit_view.", "view*", Of("string", ViewText)),
 			New("get_properties", "Properties of an element", true, "Properties, packing and events of an element with their values and possible choices.", "view*", Of("string", ViewText), "element", Of("string", "Name of the element, by default the view itself"), "all", Of("boolean", "Also the rarely used ones")),
@@ -89,8 +89,11 @@ namespace SteticDesigner.Mcp
 			New("show_view", "Show to the user", false, "Opens a view in the window of the user and selects an element. Reading and editing do not need it, use it only when the user should look there.", "view*", Of("string", ViewText), "element", Of("string", "Name of the element to select")),
 			New("edit_view", "Edit a view", false, "Changes a view: all operations are made or none. The edits appear in the designer at once and stay unsaved. Calls with the same task make one step of undo for the user.",
 				"view*", Of("string", ViewText), "task*", Of("string", "Short title of the request of the user. Repeat it exactly in all calls that belong to the same request"), "operations*", operations),
+			New("create_view", "Create a view", false, "Creates an empty widget, dialog or window with its class and writes it to disk at once, which undo_task cannot take back. Works only if the user has allowed it in the designer. Call it only when the user asks for a new view. Fill it with edit_view then.",
+				"name*", Of("string", "Name of the class without the namespace"), "kind*", Of("string", "What to create", "widget", "dialog", "window"), "project", Of("string", "Name of the project from get_status. Needed if several projects are opened"),
+				"folder", Of("string", "Folder of the class relative to the project, by default the project folder. A new one is created"), "namespace", Of("string", "By default it follows from the folder")),
 			New("undo_task", "Undo the last task", false, "Takes back your last task in a view, if the user has not changed the view after it.", "view*", Of("string", ViewText)),
-			New("save", "Save", false, "Writes gui.stetic and the generated code of the views you have changed. Works only if the user has allowed it in the window. Call it only when the user asks to save.")
+			New("save", "Save", false, "Writes gui.stetic and the generated code of the views you have changed. Works only if the user has allowed it in the designer. Call it only when the user asks to save.")
 		};
 	}
 }

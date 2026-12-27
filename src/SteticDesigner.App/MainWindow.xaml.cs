@@ -49,6 +49,7 @@ namespace SteticDesigner.App
 			// Nothing is open yet, so nothing is drawn here
 			model.SetShowHiddenAsync(this.settings.ShowHidden);
 			model.SetShowEmptyAsync(this.settings.ShowEmpty);
+			model.AgentMaySave = this.settings.AgentMaySave;
 			DataContext = model;
 			ShowRecent();
 			pollTimer.Tick += async (s, e) => await model.PollAsync();
@@ -228,6 +229,10 @@ namespace SteticDesigner.App
 						var view = new ListCollectionView(model.Details.ToList());
 						view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DetailRow.Group)));
 						DetailGrid.ItemsSource = view;
+						break;
+					case nameof(DesignerModel.AgentMaySave):
+						if(model.AgentMaySave != settings.AgentMaySave)
+							ChangeSettings(() => settings.SetAgentMaySave(model.AgentMaySave));
 						break;
 					case nameof(DesignerModel.AgentStatus):
 					case nameof(DesignerModel.AgentViews):

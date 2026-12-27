@@ -28,7 +28,7 @@ namespace SteticDesigner.App
 			Closed += (s, e) => agentPipe.Dispose();
 		}
 
-		private void OnConnectAgent(object sender, RoutedEventArgs e) => new AgentDialog(new AgentServer()) { Owner = this }.ShowDialog();
+		private void OnConnectAgent(object sender, RoutedEventArgs e) => new AgentDialog(new AgentServer(), model) { Owner = this }.ShowDialog();
 
 		private void ShowAgent()
 		{
