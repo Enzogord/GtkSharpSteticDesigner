@@ -1,8 +1,10 @@
-# Stetic designer for GTK# 2.12.45
+# GtkSharpSteticDesigner
+
+A designer of Stetic views for GTK# 2.12.45.
 
 Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Deleting views, moving them to another namespace and editing menus are not supported yet.
 
-Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`, and the examples of non-Latin text in `tests/SteticDesigner.ReferenceTests`.
+Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages. The only exceptions are the real Sample data in `Fixtures` and its lines quoted in `*.known.txt`, and the examples of non-Latin text in `tests/GtkSharpSteticDesigner.ReferenceTests`.
 
 ## Command line
 
@@ -13,13 +15,13 @@ stetic check <solution.sln>
 stetic generate <project> <view>
 ```
 
-The program is `src/SteticDesigner.Cli/bin/Debug/net48/stetic.exe`. `check` only reads. `generate` changes a single file. `gui.stetic` is the only source of truth: manual edits in a code file are replaced without a question. The project must be built first, because the properties and events of the controls are taken from the libraries.
+The program is `src/GtkSharpSteticDesigner.Cli/bin/Debug/net48/stetic.exe`. `check` only reads. `generate` changes a single file. `gui.stetic` is the only source of truth: manual edits in a code file are replaced without a question. The project must be built first, because the properties and events of the controls are taken from the libraries.
 
 ## Window
 
-`src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [solution or project] [view file]`
+`src/GtkSharpSteticDesigner.App/bin/Debug/net48/GtkSharpSteticDesigner.exe [solution or project] [view file]`
 
-Without arguments the window shows the projects and solutions opened before, the last one first. A click opens one, "✕" removes it from the list. The panels appear when something is opened. The list is kept in `%APPDATA%\SteticDesigner\settings.xml`, the place for all settings of the user. The states of "Show hidden elements", "Show empty slots", "Show all properties and events" and "Show namespaces" (under the list of views) are kept there too. The window is maximized at the first start, and after that it opens as it was closed: maximized, or with the same size and place.
+Without arguments the window shows the projects and solutions opened before, the last one first. A click opens one, "✕" removes it from the list. The panels appear when something is opened. The list is kept in `%APPDATA%\GtkSharpSteticDesigner\settings.xml`, the place for all settings of the user (those of the former `%APPDATA%\SteticDesigner` are taken over at the first start). The states of "Show hidden elements", "Show empty slots", "Show all properties and events" and "Show namespaces" (under the list of views) are kept there too. The window is maximized at the first start, and after that it opens as it was closed: maximized, or with the same size and place.
 
 Only a solution or a project (csproj or its folder) can be opened, `gui.stetic` itself cannot. If an IDE passes the code file of a view, its project is opened with that view at once. A click on the picture or on a tree row selects an element and switches to its tab. 
 
@@ -65,7 +67,7 @@ Editing:
 
 The code is always generated from the markup, and manual edits in it are replaced. If `gui.stetic` has changed on disk, changes of other views are merged with yours, and for the same view you choose which version to keep.
 
-After an unexpected error the designer stays open so that you can save, and writes the details to `%TEMP%\SteticDesigner-errors.log`.
+After an unexpected error the designer stays open so that you can save, and writes the details to `%TEMP%\GtkSharpSteticDesigner-errors.log`.
 
 The method of an event handler still has to be added to your partial class by hand.
 
@@ -92,7 +94,7 @@ The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, w
 - For Claude Code press "Connect". The designer runs `claude mcp add --scope user stetic-designer`, and "Disconnect" removes it. A connection made by hand with another path is offered to be updated. Chats that are already open do not see the server
 - For other agents copy the ready settings (JSON or TOML)
 
-Each start of the designer copies the server to `%LOCALAPPDATA%\SteticDesigner\mcp`, so the connection does not depend on where the designer is, and survives its updates. The agent starts the server itself.
+Each start of the designer copies the server to `%LOCALAPPDATA%\SteticDesigner\mcp`, so the connection does not depend on where the designer is, and survives its updates. The agent starts the server itself. This folder and the name `stetic-designer` are older than the present name of the program and stay as they are, so that connections made before keep working.
 
 How it works:
 
@@ -107,7 +109,7 @@ How it works:
 
 ## Tests
 
-`dotnet test`. Conformance with the original is checked on a snapshot of Sample in `tests/SteticDesigner.Tests/Fixtures`. Known differences and their reasons are in `*.known.txt`, and any change of this list fails the test.
+`dotnet test`. Conformance with the original is checked on a snapshot of Sample in `tests/GtkSharpSteticDesigner.Tests/Fixtures`. Known differences and their reasons are in `*.known.txt`, and any change of this list fails the test.
 
 Drawing of all views and the window are tested on a built Sample, which is only read. The `SAMPLE_PROJECT` variable sets another path; without the project these tests are skipped.
 
@@ -127,7 +129,7 @@ The original formats the code with the formatter of the IDE, which is not includ
 
 ### The same changes in the original and here
 
-`tests/SteticDesigner.ReferenceTests` does not depend on any project. `CaseBuilder` makes the examples from the catalog of the original: every control, property, event, packing property and command of containers, and also windows, menus, actions, icons and two libraries of the user, one with `objects.xml` and one without it. The answers of the original are saved in `Fixtures/answers.zip`. The tests compare:
+`tests/GtkSharpSteticDesigner.ReferenceTests` does not depend on any project. `CaseBuilder` makes the examples from the catalog of the original: every control, property, event, packing property and command of containers, and also windows, menus, actions, icons and two libraries of the user, one with `objects.xml` and one without it. The answers of the original are saved in `Fixtures/answers.zip`. The tests compare:
 
 - `code`: our code by the markup of the original with its own code
 - `editing`: our markup after a change with the markup of the original after the same change
@@ -137,6 +139,6 @@ The original formats the code with the formatter of the IDE, which is not includ
 
 Known differences are in `Fixtures/<kind>.known.txt`, the reasons in `<kind>.reasons.txt`. A line starts with `-` for what only the original has, `+` for what only we have, `*` for different values (original / ours), `~` for another order, `!` for a refusal. A new difference, one that is gone and one without a reason all fail the tests.
 
-- Accept the current differences: `SAVE_KNOWN=1 dotnet test tests/SteticDesigner.ReferenceTests`
+- Accept the current differences: `SAVE_KNOWN=1 dotnet test tests/GtkSharpSteticDesigner.ReferenceTests`
 - Ask the original again (about a minute): `dotnet test reference/SteticReference.Tests --filter AnswerTests`, with `SAVE_ANSWERS=1` it saves the new answers. Needed after any change of `CaseBuilder`.
-- `src/SteticDesigner.Core/Templates/Controls.xml` tells the editor what the original knows about controls: the order of properties, values that are not written, stretching and new controls. It is made of the answers: `SAVE_CONTROLS=1 dotnet test tests/SteticDesigner.ReferenceTests --filter DescriptionsOfControls`. Do it after new answers
+- `src/GtkSharpSteticDesigner.Core/Templates/Controls.xml` tells the editor what the original knows about controls: the order of properties, values that are not written, stretching and new controls. It is made of the answers: `SAVE_CONTROLS=1 dotnet test tests/GtkSharpSteticDesigner.ReferenceTests --filter DescriptionsOfControls`. Do it after new answers

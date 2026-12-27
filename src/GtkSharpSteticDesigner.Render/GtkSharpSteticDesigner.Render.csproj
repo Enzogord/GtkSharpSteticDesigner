@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>stetic-render</AssemblyName>
+    <PlatformTarget>x86</PlatformTarget>
+    <GtkSharp>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Xamarin\GtkSharp\InstallFolder', '', '', RegistryView.Registry32))</GtkSharp>
+    <GtkSharp Condition="'$(GtkSharp)' == ''">C:\Program Files (x86)\GtkSharp\2.12\</GtkSharp>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GtkSharpSteticDesigner.Core\GtkSharpSteticDesigner.Core.csproj" />
+    <Reference Include="gtk-sharp;gdk-sharp;glib-sharp;atk-sharp;pango-sharp">
+      <HintPath>$(GtkSharp)\lib\gtk-sharp-2.0\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Reference Include="System.IO.Compression" />
+    <None Include="Fixtures\*" CopyToOutputDirectory="PreserveNewest" LinkBase="Fixtures" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.5.0" />
+    <PackageReference Include="NUnit" Version="3.13.3" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+    <ProjectReference Include="..\..\src\GtkSharpSteticDesigner.Core\GtkSharpSteticDesigner.Core.csproj" />
+    <ProjectReference Include="..\..\src\GtkSharpSteticDesigner.Render\GtkSharpSteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />
+    <Reference Include="System.Drawing" />
+    <ProjectReference Include="..\..\src\GtkSharpSteticDesigner.App\GtkSharpSteticDesigner.App.csproj" />
+    <ProjectReference Include="..\..\src\GtkSharpSteticDesigner.Cli\GtkSharpSteticDesigner.Cli.csproj" />
+    <ProjectReference Include="..\..\src\GtkSharpSteticDesigner.Mcp\GtkSharpSteticDesigner.Mcp.csproj" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+</Project>

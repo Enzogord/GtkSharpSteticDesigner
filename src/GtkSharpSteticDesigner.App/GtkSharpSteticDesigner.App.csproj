@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>GtkSharpSteticDesigner</AssemblyName>
+    <RootNamespace>GtkSharpSteticDesigner.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="..\..\licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <InternalsVisibleTo Include="GtkSharpSteticDesigner.Tests" />
+    <ProjectReference Include="..\GtkSharpSteticDesigner.Core\GtkSharpSteticDesigner.Core.csproj" />
+    <ProjectReference Include="..\GtkSharpSteticDesigner.Render\GtkSharpSteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GtkSharpSteticDesigner.Rename\GtkSharpSteticDesigner.Rename.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\GtkSharpSteticDesigner.Mcp\GtkSharpSteticDesigner.Mcp.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <!-- The rendering process is 32-bit, so it lives next to the program in a folder of its own -->
+  <Target Name="CopyRenderer" AfterTargets="Build">
+    <ItemGroup>
+      <RendererFile Include="..\GtkSharpSteticDesigner.Render\bin\$(Configuration)\net48\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RendererFile)" DestinationFolder="$(OutDir)render" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- The compiler and its libraries are needed only for renaming -->
+  <Target Name="CopyRenamer" AfterTargets="Build">
+    <ItemGroup>
+      <RenamerFile Include="..\GtkSharpSteticDesigner.Rename\bin\$(Configuration)\net48\*.*" Exclude="..\GtkSharpSteticDesigner.Rename\bin\$(Configuration)\net48\*.xml" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RenamerFile)" DestinationFolder="$(OutDir)rename" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- An agent keeps its server running, so the server has a folder of its own and does not hold the files of the program -->
+  <Target Name="CopyMcpServer" AfterTargets="Build">
+    <ItemGroup>
+      <McpFile Include="..\GtkSharpSteticDesigner.Mcp\bin\$(Configuration)\net48\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(McpFile)" DestinationFolder="$(OutDir)mcp" SkipUnchangedFiles="true" ContinueOnError="true" />
+  </Target>
+</Project>
