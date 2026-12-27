@@ -17,11 +17,11 @@ The program is `src/SteticDesigner.Cli/bin/Debug/net48/stetic.exe`. `check` only
 
 ## Window
 
-`src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [solution] [file or project folder]`
+`src/SteticDesigner.App/bin/Debug/net48/SteticDesigner.exe [solution or project] [view file]`
 
 Without arguments the window shows the projects and solutions opened before, the last one first. A click opens one, "✕" removes it from the list. The panels appear when something is opened. The list is kept in `%APPDATA%\SteticDesigner\settings.xml`, the place for all settings of the user. The states of "Show hidden elements", "Show empty slots", "Show all properties and events" and "Show namespaces" (under the list of views) are kept there too. The window is maximized at the first start, and after that it opens as it was closed: maximized, or with the same size and place.
 
-If a view file is passed, that view opens at once. A click on the picture or on a tree row selects an element and switches to its tab. 
+Only a solution or a project (csproj or its folder) can be opened, `gui.stetic` itself cannot. If an IDE passes the code file of a view, its project is opened with that view at once. A click on the picture or on a tree row selects an element and switches to its tab. 
 
 Every two seconds the designer checks the opened files on disk:
 - If another program has changed `gui.stetic`, the solution or its projects, a bar at the bottom offers to reload them. Unsaved changes are kept; conflicts are shown separately. "Not now" hides the bar until the next change

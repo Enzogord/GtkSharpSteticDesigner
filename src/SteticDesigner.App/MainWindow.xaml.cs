@@ -93,6 +93,10 @@ namespace SteticDesigner.App
 
 		public async Task OpenAsync(string path)
 		{
+			if(DesignerModel.FindOpenProblem(path) is string problem) {
+				model.Report(problem);
+				return;
+			}
 			OpeningText.Text = "Opening " + path + "...";
 			OpeningText.Visibility = Visibility.Visible;
 			RecentPanel.Visibility = Visibility.Collapsed;
@@ -111,7 +115,7 @@ namespace SteticDesigner.App
 		private void ShowRecent()
 		{
 			RecentList.ItemsSource = settings.RecentProjects;
-			StartHint.Text = (settings.RecentProjects.Count == 0 ? "Nothing has been opened yet. " : "") + "Choose File > Open (Ctrl+O), or drop a solution or a project folder here";
+			StartHint.Text = (settings.RecentProjects.Count == 0 ? "Nothing has been opened yet. " : "") + "Choose File > Open (Ctrl+O), or drop a solution or a project here";
 		}
 
 		private void ChangeRecent(Action change)
@@ -493,15 +497,24 @@ namespace SteticDesigner.App
 
 		private async void OnOpen(object sender, ExecutedRoutedEventArgs e)
 		{
-			var dialog = new OpenFileDialog { Title = "Solution or project with Stetic markup", Filter = "Solutions, projects and views|*.sln;gui.stetic;*.csproj;*.cs|Solutions|*.sln|Stetic markup|gui.stetic|C# projects and views|*.csproj;*.cs" };
-			if(dialog.ShowDialog(this) == true && (model.IsOpened(dialog.FileName) || await CanLeaveAsync()))
-				await OpenAsync(dialog.FileName);
+			var dialog = new OpenFileDialog { Title = "Open a solution or a project", Filter = OpenFilter };
+			if(dialog.ShowDialog(this) == true)
+				await AskAndOpenAsync(dialog.FileName);
+		}
+
+		internal const string OpenFilter = "Solutions and projects|*.sln;*.csproj|Solutions|*.sln|Projects|*.csproj";
+
+		/// <summary>Nobody is asked about unsaved changes for a file that is not going to be opened.</summary>
+		private async Task AskAndOpenAsync(string path)
+		{
+			if(DesignerModel.FindOpenProblem(path) != null || model.IsOpened(path) || await CanLeaveAsync())
+				await OpenAsync(path);
 		}
 
 		private async void OnDrop(object sender, DragEventArgs e)
 		{
-			if(e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0 && (model.IsOpened(files[0]) || await CanLeaveAsync()))
-				await OpenAsync(files[0]);
+			if(e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
+				await AskAndOpenAsync(files[0]);
 		}
 
 		private void CanOpenControl(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanOpenControl == true;

@@ -27,6 +27,7 @@ namespace SteticDesigner.Tests
 
 		private string Solution => Path.Combine(temp.Root, "All.sln");
 		private string AppStetic => Path.Combine(temp.Root, @"App\gtk-gui\gui.stetic");
+		private string AppProject => Path.Combine(temp.Root, @"App\App.csproj");
 		private string LibStetic => Path.Combine(temp.Root, @"Sub\Lib\gtk-gui\gui.stetic");
 		private string LibOutput(string configuration) => Path.Combine(temp.Root, @"Sub\Lib\bin", configuration, "LibAssembly.dll");
 
@@ -508,18 +509,60 @@ namespace SteticDesigner.Tests
 
 				second = NewWindow();
 				Assert.That(ShowsStart(second));
-				Assert.That(Rows(second), Is.EqualTo("All.sln App Gone"));
+				Assert.That(Rows(second), Is.EqualTo("All.sln App.csproj Gone"));
 				WindowPicture.Save(second, Path.Combine(TestContext.CurrentContext.WorkDirectory, "start.png"));
 				Press(second, "Remove Gone from the list");
-				Assert.That(Rows(second), Is.EqualTo("All.sln App"));
-				Press(second, "App");
+				Assert.That(Rows(second), Is.EqualTo("All.sln App.csproj"));
+				Press(second, "App.csproj");
 				WaitFor(() => !ShowsStart(second));
-				Assert.That(((DesignerModel)second.DataContext).OpenedFile, Is.EqualTo(AppStetic));
-				WaitFor(() => new UserSettings(file).RecentProjects[0].Name == "App");
-				Assert.That(new UserSettings(file).RecentProjects.Select(p => p.Path), Is.EqualTo(new[] { AppStetic, Solution }));
+				Assert.That(((DesignerModel)second.DataContext).OpenedFile, Is.EqualTo(AppProject));
+				WaitFor(() => new UserSettings(file).RecentProjects[0].Name == "App.csproj");
+				Assert.That(new UserSettings(file).RecentProjects.Select(p => p.Path), Is.EqualTo(new[] { AppProject, Solution }));
 			} finally {
 				first.Close();
 				second?.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void OnlySolutionsAndProjectsAreOpened()
+		{
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				string Open(string path)
+				{
+					WindowPicture.Wait(window.OpenAsync(path));
+					return opened.Error.Length > 0 ? opened.Error : opened.OpenedFile;
+				}
+				Assert.That(MainWindow.OpenFilter, Does.Not.Contain("stetic").And.Not.Contain("*.cs;").And.Not.Contain("*.cs|"));
+				Assert.That(Open(AppStetic), Is.EqualTo("Open the solution or the project instead of " + AppStetic));
+				Assert.That(opened.OpenedFile, Is.Null);
+				Assert.That(window.ErrorBar.IsVisible && window.StartPage.IsVisible);
+				string plain = Path.Combine(temp.Root, @"Plain\Plain.csproj");
+				Assert.That(Open(plain), Does.StartWith("There are no Stetic views"));
+				string nested = Path.Combine(temp.Root, @"App\Nested\Nested.csproj");
+				Write(nested, "<Project />");
+				Assert.That(Open(nested), Does.StartWith("The project has no Stetic views"));
+				Assert.That(Open(AppProject), Is.EqualTo(AppProject));
+				Assert.That(opened.IsSolution, Is.False);
+				Assert.That(window.Title, Does.Contain("App.csproj"));
+				Assert.That(Open(Solution), Is.EqualTo(Solution));
+				Assert.That(Open(Path.GetDirectoryName(plain)), Does.StartWith("There are no Stetic views"));
+				Assert.That(opened.OpenedFile, Is.EqualTo(Solution), "the solution stays open");
+				Assert.That(Open(Path.Combine(temp.Root, "App")), Is.EqualTo(Solution), "the project is a part of the solution");
+
+				// An IDE passes the file of a view, and its project is opened
+				string source = Path.Combine(temp.Root, @"App\Other.cs");
+				Write(source, "namespace App { public partial class Other { } }");
+				Assert.That(Open(source), Is.EqualTo(Solution));
+				Assert.That(opened.CurrentView, Is.EqualTo("App.Other"));
+				File.Delete(AppProject);
+				Assert.That(Open(source), Does.StartWith("There is no project"));
+			} finally {
+				window.Close();
 				Dispatcher.CurrentDispatcher.InvokeShutdown();
 			}
 		}
@@ -585,7 +628,7 @@ namespace SteticDesigner.Tests
 			{
 				var created = new MainWindow(Paths.Renderer, new UserSettings(file)) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
 				created.Show();
-				WindowPicture.Wait(created.OpenAsync(AppStetic));
+				WindowPicture.Wait(created.OpenAsync(AppProject));
 				WindowPicture.Wait(Task.Delay(200));
 				return created;
 			}

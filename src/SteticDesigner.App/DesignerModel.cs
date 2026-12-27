@@ -457,8 +457,9 @@ namespace SteticDesigner.App
 		public string SteticFile => project?.SteticFile;
 		public IReadOnlyList<string> SteticFiles => projects.Select(p => p.SteticFile).ToList();
 		public bool IsSolution => solution != null;
-		/// <summary>The solution, or gui.stetic if a single project is open.</summary>
-		public string OpenedFile => solution?.File ?? SteticFile;
+		private string projectFile;
+		/// <summary>The solution, or the csproj if a single project is open.</summary>
+		public string OpenedFile => solution?.File ?? (project == null ? null : projectFile ?? SteticFile);
 		public string CurrentView { get; private set; }
 		public ElementNode Root { get; private set; }
 		public ElementNode Selected { get; private set; }
@@ -672,16 +673,44 @@ namespace SteticDesigner.App
 			}
 		}
 
-		/// <summary>Accepts a solution, gui.stetic, a project folder or a view file passed by the IDE.</summary>
+		/// <summary>
+		/// Why the user cannot open this file, null if it is a solution, a project, its folder or a file of a view passed by the IDE.
+		/// Markup is opened only together with its project.
+		/// </summary>
+		public static string FindOpenProblem(string path)
+		{
+			if(!File.Exists(path) && !Directory.Exists(path))
+				return "Not found: " + path;
+			if(SteticSolution.IsSolution(path))
+				return null;
+			if(path.EndsWith(".stetic", StringComparison.OrdinalIgnoreCase))
+				return "Open the solution or the project instead of " + path;
+			try {
+				string found = ProjectResources.FindProjectFile(SteticProject.FindSteticFile(path));
+				if(found == null)
+					return "There is no project for " + path;
+				// The search goes up through the folders and may come to another project
+				return path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) && !Path.GetDirectoryName(Path.GetFullPath(path)).Equals(Path.GetDirectoryName(found), StringComparison.OrdinalIgnoreCase)
+					? "The project has no Stetic views: " + path : null;
+			} catch(FileNotFoundException) {
+				return "There are no Stetic views in " + path;
+			} catch(Exception ex) when(IsFileProblem(ex)) {
+				return ex.Message;
+			}
+		}
+
+		/// <summary>Accepts everything a project can be found by, also gui.stetic. What the user gives is checked before.</summary>
 		public async Task OpenAsync(string path)
 		{
 			try {
 				var found = Find(path);
 				if(found == null) {
 					SteticSolution opened = null;
+					string single = null;
 					var fresh = await Task.Run(() => {
 						if(!SteticSolution.IsSolution(path)) {
 							string file = SteticProject.FindSteticFile(path);
+							single = ProjectResources.FindProjectFile(file);
 							return new[] { new OpenedProject(file, null, SteticDocument.Load(file)) };
 						}
 						opened = SteticSolution.Load(path);
@@ -691,6 +720,7 @@ namespace SteticDesigner.App
 					version++;
 					IsBusy = false;
 					solution = opened;
+					projectFile = single;
 					projects = fresh;
 					project = Biggest;
 					project.Group.IsExpanded = true;

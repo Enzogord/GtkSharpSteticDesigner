@@ -112,6 +112,19 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public void MarkupInTheListIsReplacedWithItsProject()
+		{
+			string app = Path.Combine(Path.GetDirectoryName(file), "App"), stetic = Path.Combine(app, "gtk-gui", "gui.stetic"), project = Path.Combine(app, "App.csproj");
+			Directory.CreateDirectory(Path.GetDirectoryName(stetic));
+			File.WriteAllText(stetic, "");
+			new UserSettings(file).Remember(project);
+			new UserSettings(file).Remember(stetic);
+			Assert.That(Saved(), Is.EqualTo(stetic + " " + project), "there is no project yet");
+			File.WriteAllText(project, "");
+			Assert.That(Saved(), Is.EqualTo(project));
+		}
+
+		[Test]
 		public void DamagedFileDoesNotStopTheProgram()
 		{
 			Directory.CreateDirectory(Path.GetDirectoryName(file));

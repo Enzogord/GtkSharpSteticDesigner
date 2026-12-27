@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows;
 using System.Xml;
 using System.Xml.Linq;
+using SteticDesigner.Core;
 
 namespace SteticDesigner.App
 {
@@ -141,7 +142,17 @@ namespace SteticDesigner.App
 		private static bool Flag(XElement root, string name, bool initial) => bool.TryParse(root.Element(name)?.Value, out bool value) ? value : initial;
 
 		private void ReadRecent(XElement root) =>
-			RecentProjects = root.Elements(Recent).Elements("project").Select(p => (string)p.Attribute("path")).Where(IsPath).Select(p => new RecentProject(p)).ToList();
+			RecentProjects = root.Elements(Recent).Elements("project").Select(p => (string)p.Attribute("path")).Where(IsPath).Select(ProjectOf).Distinct(StringComparer.OrdinalIgnoreCase).Select(p => new RecentProject(p)).ToList();
+
+		/// <summary>Earlier versions remembered gui.stetic of a project instead of its csproj.</summary>
+		private static string ProjectOf(string path)
+		{
+			try {
+				return path.EndsWith(".stetic", StringComparison.OrdinalIgnoreCase) && File.Exists(path) ? ProjectResources.FindProjectFile(path) ?? path : path;
+			} catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return path;
+			}
+		}
 
 		private static bool IsPath(string path) => !string.IsNullOrWhiteSpace(path) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0 && Path.IsPathRooted(path);
 
