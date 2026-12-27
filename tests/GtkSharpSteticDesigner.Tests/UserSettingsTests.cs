@@ -150,10 +150,10 @@ namespace GtkSharpSteticDesigner.Tests
 		}
 
 		[Test]
-		public void AgentsKeepTheirConnection()
+		public void AgentsAreRegisteredUnderTheSameName()
 		{
 			Assert.That(AgentServer.Name, Is.EqualTo("stetic-designer"));
-			Assert.That(AgentServer.DefaultFolder, Does.EndWith(@"\SteticDesigner\mcp"));
+			Assert.That(AgentServer.DefaultFolder, Does.EndWith(@"\GtkSharpSteticDesigner\mcp"));
 		}
 
 		[Test]

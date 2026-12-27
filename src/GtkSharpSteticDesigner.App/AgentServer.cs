@@ -22,8 +22,8 @@ namespace GtkSharpSteticDesigner.App
 		private readonly string source, folder;
 		private readonly IDictionary<string, string> environment;
 
-		/// <summary>The settings of agents have this path and the name above, so both stay as they were before the designer was renamed.</summary>
-		public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SteticDesigner", "mcp");
+		/// <summary>A connection to the copy in the folder of the former name of the designer is offered to be updated, like any other file.</summary>
+		public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GtkSharpSteticDesigner", "mcp");
 
 		public AgentServer() : this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "mcp"), DefaultFolder) { }
 

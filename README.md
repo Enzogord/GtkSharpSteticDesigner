@@ -106,7 +106,7 @@ The icon of the program is `src/GtkSharpSteticDesigner.App/Icon/app.ico`. It doe
 - For Claude Code press "Connect". The designer runs `claude mcp add --scope user stetic-designer`, and "Disconnect" removes it. A connection made by hand with another path is offered to be updated. Chats that are already open do not see the server
 - For other agents copy the ready settings (JSON or TOML)
 
-Each start of the designer copies the server to `%LOCALAPPDATA%\SteticDesigner\mcp`, so the connection does not depend on where the designer is, and survives its updates. The agent starts the server itself. This folder and the name `stetic-designer` are older than the present name of the program and stay as they are, so that connections made before keep working.
+Each start of the designer copies the server to `%LOCALAPPDATA%\GtkSharpSteticDesigner\mcp`, so the connection does not depend on where the designer is, and survives its updates. The agent starts the server itself. A connection to the former folder `%LOCALAPPDATA%\SteticDesigner\mcp` is offered to be updated in the same dialog; after that the folder can be deleted.
 
 How it works:
 
