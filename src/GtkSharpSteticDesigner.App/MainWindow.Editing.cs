@@ -290,6 +290,43 @@ namespace GtkSharpSteticDesigner.App
 			}
 		}
 
+		private void OnChooseFlags(object sender, RoutedEventArgs e)
+		{
+			var button = (Button)sender;
+			if(!(button.DataContext is DetailRow row))
+				return;
+			var menu = FlagsMenu(row);
+			menu.PlacementTarget = button;
+			menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+			menu.IsOpen = true;
+		}
+
+		/// <summary>Checkboxes of the values. The choice is written when the menu is closed, as one change.</summary>
+		internal ContextMenu FlagsMenu(DetailRow row)
+		{
+			var chosen = row.Value.Split(',').Select(v => v.Trim()).ToList();
+			var menu = new ContextMenu();
+			foreach(var option in row.Options)
+				menu.Items.Add(new MenuItem { Header = option.Replace("_", "__"), Tag = option, IsCheckable = true, IsChecked = chosen.Contains(option), StaysOpenOnClick = true });
+			menu.Closed += (s, e) => {
+				var values = menu.Items.OfType<MenuItem>().Where(i => i.IsChecked).Select(i => (string)i.Tag).ToList();
+				if(!values.SequenceEqual(row.Options.Where(chosen.Contains)))
+					row.Value = values.Count == 0 ? "0" : string.Join(", ", values);
+			};
+			return menu;
+		}
+
+		private void OnAcceleratorKey(object sender, KeyEventArgs e)
+		{
+			var key = e.Key == Key.System ? e.SystemKey : e.Key;
+			// Tab goes to the next field, Escape leaves the value as it is
+			if(Keyboard.Modifiers == ModifierKeys.None && (key == Key.Tab || key == Key.Escape))
+				return;
+			e.Handled = true;
+			if(((FrameworkElement)sender).DataContext is DetailRow row && Accelerator.Name(key, Keyboard.Modifiers) is string name)
+				row.Value = name;
+		}
+
 		private void OnChoiceClosed(object sender, EventArgs e) => ((ComboBox)sender).GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
 
 		/// <summary>Replaced in tests.</summary>

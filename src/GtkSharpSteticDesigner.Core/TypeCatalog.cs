@@ -35,6 +35,8 @@ namespace GtkSharpSteticDesigner.Core
 		public string Name;
 		public string Base;
 		public bool IsEnum;
+		/// <summary>Values of the enum are combined with each other.</summary>
+		public bool IsFlags;
 		/// <summary>The object can be created with new T().</summary>
 		public bool HasDefaultConstructor;
 		/// <summary>The class of packing properties, for example Gtk.Box+BoxChild.</summary>
@@ -163,7 +165,7 @@ namespace GtkSharpSteticDesigner.Core
 		public void WriteSnapshot(TextWriter writer)
 		{
 			foreach(var type in types.Values.Where(t => t != null).OrderBy(t => t.Name, StringComparer.Ordinal)) {
-				writer.Write("T|{0}|{1}|{2}|{3}|{4}{5}\n", type.Name, type.Base, type.IsEnum ? 1 : 0, type.HasDefaultConstructor ? 1 : 0, type.PackingType, type.Category == null ? "" : "|" + type.Category);
+				writer.Write("T|{0}|{1}|{2}|{3}|{4}{5}\n", type.Name, type.Base, type.IsFlags ? 2 : type.IsEnum ? 1 : 0, type.HasDefaultConstructor ? 1 : 0, type.PackingType, type.Category == null ? "" : "|" + type.Category);
 				if(type.Library != null) {
 					writer.Write("L|{0}|{1}\n", type.Library.Base, type.Library.AllowsChildren ? 1 : 0);
 					foreach(var p in type.Library.Properties)
@@ -193,7 +195,7 @@ namespace GtkSharpSteticDesigner.Core
 				string Text(int i) => f[i].Length == 0 ? null : f[i];
 				switch(f[0]) {
 					case "T":
-						current = new CatalogType { Name = f[1], Base = Text(2), IsEnum = f[3] == "1", HasDefaultConstructor = f[4] == "1", PackingType = Text(5), Category = f.Length > 6 ? Text(6) : null };
+						current = new CatalogType { Name = f[1], Base = Text(2), IsEnum = f[3] != "0", IsFlags = f[3] == "2", HasDefaultConstructor = f[4] == "1", PackingType = Text(5), Category = f.Length > 6 ? Text(6) : null };
 						all[current.Name] = current;
 						break;
 					case "L":

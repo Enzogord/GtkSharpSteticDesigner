@@ -56,6 +56,15 @@ namespace GtkSharpSteticDesigner.Core
 			SetProperty(id, "Xalign", side == "Left" ? "0" : side == "Right" ? "1" : "0.5", side == "Center");
 		}
 
+		/// <summary>Whether a written text is passed to the translation when the window is built.</summary>
+		public void SetTranslated(string id, string name, bool translated) => Change(() => {
+			var property = Find(id).Property(name) ?? throw new EditException("The property " + name + " is not written, there is no text to translate");
+			if(translated)
+				property.SetAttribute("translatable", "yes");
+			else
+				property.RemoveAttribute("translatable");
+		});
+
 		/// <summary>Adds a button to a button box, for example to the buttons of a dialog, next to the given one. Returns its name.</summary>
 		public string InsertButton(string boxId, string nearId, bool after) => Change(() => {
 			var box = Find(boxId);

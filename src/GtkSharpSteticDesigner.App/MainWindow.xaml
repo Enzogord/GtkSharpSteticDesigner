@@ -55,6 +55,7 @@
       <DockPanel>
         <Button x:Name="Reset" DockPanel.Dock="Right" Content="✕" Click="OnReset" ToolTip="Return to the control's own value" Padding="5,0" Margin="2,0,0,0" BorderThickness="0" Background="Transparent" Visibility="{Binding CanReset, Converter={StaticResource Visible}}" />
         <Button x:Name="Handler" DockPanel.Dock="Right" Content="{Binding HandlerButton}" Click="OnGoToHandler" ToolTip="{Binding HandlerTip}" AutomationProperties.Name="Go to the handler" Padding="6,0" Margin="2,0,0,0" BorderThickness="0" Background="Transparent" Visibility="{Binding CanOpenHandler, Converter={StaticResource Visible}}" />
+        <CheckBox DockPanel.Dock="Right" IsChecked="{Binding IsTranslated}" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip="Translatable: the text is passed to the translation when the window is built" AutomationProperties.Name="Translatable" Visibility="{Binding CanTranslate, Converter={StaticResource Visible}}" />
         <ContentControl x:Name="Editor" Content="{Binding}" Focusable="False" />
       </DockPanel>
       <DataTemplate.Triggers>
@@ -63,6 +64,12 @@
         </DataTrigger>
         <DataTrigger Binding="{Binding Kind}" Value="Text">
           <Setter TargetName="Editor" Property="ContentTemplate"><Setter.Value><DataTemplate><TextBox Text="{Binding Value, UpdateSourceTrigger=LostFocus}" PreviewKeyDown="OnValueKey" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" AutomationProperties.Name="{Binding Name}" /></DataTemplate></Setter.Value></Setter>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="Flags">
+          <Setter TargetName="Editor" Property="ContentTemplate"><Setter.Value><DataTemplate><Button Content="{Binding ShownFlags}" Click="OnChooseFlags" HorizontalContentAlignment="Left" BorderThickness="0" Background="Transparent" Padding="3,1" ToolTip="Choose the values" AutomationProperties.Name="{Binding Name}" /></DataTemplate></Setter.Value></Setter>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Kind}" Value="Accelerator">
+          <Setter TargetName="Editor" Property="ContentTemplate"><Setter.Value><DataTemplate><TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" PreviewKeyDown="OnAcceleratorKey" BorderThickness="0" Background="Transparent" ToolTip="Click here and press the keys" AutomationProperties.Name="{Binding Name}" /></DataTemplate></Setter.Value></Setter>
         </DataTrigger>
         <DataTrigger Binding="{Binding Kind}" Value="Image">
           <Setter TargetName="Editor" Property="ContentTemplate"><Setter.Value><DataTemplate>

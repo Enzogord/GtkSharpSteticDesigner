@@ -168,7 +168,7 @@ namespace GtkSharpSteticDesigner.App
 				text.AppendLine(group.Key == PropertyGroup.Element ? "Element" : group.Key == PropertyGroup.Property ? "Properties" : group.Key == PropertyGroup.Packing ? "Packing" : "Events");
 				foreach(var entry in group)
 					text.AppendLine("  " + entry.Name + " = " + (entry.IsSet || entry.Value.Length > 0 ? Quote(entry.Value) : "") + (entry.IsSet ? "" : " (not set)") + (entry.IsReadOnly ? " (read only)" : "")
-						+ (entry.Kind == PropertyKind.Choice && entry.Options.Count > 0 ? " [" + string.Join(", ", entry.Options.Take(30)) + "]" : entry.Kind == PropertyKind.Flag ? " [True, False]" : ""));
+						+ ((entry.Kind == PropertyKind.Choice || entry.Kind == PropertyKind.Flags) && entry.Options.Count > 0 ? " [" + string.Join(", ", entry.Options.Take(30)) + "]" : entry.Kind == PropertyKind.Flag ? " [True, False]" : ""));
 			}
 			return text + (all ? "" : "Rarely used properties and events are not shown, pass all to see them\n");
 		}
@@ -337,6 +337,13 @@ namespace GtkSharpSteticDesigner.App
 					check(element, PropertyGroup.Property, name, value);
 					bool isDefault = !BarItem.IsItem(element) && defaults.TryGetValue(editor.Find(element).Class(), out var known) && known.TryGetValue(name, out own) && own == value;
 					editor.SetProperty(element, name, value, isDefault);
+					return null;
+				}
+				case "set_translated": {
+					bool translated = a.Text("value") == "True";
+					if(!translated && a.Text("value") != "False")
+						throw new EditException("the value must be True or False");
+					editor.SetTranslated(a.Text("element"), a.Text("name"), translated);
 					return null;
 				}
 				case "reset":

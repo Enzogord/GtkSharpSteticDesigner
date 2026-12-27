@@ -225,6 +225,7 @@ namespace GtkSharpSteticDesigner.Core
 				Name = name,
 				Base = type.BaseType?.FullName,
 				IsEnum = type.IsEnum,
+				IsFlags = type.IsEnum && type.GetCustomAttributesData().Any(a => a.AttributeType.Name == "FlagsAttribute"),
 				Category = Category(type) ?? (toolbox.TryGetValue(name, out var entry) && entry.Category.Length > 0 ? entry.Category : null),
 				PackingType = type.GetNestedTypes().Where(t => t.Name.EndsWith("Child") && InheritsPacking(t)).Select(t => t.FullName).FirstOrDefault()
 			};

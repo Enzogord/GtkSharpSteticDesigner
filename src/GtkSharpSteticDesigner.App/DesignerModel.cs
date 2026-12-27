@@ -105,6 +105,14 @@ namespace GtkSharpSteticDesigner.App
 		public string HandlerButton => IsWithoutMethod ? "+" : "→";
 		public string HandlerTip => IsWithoutMethod ? "The code does not have this method. Create it and open it" : "Go to the method in the code";
 		public string Kind => Entry.IsReadOnly ? "ReadOnly" : Entry.Kind.ToString();
+		public string ShownFlags => Entry.Value.Length == 0 || Entry.Value == "0" ? "(none)" : Entry.Value;
+		public bool CanTranslate => Entry.IsTranslated != null && !Entry.IsReadOnly;
+		public bool IsTranslated
+		{
+			get => Entry.IsTranslated == true;
+			set => translate?.Invoke(this, value);
+		}
+		internal Func<DetailRow, bool, Task> translate;
 		public IReadOnlyList<string> Options => Entry.Options;
 
 		public string Group
@@ -1928,6 +1936,15 @@ namespace GtkSharpSteticDesigner.App
 		}
 
 		/// <summary>An edit made in a row of the property editor.</summary>
+		private Task<bool> TranslateAsync(DetailRow row, bool translated)
+		{
+			string id = Selected.Id;
+			return EditAsync(e => {
+				e.SetTranslated(id, row.Entry.Name, translated);
+				return null;
+			});
+		}
+
 		public Task<bool> CommitAsync(DetailRow row, string value)
 		{
 			string id = Selected.Id, name = row.Entry.Name;
@@ -2078,7 +2095,7 @@ namespace GtkSharpSteticDesigner.App
 				for(int i = 0; i < entries.Count; i++)
 					Details[i].Update(entries[i]);
 			} else {
-				Details = entries.Select(e => new DetailRow(e, CommitAsync)).ToList();
+				Details = entries.Select(e => new DetailRow(e, CommitAsync) { translate = TranslateAsync }).ToList();
 				Changed(nameof(Details));
 			}
 			MarkHandlers();

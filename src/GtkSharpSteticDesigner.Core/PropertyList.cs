@@ -6,7 +6,7 @@ using System.Xml;
 
 namespace GtkSharpSteticDesigner.Core
 {
-	public enum PropertyKind { Text, Flag, Choice, Image }
+	public enum PropertyKind { Text, Flag, Choice, Image, Flags, Accelerator }
 
 	public enum PropertyGroup { Element, Property, Packing, Event }
 
@@ -25,6 +25,8 @@ namespace GtkSharpSteticDesigner.Core
 		public bool IsNumber;
 		/// <summary>The options are all the values there are. Otherwise they are only suggestions.</summary>
 		public bool IsExact;
+		/// <summary>Whether the written text is translated, null if it is not a text that can be.</summary>
+		public bool? IsTranslated;
 		/// <summary>The control's own value, null if unknown.</summary>
 		public string Default;
 		public IReadOnlyList<string> Options = new string[0];
@@ -38,7 +40,7 @@ namespace GtkSharpSteticDesigner.Core
 		};
 		private static readonly HashSet<string> technical = new HashSet<string> {
 			"MemberName", "Name", "Flags", "State", "HasFocus", "IsFocus", "HasGrab", "ChildVisible", "RedrawOnAllocate", "AppPaintable", "DoubleBuffered",
-			"AutoSize", "XExpand", "XFill", "XShrink", "YExpand", "YFill", "YShrink", "UseStock", "label", "type", "Size", "ShowScrollbars", "IsTextCombo", "Direction", "CompositeName", "ResizeMode", "ReallocateRedraws"
+			"AutoSize", "XExpand", "XFill", "XShrink", "YExpand", "YFill", "YShrink", "UseStock", "label", "type", "Size", "ShowScrollbars", "Direction", "CompositeName", "ResizeMode", "ReallocateRedraws"
 		};
 
 		public static IReadOnlyList<PropertyEntry> Describe(XmlElement widget, bool isRoot, TypeCatalog catalog, Conventions conventions, IReadOnlyDictionary<string, string> defaults = null)
@@ -86,20 +88,36 @@ namespace GtkSharpSteticDesigner.Core
 				Add("Buttons", PropertyKind.Text);
 				Add("HelpButton", PropertyKind.Flag);
 			}
-			if(catalog.Is(type, "Gtk.ComboBox") && widget.Value("IsTextCombo") == "True")
-				Add("Items", PropertyKind.Text);
+			if(catalog.Is(type, "Gtk.ComboBox")) {
+				Add("IsTextCombo", PropertyKind.Flag);
+				if(widget.Value("IsTextCombo") == "True")
+					Add("Items", PropertyKind.Text);
+			}
 			if(catalog.FindProperty(type, "Adjustment") != null && (catalog.Is(type, "Gtk.Range") || catalog.Is(type, "Gtk.SpinButton")))
 				foreach(var name in new[] { "Lower", "Upper", "StepIncrement", "PageIncrement", "PageSize" })
 					Add(name, PropertyKind.Text);
 			if(catalog.Is(type, "Gtk.Toolbar"))
 				Add("ButtonStyle", PropertyKind.Choice, "Icons", "Text", "Both", "BothHoriz");
 
+			if(catalog.Is(type, "Gtk.Toolbar")) {
+				// Stetic keeps it in the markup under the name of the property of GTK
+				entries.Remove("IconSize");
+				var size = Add("ButtonIconSize", PropertyKind.Choice, "Default", "Menu", "SmallToolbar", "LargeToolbar", "Button", "Dnd", "Dialog");
+				size.IsExact = true;
+				if(widget.Value("IconSize") is string written) {
+					size.Value = written;
+					size.IsSet = true;
+				}
+			}
+
 			// What is written in the markup is always shown, even if the control no longer has such a property
-			foreach(var property in widget.Elements("property").Where(p => !technical.Contains(p.GetAttribute("name")))) {
+			foreach(var property in widget.Elements("property").Where(p => !technical.Contains(p.GetAttribute("name")) && !(p.GetAttribute("name") == "IconSize" && catalog.Is(type, "Gtk.Toolbar")))) {
 				if(!entries.TryGetValue(property.GetAttribute("name"), out var entry))
 					entry = Add(property.GetAttribute("name"), PropertyKind.Text);
 				entry.Value = property.InnerText;
 				entry.IsSet = true;
+				if(entry.Kind == PropertyKind.Text && !entry.IsNumber)
+					entry.IsTranslated = property.GetAttribute("translatable") == "yes" ? true : CanBeTranslated(type, entry.Name, catalog, conventions) ? false : (bool?)null;
 			}
 			foreach(var entry in entries.Values) {
 				entry.IsNumber |= entry.Name == "Buttons";
@@ -124,6 +142,9 @@ namespace GtkSharpSteticDesigner.Core
 			}));
 			return result;
 		}
+
+		private static bool CanBeTranslated(string type, string name, TypeCatalog catalog, Conventions conventions) =>
+			ControlDescription.For(type, catalog)?.FindProperty(name)?.IsTranslatable ?? catalog.LibraryProperties(type).FirstOrDefault(p => p.Name == name)?.IsTranslatable ?? conventions.IsTranslatable(name);
 
 		/// <summary>The same for a button or a separator of a toolbar.</summary>
 		public static IReadOnlyList<PropertyEntry> Describe(BarItem item)
@@ -151,8 +172,12 @@ namespace GtkSharpSteticDesigner.Core
 				entry.Default = ControlDescription.Find("Gtk.Action").FindProperty(name)?.Default;
 				if(!entry.IsSet)
 					entry.Value = entry.Default ?? "";
+				else if(kind == PropertyKind.Text) {
+					var written = item.Action.Elements("property").First(p => p.GetAttribute("name") == name);
+					entry.IsTranslated = written.GetAttribute("translatable") == "yes" ? true : ControlDescription.Find("Gtk.Action").FindProperty(name)?.IsTranslatable == true ? false : (bool?)null;
+				}
 			}
-			Property("Accelerator", PropertyKind.Text);
+			Property("Accelerator", PropertyKind.Accelerator);
 			if(isToggle || isRadio)
 				Property("Active", PropertyKind.Flag, true);
 			if(isToggle)
@@ -218,7 +243,7 @@ namespace GtkSharpSteticDesigner.Core
 			if(property.Type == "System.Boolean") {
 				entry.Kind = PropertyKind.Flag;
 			} else if(catalog.Find(property.Type)?.IsEnum == true) {
-				entry.Kind = PropertyKind.Choice;
+				entry.Kind = catalog.Find(property.Type).IsFlags ? PropertyKind.Flags : PropertyKind.Choice;
 				entry.IsExact = true;
 				entry.Options = catalog.Find(property.Type).EnumValues.OrderBy(v => v.Value).Select(v => v.Key).ToList();
 			} else if(property.Type == "Gdk.Pixbuf") {
@@ -240,7 +265,7 @@ namespace GtkSharpSteticDesigner.Core
 			if(entry.IsNumber && !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
 				return entry.Name + " must be a number";
 			// Flags are combined with a comma
-			if(entry.IsExact && value.Split(',').Any(v => !entry.Options.Contains(v.Trim())))
+			if(entry.IsExact && !(entry.Kind == PropertyKind.Flags && value == "0") && value.Split(',').Any(v => !entry.Options.Contains(v.Trim())))
 				return entry.Name + " must be one of: " + string.Join(", ", entry.Options);
 			return null;
 		}

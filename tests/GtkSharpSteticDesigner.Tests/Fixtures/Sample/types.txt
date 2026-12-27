@@ -3,7 +3,7 @@ T|GLib.Object|System.Object|0|0|
 P|Data|System.Collections.Hashtable|0
 P|Handle|System.IntPtr|0
 P|OwnedHandle|System.IntPtr|0
-T|Gdk.EventMask|System.Enum|1|0|
+T|Gdk.EventMask|System.Enum|2|0|
 V|AllEventsMask|4194302
 V|Button1MotionMask|32
 V|Button2MotionMask|64
@@ -84,7 +84,7 @@ V|Left|2
 V|None|4
 V|Right|3
 V|Up|0
-T|Gtk.AttachOptions|System.Enum|1|0|
+T|Gtk.AttachOptions|System.Enum|2|0|
 V|Expand|1
 V|Fill|4
 V|Shrink|2
