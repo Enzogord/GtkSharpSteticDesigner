@@ -237,6 +237,9 @@
         <MenuItem Header="Code _editor..." Click="OnChooseEditor" ToolTip="The program that opens the methods of event handlers" />
         <MenuItem x:Name="AgentItem" Header="_Connect agent..." Click="OnConnectAgent" ToolTip="Let Claude Code or another agent see and change the views opened here" />
       </MenuItem>
+      <MenuItem Header="_Help">
+        <MenuItem x:Name="AboutItem" Header="_About" Click="OnAbout" />
+      </MenuItem>
     </Menu>
     <DockPanel x:Name="Toolbar" DockPanel.Dock="Top" Margin="8,2,8,6" LastChildFill="False" Visibility="Collapsed">
       <Button x:Name="SaveButton" Command="Save" Style="{StaticResource ToolButton}" ToolTip="Save the changed views of all projects (Ctrl+S)" AutomationProperties.Name="Save">

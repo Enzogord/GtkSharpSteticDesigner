@@ -1058,7 +1058,7 @@ namespace GtkSharpSteticDesigner.Tests
 					!(Item(h).Command is System.Windows.Input.RoutedCommand command) || command.CanExecute(null, Item(h).CommandTarget ?? window)));
 				string Text() => opened.Details.Single(r => r.Name == "LabelProp").Value;
 
-				Assert.That(window.MainMenu.Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header), Is.EqualTo(new[] { "_File", "_Edit", "_Tools" }));
+				Assert.That(window.MainMenu.Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header), Is.EqualTo(new[] { "_File", "_Edit", "_Tools", "_Help" }));
 				Assert.That(Enabled(), Is.EqualTo("_Open... E_xit"));
 				WindowPicture.Wait(window.OpenAsync(Solution));
 				WindowPicture.Wait(opened.ShowAsync("App.Other"));

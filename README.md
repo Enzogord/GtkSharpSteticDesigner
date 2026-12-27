@@ -2,7 +2,7 @@
 
 A designer of Stetic views for GTK# 2.12.45.
 
-Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready. Deleting views, moving them to another namespace and editing menus are not supported yet.
+Reads `gui.stetic` and generates the code of dialogs without MonoDevelop. The generator, the command line tool and the editing window are ready.
 
 Everything in this repository is written in English: interface, messages, comments, tests, documentation and commit messages.
 

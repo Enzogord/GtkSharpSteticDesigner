@@ -802,6 +802,8 @@ namespace GtkSharpSteticDesigner.App
 			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);
 		}
 
+		private void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
 		private async void OnOpenCode(object sender, RoutedEventArgs e)
 		{
 			if(menuView != null && await model.FindClassAsync(menuView) is GtkSharpSteticDesigner.Core.HandlerPlace place)
