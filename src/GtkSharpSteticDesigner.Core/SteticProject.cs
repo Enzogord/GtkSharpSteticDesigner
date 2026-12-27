@@ -55,13 +55,14 @@ namespace GtkSharpSteticDesigner.Core
 			var gtkFiles = new[] { "gtk-sharp", "gdk-sharp", "glib-sharp", "atk-sharp", "pango-sharp" }.Select(n => Path.Combine(gtk, n + ".dll"));
 			// Windows of GTK# refer to Mono.Cairo, and not every project has a copy of it next to its libraries
 			var own = new[] { "Mono.Cairo", "Mono.Posix" }.Select(n => Path.Combine(Path.GetDirectoryName(gtk), n)).Where(System.IO.Directory.Exists);
-			return new SteticProject(file, document, new AssemblyTypeCatalog(gtkFiles, libraries, own), libraries, problems);
+			return new SteticProject(file, document, new AssemblyTypeCatalog(gtkFiles, libraries, own) { Settings = DesignSettings.Read(file) }, libraries, problems);
 		}
 
 		/// <summary>Opens a project with a ready type catalog, without libraries.</summary>
 		public static SteticProject Open(string path, TypeCatalog catalog)
 		{
 			string file = FindSteticFile(path);
+			catalog.Settings = DesignSettings.Read(file);
 			return new SteticProject(file, SteticDocument.Load(file), catalog, new string[0], new string[0]);
 		}
 
@@ -169,7 +170,7 @@ namespace GtkSharpSteticDesigner.Core
 			return result;
 		}
 
-		public ViewCheck CheckShared() => Compare(SharedFile, Path.Combine(Directory, SharedFile), SharedCodeGenerator.Generate(Document));
+		public ViewCheck CheckShared() => Compare(SharedFile, Path.Combine(Directory, SharedFile), SharedCodeGenerator.Generate(Document, Catalog.Settings));
 
 		public static ViewCheck Compare(string id, string file, string code)
 		{

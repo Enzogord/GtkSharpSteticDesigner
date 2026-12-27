@@ -2215,10 +2215,10 @@ namespace GtkSharpSteticDesigner.App
 					opened.UpdateModified();
 					var checks = opened.Modified.Where(id => opened.Document.FindView(id) != null)
 						.Select(id => SteticProject.Compare(id, CodeFile(opened, id), ViewCodeGenerator.Generate(opened.Document.FindView(id).Element, types).Code)).ToList();
-					string shared = SharedCodeGenerator.Generate(opened.Document);
+					string shared = SharedCodeGenerator.Generate(opened.Document, types.Settings);
 					var sharedCheck = SteticProject.Compare(SteticProject.SharedFile, CodeFile(opened, Path.GetFileNameWithoutExtension(SteticProject.SharedFile)), shared);
 					// The shared file may have differed before, and that has nothing to do with these edits
-					if(sharedCheck.State == CodeState.Missing || opened.PendingCode.Count > 0 || SharedCodeGenerator.Generate(SteticDocument.Parse(opened.Document.SavedBytes())) != shared)
+					if(sharedCheck.State == CodeState.Missing || opened.PendingCode.Count > 0 || SharedCodeGenerator.Generate(SteticDocument.Parse(opened.Document.SavedBytes()), types.Settings) != shared)
 						checks.Add(sharedCheck);
 					// The designer does not edit shared groups of actions, so only a missing or an interrupted file is written
 					foreach(var group in opened.Document.SharedGroups) {

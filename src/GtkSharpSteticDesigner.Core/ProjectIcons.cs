@@ -117,12 +117,13 @@ namespace GtkSharpSteticDesigner.Core
 			if(!System.IO.File.Exists(path))
 				return;
 			var code = changes.File(path);
-			string generated = SharedCodeGenerator.Generate(SteticDocument.Parse(newMarkup)).Replace("\r\n", "\n");
+			var settings = DesignSettings.Read(steticFile);
+			string generated = SharedCodeGenerator.Generate(SteticDocument.Parse(newMarkup), settings).Replace("\r\n", "\n");
 			if(code.OldText.Contains("\r\n"))
 				generated = generated.Replace("\n", "\r\n");
 			if(generated == code.OldText)
 				return;
-			if(code.OldText.Replace("\r\n", "\n") != SharedCodeGenerator.Generate(SteticDocument.Parse(oldMarkup)).Replace("\r\n", "\n"))
+			if(code.OldText.Replace("\r\n", "\n") != SharedCodeGenerator.Generate(SteticDocument.Parse(oldMarkup), settings).Replace("\r\n", "\n"))
 				changes.Warnings.Add(SteticProject.SharedFile + " differs from the markup, it will be generated anew");
 			code.Add(new[] { new CodeEdit { Start = 0, Old = code.OldText, New = generated } });
 		}

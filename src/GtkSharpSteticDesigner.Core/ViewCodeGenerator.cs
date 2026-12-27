@@ -122,7 +122,7 @@ namespace GtkSharpSteticDesigner.Core
 		private void Comment(string text) => body.Append(indent).Append("// ").Append(text).Append('\n');
 		private void Field(string type, string name) => fields.Append(indent, 0, indent.Length - 1).Append("private ").Append(CSharp.Global(type)).Append(' ').Append(CSharp.Identifier(name)).Append(";\n\n");
 		private string Text(string value) => CSharp.String(value, indent + "\t\t");
-		private string Localized(string value) => value.Length == 0 ? "\"\"" : "global::Mono.Unix.Catalog.GetString(" + Text(value) + ")";
+		private string Localized(string value) => value.Length == 0 || !catalog.Settings.Gettext ? Text(value) : "global::" + catalog.Settings.GettextClass + ".GetString(" + Text(value) + ")";
 
 		private string Localized(XmlElement property)
 		{
@@ -635,16 +635,16 @@ namespace GtkSharpSteticDesigner.Core
 			return "((" + CSharp.Global(type) + ")(" + number.ToString(culture) + "))";
 		}
 
-		private string Image(string value) => ImageCode(value, "this", Text);
+		private string Image(string value) => ImageCode(value, "this", Text, catalog.Settings);
 
-		internal static string ImageCode(string value, string owner, Func<string, string> text)
+		internal static string ImageCode(string value, string owner, Func<string, string> text, DesignSettings settings)
 		{
 			int colon = value.IndexOf(':');
 			string source = colon < 0 ? "" : value.Substring(0, colon);
 			string name = value.Substring(colon + 1);
 			switch(source) {
 				case "resource":
-					return "global::Gdk.Pixbuf.LoadFromResource(" + text(name) + ")";
+					return "global::" + settings.ImageLoaderClass + ".LoadFromResource(" + text(name) + ")";
 				case "file":
 					return "new global::Gdk.Pixbuf(global::System.IO.Path.Combine(global::System.AppDomain.CurrentDomain.BaseDirectory, " + text(name) + "))";
 				case "stock":

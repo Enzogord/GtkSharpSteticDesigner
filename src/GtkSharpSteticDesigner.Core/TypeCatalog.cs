@@ -71,6 +71,9 @@ namespace GtkSharpSteticDesigner.Core
 		/// <summary>The markup a library was built with, null if the library does not contain it.</summary>
 		public virtual SteticDocument BuiltMarkup(string assembly) => null;
 
+		/// <summary>How the project wants its code to be generated.</summary>
+		public DesignSettings Settings { get; set; } = DesignSettings.Default;
+
 		/// <summary>New names of classes and the names they had before. The built libraries still have the previous ones.</summary>
 		public IReadOnlyDictionary<string, string> Renamed { get; set; }
 

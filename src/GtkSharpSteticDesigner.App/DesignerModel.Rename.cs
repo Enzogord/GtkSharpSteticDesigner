@@ -34,6 +34,7 @@ namespace GtkSharpSteticDesigner.App
 		{
 			var types = openCatalog(file, owner);
 			types.Renamed = renamedViews;
+			types.Settings = DesignSettings.Read(file);
 			return types;
 		}
 
