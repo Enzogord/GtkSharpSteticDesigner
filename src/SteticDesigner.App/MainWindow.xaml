@@ -252,6 +252,32 @@
     <Border DockPanel.Dock="Bottom" Background="#E8EFF9" Padding="8,5" x:Name="UnsavedBar" Visibility="Collapsed">
       <TextBlock Text="{Binding UnsavedProjects}" TextWrapping="Wrap" />
     </Border>
+    <Border DockPanel.Dock="Bottom" Background="#E9F5EC" Padding="8,5" x:Name="AgentBar" Visibility="Collapsed">
+      <DockPanel>
+        <CheckBox x:Name="AgentSaveBox" DockPanel.Dock="Right" Content="Let the agent save" IsChecked="{Binding AgentMaySave}" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="Until the window is closed. Otherwise the edits of the agent stay unsaved until you save them" />
+        <WrapPanel>
+          <TextBlock x:Name="AgentText" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <TextBlock x:Name="AgentViewsText" Text="Changed and not saved:" VerticalAlignment="Center" Margin="0,0,4,0" />
+          <ItemsControl x:Name="AgentList" Focusable="False">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Click="OnAgentView" Style="{StaticResource ToolButton}" Width="NaN" Height="NaN" Focusable="True" ToolTip="{Binding Id}" AutomationProperties.Name="{Binding Id}">
+                  <TextBlock Text="{Binding Name}" Foreground="#1565C0" Margin="4,0" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </WrapPanel>
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="AgentQuestionBar" Visibility="Collapsed">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Do not allow" Click="OnRefuseAgent" />
+        <Button x:Name="AgentReviewButton" DockPanel.Dock="Right" Content="Review..." Click="OnReviewAgent" ToolTip="See what will be replaced, and allow the agent to change the view" />
+        <TextBlock x:Name="AgentQuestionText" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </DockPanel>
+    </Border>
     <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ChangedBar" Visibility="Collapsed">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="Not now" Click="OnIgnoreChanged" ToolTip="Keep working with the opened version until the next change" />

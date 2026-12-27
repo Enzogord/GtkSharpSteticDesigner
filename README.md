@@ -74,6 +74,22 @@ Starting from an IDE:
 
 The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, with the installed GTK# 2.12.45. It does not create classes of the project itself; nested views are drawn from their markup.
 
+## Agents
+
+`stetic-mcp.exe` lets an agent work with the open designer window through the Model Context Protocol. It is in the `mcp` folder next to `SteticDesigner.exe`, and the agent starts it itself. For Claude Code:
+
+```
+claude mcp add --scope user stetic-designer -- <folder of the designer>\mcp\stetic-mcp.exe
+```
+
+- The agent works with what the user has opened. It does not open solutions and does not start the designer. If several windows are open, it has to choose one
+- It reads the list of views, the structure, the properties, the markup, the generated code and the picture, also of views that are not on the screen, and does not switch the view of the user
+- `edit_view` makes all operations of a call or none. Calls with the same task are one step of undo until the user edits the view. Names and values are checked, so a mistyped property is an error
+- Edits stay unsaved. The bar at the bottom shows the connected agent and the views it has changed. The agent can save only while "Let the agent save" is selected, only if no other views have unsaved changes, and only if saving does not remove handlers or elements from the code
+- If the code file of a view differs from the markup, the agent cannot edit the view until the user presses "Review..." and agrees
+- The server and the window talk through a named pipe that only programs of the same user on the same computer can open. Nothing goes over the network. The agent itself sends what it reads to its model, as it does with source files
+- The protocol is implemented here without packages (`McpServer.cs`): version 2026-07-28, and also 2024-11-05 to 2025-11-25 for older clients
+
 ## Tests
 
 `dotnet test`. Conformance with the original is checked on a snapshot of Sample in `tests/SteticDesigner.Tests/Fixtures`. Known differences and their reasons are in `*.known.txt`, and any change of this list fails the test.

@@ -393,7 +393,7 @@ namespace SteticDesigner.App
 	}
 
 	/// <summary>The state of the window without the window itself: what is open, selected, drawn and changed.</summary>
-	public sealed class DesignerModel : INotifyPropertyChanged, IDisposable
+	public sealed partial class DesignerModel : INotifyPropertyChanged, IDisposable
 	{
 		private static readonly string[] basic = {
 			"Gtk.VBox", "Gtk.HBox", "Gtk.Table", "Gtk.Label", "Gtk.Button", "Gtk.Entry", "Gtk.CheckButton", "Gtk.RadioButton", "Gtk.ToggleButton", "Gtk.SpinButton", "Gtk.ComboBox",
@@ -581,14 +581,22 @@ namespace SteticDesigner.App
 			get {
 				if(ready == null || document == null)
 					return new PaletteItem[0];
-				var own = new HashSet<string>(document.Views.Where(v => v.Element.Class() == "Gtk.Bin").Select(v => v.Id));
-				var used = ready.Conventions.Classes.Where(c => !own.Contains(c.Key) && c.Key != "Gtk.Bin" && c.Key != "Gtk.Viewport" && ready.Catalog.Is(c.Key, "Gtk.Widget") && !ready.Catalog.Is(c.Key, "Gtk.Window"))
-					.OrderByDescending(c => c.Value).Select(c => c.Key);
+				var own = OwnControls(project);
 				var crowded = new HashSet<string>(own.Select(v => new PaletteItem { Type = v }.Namespace));
-				return used.Concat(basic.Where(b => ready.Catalog.Find(b) != null)).Concat(own.OrderBy(i => i, StringComparer.OrdinalIgnoreCase)).Distinct()
-					.Where(t => Matches(t, paletteSearch)).Select(t => NewItem(t, own.Contains(t), crowded))
+				return ControlsOf(project, ready).Where(t => Matches(t, paletteSearch)).Select(t => NewItem(t, own.Contains(t), crowded))
 					.OrderBy(i => Order(i.Group.Name)).ThenBy(i => i.Group.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 			}
+		}
+
+		private static HashSet<string> OwnControls(OpenedProject opened) => new HashSet<string>(opened.Document.Views.Where(v => v.Element.Class() == "Gtk.Bin").Select(v => v.Id));
+
+		/// <summary>The types that can be added to the views of a project, in the order of the palette.</summary>
+		internal IEnumerable<string> ControlsOf(OpenedProject opened, Tools tools)
+		{
+			var own = OwnControls(opened);
+			return tools.Conventions.Classes.Where(c => !own.Contains(c.Key) && c.Key != "Gtk.Bin" && c.Key != "Gtk.Viewport" && tools.Catalog.Is(c.Key, "Gtk.Widget") && !tools.Catalog.Is(c.Key, "Gtk.Window"))
+				.OrderByDescending(c => c.Value).Select(c => c.Key)
+				.Concat(basic.Where(b => tools.Catalog.Find(b) != null)).Concat(own.OrderBy(i => i, StringComparer.OrdinalIgnoreCase)).Distinct();
 		}
 
 		/// <summary>Group controls by namespace instead of category.</summary>
@@ -849,7 +857,7 @@ namespace SteticDesigner.App
 			Changed(nameof(CanAddToBar));
 			UpdateDetails();
 			Changed(nameof(SelectionBounds));
-			var known = node.IsEmpty || node.Item != null ? Task.CompletedTask : LoadDefaultsAsync(node.Type);
+			var known = node.IsEmpty || node.Item != null ? Task.CompletedTask : LoadDefaultsAsync(project, node.Type);
 			// The tab is switched even when its label is selected: the label itself is always visible
 			if(SelectionBounds == null || (node.Markup?.ParentNode as XmlElement)?["packing"]?.Value("type") == "tab")
 				await DrawAsync(++version);
@@ -974,17 +982,17 @@ namespace SteticDesigner.App
 		}
 
 		/// <summary>Views of the libraries that look different from the built library the picture is made with.</summary>
-		private IReadOnlyDictionary<string, string> ChangedViews()
+		private IReadOnlyDictionary<string, string> ChangedViews(OpenedProject opened)
 		{
 			var result = new Dictionary<string, string>();
-			foreach(var id in project.Modified)
-				if(document.FindView(id) is SteticView own)
+			foreach(var id in opened.Modified)
+				if(opened.Document.FindView(id) is SteticView own)
 					result[id] = own.Element.OuterXml;
-			if(ready == null)
+			if(opened.Ready == null)
 				return result;
-			foreach(var other in projects.Where(p => p != project)) {
-				if(!ready.Built.TryGetValue(other.Info.AssemblyName, out var built))
-					ready.Built[other.Info.AssemblyName] = built = ready.Catalog.BuiltMarkup(other.Info.AssemblyName);
+			foreach(var other in projects.Where(p => p != opened)) {
+				if(!opened.Ready.Built.TryGetValue(other.Info.AssemblyName, out var built))
+					opened.Ready.Built[other.Info.AssemblyName] = built = opened.Ready.Catalog.BuiltMarkup(other.Info.AssemblyName);
 				foreach(var view in other.Document.Views)
 					if(view.IsModified || built != null && built.FindView(view.Id)?.Element.OuterXml != view.Element.OuterXml)
 						result[view.Id] = view.Element.OuterXml;
@@ -995,7 +1003,7 @@ namespace SteticDesigner.App
 		private async Task RefreshAsync()
 		{
 			int current = ++version;
-			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null || Selected.IsEmpty || Selected.Item != null ? Task.CompletedTask : LoadDefaultsAsync(Selected.Type));
+			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null || Selected.IsEmpty || Selected.Item != null ? Task.CompletedTask : LoadDefaultsAsync(project, Selected.Type));
 		}
 
 		private async Task DrawAsync(int current)
@@ -1015,7 +1023,7 @@ namespace SteticDesigner.App
 					return;
 			}
 			var result = await renderer.RenderAsync(new RenderRequest {
-				Libraries = opened.Ready?.Libraries ?? new string[0], ChangedViews = ChangedViews(), SteticFile = SteticFile, View = CurrentView, Markup = view.Element.OuterXml, Reveal = Selected?.Id ?? "", ShowHidden = showHidden, ShowEmpty = showEmpty
+				Libraries = opened.Ready?.Libraries ?? new string[0], ChangedViews = ChangedViews(opened), SteticFile = SteticFile, View = CurrentView, Markup = view.Element.OuterXml, Reveal = Selected?.Id ?? "", ShowHidden = showHidden, ShowEmpty = showEmpty
 			});
 			if(current != version)
 				return;
@@ -1174,9 +1182,8 @@ namespace SteticDesigner.App
 				ShowIcons();
 		}
 
-		private async Task LoadDefaultsAsync(string type)
+		private async Task LoadDefaultsAsync(OpenedProject opened, string type)
 		{
-			var opened = project;
 			if(opened.Defaults.ContainsKey(type))
 				return;
 			if(solution != null) {
@@ -2084,6 +2091,16 @@ namespace SteticDesigner.App
 		/// <summary>Writes the markup and the code of the changed views. The code is always regenerated from the markup.</summary>
 		public async Task<bool> SaveAsync()
 		{
+			saving++;
+			try {
+				return await SaveAllAsync();
+			} finally {
+				saving--;
+			}
+		}
+
+		private async Task<bool> SaveAllAsync()
+		{
 			if(!IsModified)
 				return true;
 			// The files may have changed before the notification arrives
@@ -2174,6 +2191,7 @@ namespace SteticDesigner.App
 		{
 			foreach(var opened in projects)
 				opened.UpdateModified();
+			UpdateAgentViews();
 			foreach(var name in new[] { nameof(Error), nameof(Conflicts), nameof(ModifiedViews), nameof(IsModified), nameof(UnsavedProjects), nameof(CanUndo), nameof(CanRedo), nameof(CanGoBack), nameof(CanOpenControl), nameof(CanUpdateCurrent) })
 				Changed(name);
 		}

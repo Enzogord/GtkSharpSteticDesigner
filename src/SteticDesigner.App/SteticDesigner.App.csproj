@@ -8,10 +8,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="..\..\licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <InternalsVisibleTo Include="SteticDesigner.Tests" />
     <ProjectReference Include="..\SteticDesigner.Core\SteticDesigner.Core.csproj" />
     <ProjectReference Include="..\SteticDesigner.Render\SteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\SteticDesigner.Mcp\SteticDesigner.Mcp.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <!-- The rendering process is 32-bit, so it lives next to the program in a folder of its own -->
   <Target Name="CopyRenderer" AfterTargets="Build">
@@ -19,5 +22,12 @@
       <RendererFile Include="..\SteticDesigner.Render\bin\$(Configuration)\net48\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(RendererFile)" DestinationFolder="$(OutDir)render" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- An agent keeps its server running, so the server has a folder of its own and does not hold the files of the program -->
+  <Target Name="CopyMcpServer" AfterTargets="Build">
+    <ItemGroup>
+      <McpFile Include="..\SteticDesigner.Mcp\bin\$(Configuration)\net48\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(McpFile)" DestinationFolder="$(OutDir)mcp" SkipUnchangedFiles="true" ContinueOnError="true" />
   </Target>
 </Project>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Xml;
 
@@ -20,6 +21,10 @@ namespace SteticDesigner.Core
 		/// <summary>The property is set or is usually set on such controls.</summary>
 		public bool IsUsual;
 		public bool IsReadOnly;
+		/// <summary>The value must be a number.</summary>
+		public bool IsNumber;
+		/// <summary>The options are all the values there are. Otherwise they are only suggestions.</summary>
+		public bool IsExact;
 		/// <summary>The control's own value, null if unknown.</summary>
 		public string Default;
 		public IReadOnlyList<string> Options = new string[0];
@@ -209,13 +214,30 @@ namespace SteticDesigner.Core
 				entry.Kind = PropertyKind.Flag;
 			} else if(catalog.Find(property.Type)?.IsEnum == true) {
 				entry.Kind = PropertyKind.Choice;
+				entry.IsExact = true;
 				entry.Options = catalog.Find(property.Type).EnumValues.OrderBy(v => v.Value).Select(v => v.Key).ToList();
 			} else if(property.Type == "Gdk.Pixbuf") {
 				entry.Kind = PropertyKind.Image;
 			} else if(!numbers.Contains(property.Type) && property.Type != "System.String" && property.Type != "System.Char" && property.Type != "System.String[]") {
 				return null;
 			}
+			entry.IsNumber = numbers.Contains(property.Type);
 			return entry;
+		}
+
+		/// <summary>Why the value does not fit, null if it does. The property editor offers only the right values, others can pass anything.</summary>
+		public static string FindProblem(PropertyEntry entry, string value)
+		{
+			if(entry.IsReadOnly)
+				return entry.Name + " cannot be changed";
+			if(entry.Kind == PropertyKind.Flag && value != "True" && value != "False")
+				return entry.Name + " must be True or False";
+			if(entry.IsNumber && !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+				return entry.Name + " must be a number";
+			// Flags are combined with a comma
+			if(entry.IsExact && value.Split(',').Any(v => !entry.Options.Contains(v.Trim())))
+				return entry.Name + " must be one of: " + string.Join(", ", entry.Options);
+			return null;
 		}
 	}
 }

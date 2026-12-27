@@ -16,5 +16,7 @@
     <Reference Include="System.Drawing" />
     <ProjectReference Include="..\..\src\SteticDesigner.App\SteticDesigner.App.csproj" />
     <ProjectReference Include="..\..\src\SteticDesigner.Cli\SteticDesigner.Cli.csproj" />
+    <ProjectReference Include="..\..\src\SteticDesigner.Mcp\SteticDesigner.Mcp.csproj" />
+    <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 </Project>

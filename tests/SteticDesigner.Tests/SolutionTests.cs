@@ -19,7 +19,7 @@ namespace SteticDesigner.Tests
 {
 	/// <summary>A small solution: the program uses a panel of a library, and the library is in a submodule.</summary>
 	[Apartment(ApartmentState.STA)]
-	public class SolutionTests
+	public partial class SolutionTests
 	{
 		private TempProject temp;
 		private DesignerModel model;

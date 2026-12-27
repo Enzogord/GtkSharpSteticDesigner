@@ -52,6 +52,9 @@ namespace SteticDesigner.Core
 		{
 			undo = previous.undo;
 			redo = previous.redo;
+			lastTask = previous.lastTask;
+			lastMarkup = previous.lastMarkup;
+			lastCount = previous.lastCount;
 		}
 
 		/// <summary>Edits that would change the view throw EditHeldException instead.</summary>

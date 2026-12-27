@@ -229,6 +229,14 @@ namespace SteticDesigner.App
 						view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(DetailRow.Group)));
 						DetailGrid.ItemsSource = view;
 						break;
+					case nameof(DesignerModel.AgentStatus):
+					case nameof(DesignerModel.AgentViews):
+						ShowAgent();
+						break;
+					case nameof(DesignerModel.AgentQuestion):
+						AgentQuestionBar.Visibility = model.AgentQuestion == null ? Visibility.Collapsed : Visibility.Visible;
+						AgentQuestionText.Text = model.AgentQuestion == null ? "" : "The agent wants to change " + model.AgentQuestion.Id + ", but its code file differs from the markup and will be written again when it is saved.";
+						break;
 					case nameof(DesignerModel.Palette):
 						var palette = new ListCollectionView(model.Palette.ToList());
 						palette.GroupDescriptions.Add(new PropertyGroupDescription(nameof(PaletteItem.Group)));

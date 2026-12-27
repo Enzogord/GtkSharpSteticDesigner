@@ -35,6 +35,7 @@ namespace SteticDesigner.App
 			var window = new MainWindow();
 			window.RestorePlacement();
 			window.Show();
+			window.AcceptAgents(AgentPipe.NameOf(System.Diagnostics.Process.GetCurrentProcess().Id));
 			// A solution can be followed by a file whose view must be shown
 			foreach(var path in e.Args)
 				await window.OpenAsync(path);
