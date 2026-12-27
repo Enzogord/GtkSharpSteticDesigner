@@ -17,7 +17,9 @@ namespace GtkSharpSteticDesigner.App
 	/// </summary>
 	public sealed class AgentServer
 	{
-		public const string Name = "stetic-designer";
+		public const string Name = "gtksharp-stetic-designer";
+		/// <summary>The server was registered under this name before. A connection under it is removed, so that the agent does not get two servers.</summary>
+		private const string FormerName = "stetic-designer";
 		private const string Program = "stetic-mcp.exe";
 		private readonly string source, folder;
 		private readonly IDictionary<string, string> environment;
@@ -105,16 +107,28 @@ namespace GtkSharpSteticDesigner.App
 				return "The server could not be copied to " + folder + ": " + ex.Message;
 			}
 			var state = await FindStateAsync();
-			if(state.Connection == AgentConnection.Connected)
+			if(state.Connection == AgentConnection.Connected) {
+				await RemoveFormerAsync();
 				return null;
+			}
 			if(state.Connection == AgentConnection.OtherFile && await DisconnectAsync() is string problem)
 				return problem;
 			var added = await RunAsync("mcp", "add", "--scope", "user", Name, "--", File);
-			if(added.Item1 == 0)
+			if(added.Item1 == 0) {
+				await RemoveFormerAsync();
 				return null;
+			}
 			if(state.Connection == AgentConnection.OtherFile)
 				await RunAsync("mcp", "add", "--scope", "user", Name, "--", state.Details);
 			return Problem(added);
+		}
+
+		private async Task RemoveFormerAsync()
+		{
+			var answer = await RunAsync("mcp", "get", FormerName);
+			// The name may be taken by a server of somebody else
+			if(answer.Item1 == 0 && Regex.IsMatch(answer.Item2, @"^\s*Command:.*\b" + Regex.Escape(Program) + @"\s*$", RegexOptions.Multiline))
+				await RunAsync("mcp", "remove", "--scope", "user", FormerName);
 		}
 
 		public async Task<string> DisconnectAsync()

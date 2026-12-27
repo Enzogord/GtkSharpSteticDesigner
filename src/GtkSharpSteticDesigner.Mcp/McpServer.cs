@@ -82,7 +82,7 @@ namespace GtkSharpSteticDesigner.Mcp
 		// The serializer escapes line breaks inside texts, so the answer is always one line
 		private string Answer(object id, string kind, object value) => json.Serialize(Map("jsonrpc", "2.0", "id", id, kind, value));
 
-		private static Dictionary<string, object> ServerInfo => Map("name", "stetic-designer", "title", "GtkSharpSteticDesigner", "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+		private static Dictionary<string, object> ServerInfo => Map("name", "gtksharp-stetic-designer", "title", "GtkSharpSteticDesigner", "version", Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
 
 		private object Run(string method, IDictionary<string, object> parameters)
 		{

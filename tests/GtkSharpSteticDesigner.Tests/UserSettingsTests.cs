@@ -152,7 +152,7 @@ namespace GtkSharpSteticDesigner.Tests
 		[Test]
 		public void AgentsAreRegisteredUnderTheSameName()
 		{
-			Assert.That(AgentServer.Name, Is.EqualTo("stetic-designer"));
+			Assert.That(AgentServer.Name, Is.EqualTo("gtksharp-stetic-designer"));
 			Assert.That(AgentServer.DefaultFolder, Does.EndWith(@"\GtkSharpSteticDesigner\mcp"));
 		}
 

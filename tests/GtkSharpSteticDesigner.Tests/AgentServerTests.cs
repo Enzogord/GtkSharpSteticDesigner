@@ -23,7 +23,8 @@ namespace GtkSharpSteticDesigner.Tests
 		private AgentServer server;
 
 		private string Folder => Path.Combine(temp.Root, "my place", "mcp");
-		private string Registered => Path.Combine(temp.Root, "registered.txt");
+		private string Registered => Path.Combine(temp.Root, AgentServer.Name + ".txt");
+		private string Former => Path.Combine(temp.Root, "stetic-designer.txt");
 		private static string Source => Path.GetDirectoryName(typeof(McpServer).Assembly.Location);
 
 		[SetUp]
@@ -31,12 +32,12 @@ namespace GtkSharpSteticDesigner.Tests
 		{
 			temp = new TempProject();
 			string script = Path.Combine(temp.Root, "claude.cmd");
-			File.WriteAllText(script, "@echo off\r\nset F=" + Registered + "\r\nif %2==get goto get\r\nif %2==add goto add\r\n"
+			File.WriteAllText(script, "@echo off\r\nset N=%5\r\nif %2==get set N=%3\r\nset F=" + temp.Root + "\\%N%.txt\r\nif %2==get goto get\r\nif %2==add goto add\r\n"
 				+ "if not exist \"%F%\" goto none\r\ndel \"%F%\"\r\nexit /b 0\r\n"
-				+ ":get\r\nif not exist \"%F%\" goto none\r\necho stetic-designer:\r\necho   Scope: %SCOPE% config\r\necho   Type: stdio\r\nset /p C=<\"%F%\"\r\necho   Command: %C%\r\nexit /b 0\r\n"
+				+ ":get\r\nif not exist \"%F%\" goto none\r\necho gtksharp-stetic-designer:\r\necho   Scope: %SCOPE% config\r\necho   Type: stdio\r\nset /p C=<\"%F%\"\r\necho   Command: %C%\r\nexit /b 0\r\n"
 				+ ":add\r\nif defined REFUSE goto refuse\r\n>\"%F%\" echo %~7\r\nexit /b 0\r\n"
 				+ ":refuse\r\necho no space 1>&2\r\nexit /b 1\r\n"
-				+ ":none\r\necho No MCP server named \"stetic-designer\". 1>&2\r\nexit /b 1\r\n", Encoding.Default);
+				+ ":none\r\necho No MCP server named \"gtksharp-stetic-designer\". 1>&2\r\nexit /b 1\r\n", Encoding.Default);
 			server = New();
 		}
 
@@ -72,6 +73,20 @@ namespace GtkSharpSteticDesigner.Tests
 			Assert.That(await State(New("Project")), Is.EqualTo(AgentConnection.OtherScope));
 			Assert.That(await server.ConnectAsync(), Is.Null);
 			Assert.That(await State(server), Is.EqualTo(AgentConnection.Connected));
+		}
+
+		[Test]
+		public async Task ConnectionUnderTheFormerNameIsRemoved()
+		{
+			File.WriteAllText(Former, @"E:\old place\stetic-mcp.exe" + "\r\n");
+			Assert.That(await State(server), Is.EqualTo(AgentConnection.None));
+			Assert.That(await server.ConnectAsync(), Is.Null);
+			Assert.That(File.Exists(Former), Is.False);
+			Assert.That(await State(server), Is.EqualTo(AgentConnection.Connected));
+
+			File.WriteAllText(Former, @"E:\somebody\other.exe" + "\r\n");
+			Assert.That(await server.ConnectAsync(), Is.Null);
+			Assert.That(File.Exists(Former), "a server of somebody else with that name stays");
 		}
 
 		[Test]
@@ -145,9 +160,9 @@ namespace GtkSharpSteticDesigner.Tests
 				Assert.That(dialog.StatusText.Text, Is.EqualTo("Not connected."));
 
 				var json = (IDictionary<string, object>)new JavaScriptSerializer().DeserializeObject(dialog.SettingsBox.Text);
-				Assert.That(((IDictionary<string, object>)((IDictionary<string, object>)json["mcpServers"])["stetic-designer"])["command"], Is.EqualTo(server.File));
+				Assert.That(((IDictionary<string, object>)((IDictionary<string, object>)json["mcpServers"])["gtksharp-stetic-designer"])["command"], Is.EqualTo(server.File));
 				dialog.FormatBox.SelectedIndex = 1;
-				Assert.That(dialog.SettingsBox.Text, Does.StartWith("[mcp_servers.stetic-designer]\ncommand = \"").And.Contain("my place\\\\mcp"));
+				Assert.That(dialog.SettingsBox.Text, Does.StartWith("[mcp_servers.gtksharp-stetic-designer]\ncommand = \"").And.Contain("my place\\\\mcp"));
 			} finally {
 				dialog.Close();
 				model.Dispose();
