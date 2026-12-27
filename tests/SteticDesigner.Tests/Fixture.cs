@@ -56,7 +56,15 @@ namespace SteticDesigner.Tests
 			// Git makes its objects read-only
 			foreach(var file in System.IO.Directory.GetFiles(Root, "*", SearchOption.AllDirectories))
 				System.IO.File.SetAttributes(file, FileAttributes.Normal);
-			System.IO.Directory.Delete(Root, true);
+			// Git started by a closed window may still be working in the folder
+			for(int i = 0; ; i++) {
+				try {
+					System.IO.Directory.Delete(Root, true);
+					return;
+				} catch(IOException) when(i < 50) {
+					System.Threading.Thread.Sleep(100);
+				}
+			}
 		}
 	}
 }

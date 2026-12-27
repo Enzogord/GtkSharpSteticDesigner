@@ -1305,6 +1305,73 @@ namespace SteticDesigner.Tests
 		}
 
 		[Test]
+		public async Task UnsavedViewsAreFiltered()
+		{
+			await CommitGeneratedCodeAsync();
+			model.Filter = ViewMarks.Unsaved;
+			Assert.That(model.Views, Is.Empty);
+			async Task Edit(string view)
+			{
+				await model.ShowAsync(view);
+				await model.EditAsync(e => {
+					e.SetProperty("label1", "LabelProp", "Changed");
+					return null;
+				});
+				Assert.That(model.Error, Is.Empty);
+			}
+			await Edit("App.Other");
+			Assert.That(model.Views, Is.EqualTo(new[] { "App.Other" }), "the list follows the edits");
+			Assert.That(model.ViewItems.Single().IsMarked, Is.False);
+			await Edit("Lib.Panel");
+			Assert.That(model.Views, Is.EqualTo(new[] { "App.Other", "Lib.Panel" }));
+			await model.UndoAsync();
+			Assert.That(model.Views, Is.EqualTo(new[] { "App.Other" }));
+			Assert.That(model.CurrentView, Is.EqualTo("Lib.Panel"), "a view that leaves the list stays open");
+			await model.RedoAsync();
+			Assert.That(await model.SaveAsync(), model.Error);
+			Assert.That(model.Views, Is.Empty);
+			model.Filter = ViewMarks.None;
+			Assert.That(model.Views.Count, Is.EqualTo(5));
+		}
+
+		/// <summary>The list of the window must not disturb the open view when it changes under the filter.</summary>
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void UnsavedFilterWorksInTheWindow()
+		{
+			var window = new MainWindow(Paths.Renderer) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+			window.Show();
+			try {
+				var opened = (DesignerModel)window.DataContext;
+				opened.ConfirmReplacing = update => true;
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("App.Other"));
+				void Edit(string text) => WindowPicture.Wait(opened.EditAsync(e => {
+					e.SetProperty("label1", "LabelProp", text);
+					return null;
+				}));
+				Edit("One");
+				window.UnsavedFilter.IsChecked = true;
+				window.UnsavedFilter.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, window.UnsavedFilter));
+				WindowPicture.Wait(Task.Delay(500));
+				string Listed() => string.Join(" ", window.ViewList.Items.Cast<ViewItem>());
+				Assert.That(Listed(), Is.EqualTo("App.Other"));
+				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "unsaved-filter.png"));
+				WindowPicture.Wait(opened.UndoAsync());
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(Listed(), Is.Empty);
+				Assert.That(opened.CurrentView, Is.EqualTo("App.Other"));
+				Edit("Two");
+				WindowPicture.Wait(Task.Delay(300));
+				Assert.That(Listed(), Is.EqualTo("App.Other"));
+				Assert.That((window.ViewList.SelectedItem as ViewItem)?.Id, Is.EqualTo("App.Other"));
+				Assert.That(window.UnsavedFilter.IsChecked, Is.True);
+			} finally {
+				window.Close();
+				Dispatcher.CurrentDispatcher.InvokeShutdown();
+			}
+		}
+
+		[Test]
 		public async Task OutdatedCodeIsUpdatedWithoutTouchingTheMarkup()
 		{
 			await CommitGeneratedCodeAsync();

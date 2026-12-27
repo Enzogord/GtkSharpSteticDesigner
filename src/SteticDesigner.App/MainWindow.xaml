@@ -347,6 +347,9 @@
           </Button>
           <WrapPanel x:Name="FilterPanel" ToggleButton.Click="OnFilterClick">
             <WrapPanel.Resources><Style TargetType="ToggleButton" BasedOn="{StaticResource ToolToggle}" /></WrapPanel.Resources>
+            <ToggleButton x:Name="UnsavedFilter" Tag="{x:Static local:ViewMarks.Unsaved}" ToolTip="Not saved in the designer" AutomationProperties.Name="Not saved in the designer">
+              <Grid Width="12" Height="12"><Ellipse Width="7" Height="7" Fill="#8A5200" /></Grid>
+            </ToggleButton>
             <ToggleButton x:Name="ModifiedFilter" Tag="{x:Static local:ViewMarks.Modified}" ToolTip="Modified in git" AutomationProperties.Name="Modified in git">
               <StackPanel Orientation="Horizontal"><Path Style="{StaticResource ModifiedMark}" Margin="0" /></StackPanel>
             </ToggleButton>

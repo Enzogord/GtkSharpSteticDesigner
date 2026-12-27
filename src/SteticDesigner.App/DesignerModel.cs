@@ -213,9 +213,10 @@ namespace SteticDesigner.App
 		public bool IsDeleted => Git.HasFlag(GitState.Deleted);
 		public bool IsStaged => Git.HasFlag(GitState.Staged);
 		public bool IsMismatched => Mismatch.Length > 0;
-		public bool IsMarked => Marks != ViewMarks.None;
+		/// <summary>The files differ from what they should be. Unsaved edits are not in the files yet and have their own dot.</summary>
+		public bool IsMarked => Git != GitState.None || IsMismatched;
 		/// <summary>The values of the git states are the same.</summary>
-		public ViewMarks Marks => (ViewMarks)Git | (IsMismatched ? ViewMarks.Mismatched : ViewMarks.None);
+		public ViewMarks Marks => (ViewMarks)Git | (IsMismatched ? ViewMarks.Mismatched : ViewMarks.None) | (IsModified ? ViewMarks.Unsaved : ViewMarks.None);
 
 		public string Description
 		{
@@ -282,7 +283,7 @@ namespace SteticDesigner.App
 
 	/// <summary>Marks of views in the list. The first ones are the states of the code file in git.</summary>
 	[Flags]
-	public enum ViewMarks { None = 0, Modified = GitState.Modified, Added = GitState.Added, Deleted = GitState.Deleted, Staged = GitState.Staged, Mismatched = 16 }
+	public enum ViewMarks { None = 0, Modified = GitState.Modified, Added = GitState.Added, Deleted = GitState.Deleted, Staged = GitState.Staged, Mismatched = 16, Unsaved = 32 }
 
 	/// <summary>New code for a view whose code file differs from the markup.</summary>
 	public sealed class CodeUpdate
@@ -2213,8 +2214,11 @@ namespace SteticDesigner.App
 
 		private void NotifyState()
 		{
+			var shown = filter.HasFlag(ViewMarks.Unsaved) ? ViewItems : null;
 			foreach(var opened in projects)
 				opened.UpdateModified();
+			if(shown != null && !shown.SequenceEqual(ViewItems))
+				Changed(nameof(Views));
 			UpdateAgentViews();
 			foreach(var name in new[] { nameof(Error), nameof(Conflicts), nameof(ModifiedViews), nameof(IsModified), nameof(UnsavedProjects), nameof(CanUndo), nameof(CanRedo), nameof(CanGoBack), nameof(CanOpenControl), nameof(CanUpdateCurrent) })
 				Changed(name);
