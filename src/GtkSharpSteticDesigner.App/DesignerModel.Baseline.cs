@@ -11,37 +11,32 @@ namespace GtkSharpSteticDesigner.App
 	/// <summary>The version of the open view that changes are shown against: the last commit or the last save.</summary>
 	public sealed partial class DesignerModel
 	{
-		private bool compareWithCommit = true, showChanges = true;
+		private bool compareWithCommit = true;
 		private string committedView, committedMarkup, committedCode;
 		/// <summary>Committed files by path with the state of the repository they were read in.</summary>
 		private readonly Dictionary<string, Tuple<string, SteticDocument>> committedDocuments = new Dictionary<string, Tuple<string, SteticDocument>>(StringComparer.OrdinalIgnoreCase);
 
-		private bool HasCommitted => compareWithCommit && CurrentView != null && committedView == CurrentView;
+		private bool IsCommittedRead => CurrentView != null && committedView == CurrentView;
+
+		/// <summary>False for files outside of git.</summary>
+		public bool HasCommittedMarkup => IsCommittedRead && committedMarkup != null;
+		public bool HasCommittedCode => IsCommittedRead && committedCode != null;
+		/// <summary>The chosen version, files outside of git are compared with the last save anyway.</summary>
+		public bool CompareWithCommit => compareWithCommit;
 
 		/// <summary>Files outside of git are compared with the last save.</summary>
-		public string BaselineMarkupText => HasCommitted && committedMarkup != null ? committedMarkup : SavedMarkupText;
-		public string BaselineCodeText => HasCommitted && committedCode != null ? committedCode : SavedCodeText;
+		public string BaselineMarkupText => compareWithCommit && HasCommittedMarkup ? committedMarkup : SavedMarkupText;
+		public string BaselineCodeText => compareWithCommit && HasCommittedCode ? committedCode : SavedCodeText;
 
-		public ViewChanges ViewChanges { get; private set; } = ViewChanges.None;
-
-		public Task SetCompareWithCommitAsync(bool value)
+		public void SetCompareWithCommit(bool value)
 		{
 			compareWithCommit = value;
-			committedView = null;
-			ShowBaseline();
-			return LoadBaselineAsync();
-		}
-
-		/// <summary>Marks of changed elements in the structure and on the picture.</summary>
-		public void SetShowChanges(bool value)
-		{
-			showChanges = value;
 			ShowBaseline();
 		}
 
 		internal async Task LoadBaselineAsync()
 		{
-			if(!compareWithCommit || CurrentView == null || project == null)
+			if(CurrentView == null || project == null)
 				return;
 			string view = CurrentView, stetic = SteticFile, codeFile = CodeFile(project, view);
 			committedDocuments.TryGetValue(stetic, out var cached);
@@ -74,20 +69,6 @@ namespace GtkSharpSteticDesigner.App
 			ShowBaseline();
 		}
 
-		private void ShowBaseline()
-		{
-			MarkChanges();
-			Changed(nameof(BaselineMarkupText));
-		}
-
-		private void MarkChanges()
-		{
-			var view = CurrentView == null ? null : document?.FindView(CurrentView);
-			string baseline = view == null ? null : BaselineMarkupText;
-			ViewChanges = !showChanges || view == null || baseline == null ? ViewChanges.None : ViewChanges.Compare(baseline, view.Element);
-			foreach(var node in Root?.All() ?? Enumerable.Empty<ElementNode>())
-				node.Change = node.IsEmpty || node.Item != null || !ViewChanges.Elements.TryGetValue(node.Id, out var change) ? "" : change == ElementChange.Added ? "new" : "changed";
-			Changed(nameof(ViewChanges));
-		}
+		private void ShowBaseline() => Changed(nameof(BaselineMarkupText));
 	}
 }

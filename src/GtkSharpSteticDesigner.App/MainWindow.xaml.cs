@@ -56,11 +56,12 @@ namespace GtkSharpSteticDesigner.App
 			HiddenBox.IsChecked = this.settings.ShowHidden;
 			EmptyBox.IsChecked = this.settings.ShowEmpty;
 			NamespaceBox.IsChecked = this.settings.ShowNamespaces;
-			MarksBox.IsChecked = this.settings.ShowChanges;
-			model.SetShowChanges(this.settings.ShowChanges);
-			CompareBox.SelectedIndex = this.settings.CompareWithCommit ? 0 : 1;
-			model.SetCompareWithCommitAsync(this.settings.CompareWithCommit);
-			CompareBox.SelectionChanged += OnCompareChanged;
+			model.SetCompareWithCommit(this.settings.CompareWithCommit);
+			foreach(var tab in new[] { MarkupTab, CodeTab })
+				tab.BaselineChosen += commit => {
+					ChangeSettings(() => settings.SetCompareWithCommit(commit));
+					model.SetCompareWithCommit(commit);
+				};
 			// Nothing is open yet, so nothing is drawn here
 			model.SetShowHiddenAsync(this.settings.ShowHidden);
 			model.SetShowEmptyAsync(this.settings.ShowEmpty);
@@ -256,20 +257,12 @@ namespace GtkSharpSteticDesigner.App
 						// Saving another view may have moved this one in the file
 						MarkupTab.FirstLine = model.MarkupLine;
 						break;
+					case nameof(DesignerModel.BaselineMarkupText):
 					case nameof(DesignerModel.CodeText):
 						ShowText();
 						break;
 					case nameof(DesignerModel.Picture):
 						ShowPicture();
-						ShowChangeMarks();
-						break;
-					case nameof(DesignerModel.ViewChanges):
-						ShowChangeMarks();
-						RemovedText.Text = model.ViewChanges.Removed.Count == 0 ? "" : "Removed: " + string.Join(", ", model.ViewChanges.Removed);
-						RemovedText.Visibility = model.ViewChanges.Removed.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-						break;
-					case nameof(DesignerModel.BaselineMarkupText):
-						ShowText();
 						break;
 					case nameof(DesignerModel.SelectionBounds):
 						ShowSelection();
@@ -353,6 +346,7 @@ namespace GtkSharpSteticDesigner.App
 			var view = isCode ? CodeTab : MarkupTab;
 			string text = isCode ? model.CodeText : model.MarkupText;
 			view.FirstLine = isCode ? 1 : model.MarkupLine;
+			view.ShowBaseline(model.CompareWithCommit, isCode ? model.HasCommittedCode : model.HasCommittedMarkup);
 			bool changed = isCode ? view.Show(text, model.BaselineCodeText, DesignerModel.CodeLineKey) : view.Show(text, model.BaselineMarkupText);
 			var part = text.Length == 0 ? null : model.FindSelected(text, isCode);
 			string key = model.CurrentView + "/" + model.Selected?.Id;
@@ -531,43 +525,6 @@ namespace GtkSharpSteticDesigner.App
 			else if(e.ClickCount == 2)
 				await model.OpenControlAsync();
 			await selected;
-		}
-
-		private void OnMarksClick(object sender, RoutedEventArgs e)
-		{
-			bool show = MarksBox.IsChecked == true;
-			ChangeSettings(() => settings.SetShowChanges(show));
-			model.SetShowChanges(show);
-		}
-
-		private async void OnCompareChanged(object sender, SelectionChangedEventArgs e)
-		{
-			bool commit = CompareBox.SelectedIndex == 0;
-			ChangeSettings(() => settings.SetCompareWithCommit(commit));
-			await model.SetCompareWithCommitAsync(commit);
-		}
-
-		/// <summary>Outlines the added and the changed elements on the picture.</summary>
-		private void ShowChangeMarks()
-		{
-			ChangeLayer.Children.Clear();
-			var picture = model.Picture;
-			if(picture == null || picture.Png.Length == 0)
-				return;
-			foreach(var bounds in picture.Elements) {
-				// An outline around the whole view would tell nothing
-				if(bounds.Id == model.CurrentView || !model.ViewChanges.Elements.TryGetValue(bounds.Id, out var change))
-					continue;
-				var mark = new System.Windows.Shapes.Rectangle {
-					Width = bounds.Width, Height = bounds.Height, StrokeThickness = 2,
-					Stroke = change == ElementChange.Added ? Brushes.ForestGreen : Brushes.DarkOrange
-				};
-				if(change == ElementChange.Changed)
-					mark.StrokeDashArray = new DoubleCollection { 3, 2 };
-				System.Windows.Controls.Canvas.SetLeft(mark, bounds.X);
-				System.Windows.Controls.Canvas.SetTop(mark, bounds.Y);
-				ChangeLayer.Children.Add(mark);
-			}
 		}
 
 		private async void OnEmptyClick(object sender, RoutedEventArgs e)

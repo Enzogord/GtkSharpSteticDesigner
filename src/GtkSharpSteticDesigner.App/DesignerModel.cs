@@ -21,18 +21,6 @@ namespace GtkSharpSteticDesigner.App
 		public string Type { get; set; }
 		public bool IsHidden { get; set; }
 		public bool IsExpanded { get; set; } = true;
-		private string change = "";
-		/// <summary>"new" or "changed" against the version the view is compared with.</summary>
-		public string Change
-		{
-			get => change;
-			set {
-				if(change == value)
-					return;
-				change = value;
-				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Change)));
-			}
-		}
 		public XmlElement Markup { get; set; }
 		public List<ElementNode> Children { get; } = new List<ElementNode>();
 		public bool IsEmpty => EmptySlot.IsSlot(Id);
@@ -2341,7 +2329,6 @@ namespace GtkSharpSteticDesigner.App
 		private void Notify()
 		{
 			UpdateDetails();
-			MarkChanges();
 			foreach(var name in new[] { nameof(CurrentView), nameof(Root), nameof(Selected), nameof(CanEditSelected), nameof(Picture), nameof(SelectionBounds), nameof(Problems), nameof(IsBusy), nameof(CodeStatus), nameof(CodeDifferences) })
 				Changed(name);
 			NotifyState();

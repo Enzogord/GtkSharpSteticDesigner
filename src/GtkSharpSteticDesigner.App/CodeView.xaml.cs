@@ -113,6 +113,19 @@ namespace GtkSharpSteticDesigner.App
 			return true;
 		}
 
+		/// <summary>The user has chosen what to compare with, true for the last commit.</summary>
+		public event Action<bool> BaselineChosen;
+
+		/// <summary>Without a committed version the last save is the only choice.</summary>
+		public void ShowBaseline(bool commit, bool hasCommitted)
+		{
+			CommitButton.IsEnabled = hasCommitted;
+			CommitButton.IsChecked = commit && hasCommitted;
+			SaveButton.IsChecked = !(commit && hasCommitted);
+		}
+
+		private void OnBaselineClick(object sender, RoutedEventArgs e) => BaselineChosen?.Invoke(sender == CommitButton);
+
 		private void OnChangesClick(object sender, RoutedEventArgs e) => Refresh();
 		private void OnPreviousChange(object sender, RoutedEventArgs e) => GoToChange(false);
 		private void OnNextChange(object sender, RoutedEventArgs e) => GoToChange(true);
