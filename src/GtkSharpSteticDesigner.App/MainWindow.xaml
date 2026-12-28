@@ -258,6 +258,11 @@
       <Border Width="1" Background="#D5D9DE" Margin="4,3,6,3" />
       <ToggleButton x:Name="HiddenBox" Content="Show hidden elements" Style="{StaticResource ToolToggle}" Click="OnHiddenClick" />
       <ToggleButton x:Name="EmptyBox" Content="Show empty slots" Style="{StaticResource ToolToggle}" Click="OnEmptyClick" ToolTip="Slots of containers that have nothing in them yet. They are not visible in the program" />
+      <ToggleButton x:Name="MarksBox" Content="Show changes" Style="{StaticResource ToolToggle}" Click="OnMarksClick" ToolTip="Marks added elements green and changed ones orange in the picture and the structure" />
+      <ComboBox x:Name="CompareBox" Width="185" VerticalAlignment="Center" Margin="4,0,0,0" ToolTip="What the changes are shown against, also in the Stetic and Code tabs. Files outside of git are compared with the last save" AutomationProperties.Name="Compare with">
+        <ComboBoxItem Content="Since the last commit" />
+        <ComboBoxItem Content="Since the last save" />
+      </ComboBox>
     </DockPanel>
     <Border DockPanel.Dock="Bottom" Background="#FDECEA" Padding="8,5" x:Name="ErrorBar" Visibility="Collapsed">
       <TextBlock Text="{Binding Error}" Foreground="#8C1D18" TextWrapping="Wrap" />
@@ -481,6 +486,7 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="14" /></Grid.ColumnDefinitions>
                 <Grid x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" MouseLeftButtonDown="OnPictureClick" MouseRightButtonDown="OnPictureClick" MouseMove="OnPictureDrag" AllowDrop="True" DragOver="OnPictureDragOver" DragLeave="OnDragLeave" Drop="OnPictureDrop" ContextMenu="{StaticResource ElementMenu}" Background="White">
                   <Image x:Name="PictureImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                  <Canvas x:Name="ChangeLayer" IsHitTestVisible="False" />
                   <Border x:Name="Selection" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
                   <Border x:Name="DropMark" BorderBrush="#1B7F3B" Background="#331B7F3B" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
                 </Grid>
@@ -579,6 +585,8 @@
           </DockPanel>
         </TabItem>
         <TabItem x:Name="StructurePage" Header="Structure" AllowDrop="True" DragEnter="OnStructureTabDrag">
+          <DockPanel>
+          <TextBlock x:Name="RemovedText" DockPanel.Dock="Bottom" Foreground="Firebrick" TextWrapping="Wrap" Margin="6,4" Visibility="Collapsed" />
           <TreeView x:Name="Tree" BorderThickness="0" PreviewMouseDoubleClick="OnTreeDoubleClick" SelectedItemChanged="OnTreeSelected" ContextMenu="{StaticResource ElementMenu}" PreviewMouseRightButtonDown="OnTreeRightClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnTreeDrag" AllowDrop="True" DragOver="OnTreeDragOver" Drop="OnTreeDrop">
             <TreeView.ItemContainerStyle>
               <Style TargetType="TreeViewItem"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" /></Style>
@@ -593,13 +601,16 @@
                   <TextBlock x:Name="NodeName" Text="{Binding Caption}" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding ShortType}" Foreground="#5F6B76" Margin="6,0,0,0" VerticalAlignment="Center" />
                   <TextBlock Text="hidden" Foreground="#8A5200" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsHidden, Converter={StaticResource Visible}}" />
+                  <TextBlock x:Name="NodeChange" Text="{Binding Change}" FontWeight="SemiBold" Foreground="#1B7F3B" Margin="6,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
                 <HierarchicalDataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding Change}" Value="changed"><Setter TargetName="NodeChange" Property="Foreground" Value="#B35C00" /></DataTrigger>
                   <DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter TargetName="NodeName" Property="Foreground" Value="#5F6B76" /><Setter TargetName="NodeName" Property="FontStyle" Value="Italic" /><Setter TargetName="NodeShape" Property="StrokeDashArray" Value="2 2" /></DataTrigger>
                 </HierarchicalDataTemplate.Triggers>
               </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
           </TreeView>
+          </DockPanel>
         </TabItem>
       </TabControl>
     </Grid>

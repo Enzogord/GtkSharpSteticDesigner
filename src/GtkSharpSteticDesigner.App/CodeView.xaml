@@ -10,7 +10,7 @@
     <DockPanel DockPanel.Dock="Top" Margin="6">
       <Button DockPanel.Dock="Right" Content="Copy all" Click="OnCopyAll" ToolTip="Copies the current text without the removed lines" Padding="10,4" Margin="6,0,0,0" />
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
-        <CheckBox x:Name="ChangesBox" Content="Show changes" IsChecked="True" Click="OnChangesClick" VerticalAlignment="Center" ToolTip="Compare with the saved file: green lines are added, red lines are removed" />
+        <CheckBox x:Name="ChangesBox" Content="Show changes" IsChecked="True" Click="OnChangesClick" VerticalAlignment="Center" ToolTip="Green lines are added, red lines are removed since the last commit or save, as chosen on the toolbar" />
         <TextBlock x:Name="Summary" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="64" />
         <Button x:Name="PreviousButton" Content="↑" Click="OnPreviousChange" ToolTip="Previous change" AutomationProperties.Name="Previous change" Padding="8,4" Margin="4,0,0,0" />
         <Button x:Name="NextButton" Content="↓" Click="OnNextChange" ToolTip="Next change" AutomationProperties.Name="Next change" Padding="8,4" Margin="4,0,0,0" />

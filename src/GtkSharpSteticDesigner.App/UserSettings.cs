@@ -87,6 +87,23 @@ namespace GtkSharpSteticDesigner.App
 			Replace(Load(), new XElement(Empty, value));
 		}
 
+		/// <summary>Marks of changed elements.</summary>
+		public bool ShowChanges { get; private set; } = true;
+		/// <summary>Changes are shown against the last commit, otherwise against the last save.</summary>
+		public bool CompareWithCommit { get; private set; } = true;
+
+		public void SetShowChanges(bool value)
+		{
+			ShowChanges = value;
+			Replace(Load(), new XElement("showChanges", value));
+		}
+
+		public void SetCompareWithCommit(bool value)
+		{
+			CompareWithCommit = value;
+			Replace(Load(), new XElement("compareWithCommit", value));
+		}
+
 		public void SetShowAllProperties(bool value)
 		{
 			ShowAllProperties = value;
@@ -170,6 +187,8 @@ namespace GtkSharpSteticDesigner.App
 			ShowAllProperties = Flag(root, AllProperties, false);
 			ShowNamespaces = Flag(root, Namespaces, true);
 			AgentMaySave = Flag(root, AgentWrites, false);
+			ShowChanges = Flag(root, "showChanges", true);
+			CompareWithCommit = Flag(root, "compareWithCommit", true);
 			EditorCommand = root.Element(Editor)?.Value ?? "";
 			ReadPlacement(root.Element(Placement));
 		}

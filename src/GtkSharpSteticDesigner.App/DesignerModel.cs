@@ -21,6 +21,18 @@ namespace GtkSharpSteticDesigner.App
 		public string Type { get; set; }
 		public bool IsHidden { get; set; }
 		public bool IsExpanded { get; set; } = true;
+		private string change = "";
+		/// <summary>"new" or "changed" against the version the view is compared with.</summary>
+		public string Change
+		{
+			get => change;
+			set {
+				if(change == value)
+					return;
+				change = value;
+				PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Change)));
+			}
+		}
 		public XmlElement Markup { get; set; }
 		public List<ElementNode> Children { get; } = new List<ElementNode>();
 		public bool IsEmpty => EmptySlot.IsSlot(Id);
@@ -1049,7 +1061,7 @@ namespace GtkSharpSteticDesigner.App
 		private async Task RefreshAsync()
 		{
 			int current = ++version;
-			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), Selected == null || Selected.IsEmpty || Selected.Item != null ? Task.CompletedTask : LoadDefaultsAsync(project, Selected.Type));
+			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), LoadBaselineAsync(), Selected == null || Selected.IsEmpty || Selected.Item != null ? Task.CompletedTask : LoadDefaultsAsync(project, Selected.Type));
 		}
 
 		private async Task DrawAsync(int current)
@@ -1643,6 +1655,9 @@ namespace GtkSharpSteticDesigner.App
 					Changed(nameof(CanUpdateCurrent));
 					if(shown != null && !shown.SequenceEqual(ViewItems))
 						Changed(nameof(Views));
+					// A commit or a checkout changes what the view is compared with
+					if(stamp != oldStamp)
+						await LoadBaselineAsync();
 				} while(markAgain && !disposed);
 			} catch(Exception ex) when(IsFileProblem(ex) || ex is AggregateException && IsFileProblem(ex.GetBaseException())) {
 				// The files are being replaced right now, the next check will read them
@@ -2326,6 +2341,7 @@ namespace GtkSharpSteticDesigner.App
 		private void Notify()
 		{
 			UpdateDetails();
+			MarkChanges();
 			foreach(var name in new[] { nameof(CurrentView), nameof(Root), nameof(Selected), nameof(CanEditSelected), nameof(Picture), nameof(SelectionBounds), nameof(Problems), nameof(IsBusy), nameof(CodeStatus), nameof(CodeDifferences) })
 				Changed(name);
 			NotifyState();

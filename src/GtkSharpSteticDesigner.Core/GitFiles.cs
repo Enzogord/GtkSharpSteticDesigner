@@ -28,6 +28,43 @@ namespace GtkSharpSteticDesigner.Core
 			return result;
 		}
 
+		/// <summary>The file as the last commit has it. Empty if the commit does not have it, null outside of a repository.</summary>
+		public static byte[] Committed(string file)
+		{
+			var folder = Path.GetDirectoryName(Path.GetFullPath(file));
+			if(!Directory.Exists(folder) || FindRoot(folder) == null)
+				return null;
+			string name = Path.GetFileName(file);
+			var listed = Output(folder, "ls-tree HEAD -- \"" + name + "\"");
+			return listed == null ? null : listed.Length == 0 ? new byte[0] : Output(folder, "cat-file blob \"HEAD:./" + name + "\"");
+		}
+
+		private static byte[] Output(string folder, string command)
+		{
+			var info = new ProcessStartInfo("git", "--no-optional-locks -c core.fsmonitor=false " + command) {
+				WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+			};
+			try {
+				using(var process = Process.Start(info)) {
+					process.ErrorDataReceived += (s, e) => { };
+					process.BeginErrorReadLine();
+					var bytes = new MemoryStream();
+					var output = process.StandardOutput.BaseStream.CopyToAsync(bytes);
+					if(!output.Wait(Timeout) || !process.WaitForExit(Timeout)) {
+						try {
+							process.Kill();
+						} catch(InvalidOperationException) {
+							// It has just finished
+						}
+						return null;
+					}
+					return process.ExitCode == 0 ? bytes.ToArray() : null;
+				}
+			} catch(Win32Exception) {
+				return null;
+			}
+		}
+
 		/// <summary>Changes when git has to be asked again because of a commit, a checkout or a change of the index.</summary>
 		public static string Stamp(IEnumerable<string> folders)
 		{
