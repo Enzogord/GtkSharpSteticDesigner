@@ -1049,7 +1049,7 @@ namespace GtkSharpSteticDesigner.App
 		private async Task RefreshAsync()
 		{
 			int current = ++version;
-			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(current), LoadBaselineAsync(), Selected == null || Selected.IsEmpty || Selected.Item != null ? Task.CompletedTask : LoadDefaultsAsync(project, Selected.Type));
+			await Task.WhenAll(DrawAsync(current), CheckCodeAsync(), LoadBaselineAsync(), Selected == null || Selected.IsEmpty || Selected.Item != null ? Task.CompletedTask : LoadDefaultsAsync(project, Selected.Type));
 		}
 
 		private async Task DrawAsync(int current)
@@ -1079,8 +1079,12 @@ namespace GtkSharpSteticDesigner.App
 			Notify();
 		}
 
-		private async Task CheckCodeAsync(int current)
+		private int codeCheck;
+
+		private async Task CheckCodeAsync()
 		{
+			// A new picture alone, for example after a click, must not drop the code that is being generated
+			int check = ++codeCheck;
 			CodeStatus = "Checking the code...";
 			CodeDifferences = new string[0];
 			// The code of another view must not be shown while the new one is being generated
@@ -1093,28 +1097,28 @@ namespace GtkSharpSteticDesigner.App
 			IReadOnlyList<string> differences = new string[0];
 			try {
 				var types = await ToolsAsync(opened);
-				if(current != version && (project != opened || CurrentView != view.Id))
+				if(check != codeCheck || project != opened || CurrentView != view.Id)
 					return;
 				// The markup is read right here and not in the background, because it may be edited
 				string code = ViewCodeGenerator.Generate(view.Element, types.Catalog).Code;
 				bool modified = view.IsModified;
 				string file = CodeFile(opened, view.Id), saved = null;
-				var check = await Task.Run(() => {
+				var compared = await Task.Run(() => {
 					saved = File.Exists(file) ? File.ReadAllText(file) : null;
 					return SteticProject.Compare(view.Id, file, code);
 				});
-				if(current == version)
+				if(check == codeCheck && project == opened && CurrentView == view.Id)
 					SetCodeText(view.Id, code, saved);
-				differences = check.Differences;
-				status = check.State == CodeState.Missing ? "There is no code file"
+				differences = compared.Differences;
+				status = compared.State == CodeState.Missing ? "There is no code file"
 					: modified ? "Unsaved changes"
-					: check.State == CodeState.Same ? "The code matches the markup" : "Differences between the code and the markup: " + check.Differences.Count;
+					: compared.State == CodeState.Same ? "The code matches the markup" : "Differences between the code and the markup: " + compared.Differences.Count;
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
 				status = "The code cannot be checked: " + ex.Message;
-				if(ex is GenerationException && project == opened && CurrentView == view.Id)
+				if(ex is GenerationException && check == codeCheck && project == opened && CurrentView == view.Id)
 					SetCodeText(view.Id, "// The code cannot be generated: " + ex.Message, null);
 			}
-			if(current != version && (project != opened || CurrentView != view.Id))
+			if(check != codeCheck || project != opened || CurrentView != view.Id)
 				return;
 			CodeStatus = status;
 			CodeDifferences = differences;
@@ -1353,7 +1357,7 @@ namespace GtkSharpSteticDesigner.App
 					bool sameFile = code != null && codeStamp?.StartsWith(codeFile) == true;
 					codeStamp = code;
 					if(sameFile && CurrentView != null && CodeFile(project, CurrentView) == codeFile)
-						await CheckCodeAsync(version);
+						await CheckCodeAsync();
 				}
 				if(stamp != seenFiles && stamp == pendingFiles && await FindChangedFilesAsync())
 					seenFiles = stamp;
@@ -1716,7 +1720,7 @@ namespace GtkSharpSteticDesigner.App
 				await Task.Delay(20);
 			await RefreshMarksAsync();
 			if(CurrentView != null)
-				await CheckCodeAsync(version);
+				await CheckCodeAsync();
 			return true;
 		}
 
@@ -1809,7 +1813,7 @@ namespace GtkSharpSteticDesigner.App
 			}
 			await RefreshMarksAsync();
 			if(CurrentView != null)
-				await CheckCodeAsync(version);
+				await CheckCodeAsync();
 			return true;
 		}
 
@@ -2300,7 +2304,7 @@ namespace GtkSharpSteticDesigner.App
 			ShowImpacts();
 			await RefreshMarksAsync();
 			if(CurrentView != null)
-				await CheckCodeAsync(version);
+				await CheckCodeAsync();
 			return true;
 		}
 

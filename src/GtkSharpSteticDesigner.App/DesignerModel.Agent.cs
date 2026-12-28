@@ -176,8 +176,8 @@ namespace GtkSharpSteticDesigner.App
 				return;
 			}
 			NotifyState();
-			// The open view may show the changed one as its control
-			if(Root?.All().Any(n => n.Type == view) == true)
+			// The open view may show the changed one as its control, also inside another control
+			if(CurrentView != null)
 				await DrawAsync(++version);
 		}
 
