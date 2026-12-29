@@ -67,6 +67,7 @@ namespace GtkSharpSteticDesigner.App
 			model.SetShowEmptyAsync(this.settings.ShowEmpty);
 			model.AgentMaySave = this.settings.AgentMaySave;
 			DataContext = model;
+			SetUpTabs();
 			ShowRecent();
 			pollTimer.Tick += async (s, e) => await model.PollAsync();
 			pollTimer.Start();
@@ -130,6 +131,8 @@ namespace GtkSharpSteticDesigner.App
 			return true;
 		}
 
+		private const string NoViewText = "Select a view on the left";
+
 		public async Task OpenAsync(string path)
 		{
 			if(!PrepareProject(ref path))
@@ -138,14 +141,14 @@ namespace GtkSharpSteticDesigner.App
 				model.Report(problem);
 				return;
 			}
-			OpeningText.Text = "Opening " + path + "...";
-			OpeningText.Visibility = Visibility.Visible;
-			RecentPanel.Visibility = Visibility.Collapsed;
+			if(model.OpenedFile == null)
+				Hint.Text = "Opening " + path + "...";
+			ShowPanels(true);
 			try {
 				await model.OpenAsync(path);
 			} finally {
-				OpeningText.Visibility = Visibility.Collapsed;
-				RecentPanel.Visibility = Visibility.Visible;
+				Hint.Text = NoViewText;
+				ShowPanels(model.OpenedFile != null);
 			}
 			if(!model.IsOpened(path))
 				return;
@@ -180,9 +183,7 @@ namespace GtkSharpSteticDesigner.App
 		/// <summary>The state in git is known at once, and the comparison takes a few seconds for a big solution.</summary>
 		private async Task MarkViewsAsync()
 		{
-			await model.RefreshMarksAsync();
-			await model.RememberCodeAsync();
-			await model.RefreshMarksAsync();
+			await model.ProcessViewsAsync();
 		}
 
 		private void OnModelChanged(object sender, PropertyChangedEventArgs e)
@@ -197,8 +198,13 @@ namespace GtkSharpSteticDesigner.App
 							menuProject = null;
 							menuUpdates = new List<ViewItem>();
 						}
-						StartPage.Visibility = model.OpenedFile == null ? Visibility.Visible : Visibility.Collapsed;
-						Workspace.Visibility = Toolbar.Visibility = model.OpenedFile == null ? Visibility.Collapsed : Visibility.Visible;
+						ShowPanels(model.OpenedFile != null);
+						// Without a solution the list has no headers of projects
+						ExpandViewsButton.IsEnabled = CollapseViewsButton.IsEnabled = model.IsSolution;
+						break;
+					case nameof(DesignerModel.Loading):
+						if(model.Loading != null)
+							ShowLoading();
 						break;
 					case nameof(DesignerModel.ChangedOnDisk):
 						ChangedBar.Visibility = model.ChangedOnDisk.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -246,6 +252,8 @@ namespace GtkSharpSteticDesigner.App
 									Reveal(ViewList.SelectedItem);
 							}));
 						}
+						TabStrip.SelectedItem = model.CurrentTab;
+						PreviewButton.IsEnabled = PreviewItem.IsEnabled = model.CurrentView != null;
 						Hint.Visibility = model.CurrentView == null ? Visibility.Visible : Visibility.Collapsed;
 						break;
 					case nameof(DesignerModel.Root):

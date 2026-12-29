@@ -18,7 +18,7 @@ namespace GtkSharpSteticDesigner.App
 	}
 
 	/// <summary>
-	/// What an agent connected to the window does. It works with any view and does not switch the one the user looks at.
+	/// What an agent connected to the window does. It works with any view and does not switch the one the user looks at: changed views get tabs in the background.
 	/// Its edits stay unsaved like the edits of the user.
 	/// </summary>
 	public sealed partial class DesignerModel
@@ -175,10 +175,13 @@ namespace GtkSharpSteticDesigner.App
 				await RefreshAsync();
 				return;
 			}
+			bool isShown = CurrentView != null;
+			await OpenForAgentAsync(opened, view);
+			if(!isShown)
+				return;
 			NotifyState();
 			// The open view may show the changed one as its control, also inside another control
-			if(CurrentView != null)
-				await DrawAsync(++version);
+			await DrawAsync(++version);
 		}
 
 		/// <summary>Takes back the last task of the agent, if the user has not edited the view after it.</summary>
@@ -357,7 +360,7 @@ namespace GtkSharpSteticDesigner.App
 
 		internal const string PermissionText = "Let agents write files: save, create, rename and delete views";
 
-		/// <summary>Creates a view on disk at once. The user goes on looking at the same view.</summary>
+		/// <summary>Creates a view on disk at once and opens its tab. The user goes on looking at the same view.</summary>
 		internal async Task CreateForAgentAsync(OpenedProject opened, NewView view)
 		{
 			CheckMayWrite("Creating views");
@@ -366,6 +369,8 @@ namespace GtkSharpSteticDesigner.App
 				throw new EditException(problem);
 			if(!await CreateAsync(opened, view))
 				throw new EditException("The files of " + view.Id + " are created, but the project could not be read again: " + (opened.Conflicts.Count > 0 ? "changed both here and on disk: " + string.Join(", ", opened.Conflicts) : Error) + ". Ask the user to look at the designer");
+			await OpenForAgentAsync(opened, view.Id);
+			UpdateTabs();
 			await RefreshMarksAsync();
 		}
 

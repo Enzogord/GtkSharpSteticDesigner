@@ -111,6 +111,8 @@ namespace GtkSharpSteticDesigner.App
 			foreach(var opened in model.Projects)
 				text.AppendLine("Project " + opened.Name + ": " + opened.Document.Views.Count + " views, " + opened.SteticFile);
 			text.AppendLine("The user looks at: " + (model.CurrentView ?? "no view") + (model.Selected == null ? "" : ", selected element: " + model.Selected.Id));
+			if(model.Tabs.Count > 0)
+				text.AppendLine("Open tabs: " + string.Join(", ", model.Tabs.Select(t => t.Id)));
 			text.AppendLine("Unsaved views: " + (model.IsModified ? string.Join(", ", model.ModifiedViews) : "none") + (model.AgentViews.Count > 0 ? " (changed by an agent: " + string.Join(", ", model.AgentViews) + ")" : ""));
 			if(model.Conflicts.Count > 0)
 				text.AppendLine("Changed both here and on disk: " + string.Join(", ", model.Conflicts));

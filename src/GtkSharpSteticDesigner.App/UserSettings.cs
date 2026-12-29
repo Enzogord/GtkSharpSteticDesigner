@@ -88,7 +88,7 @@ namespace GtkSharpSteticDesigner.App
 		}
 
 		/// <summary>Changes are shown against the last commit, otherwise against the last save.</summary>
-		public bool CompareWithCommit { get; private set; } = true;
+		public bool CompareWithCommit { get; private set; }
 
 		public void SetCompareWithCommit(bool value)
 		{
@@ -179,7 +179,7 @@ namespace GtkSharpSteticDesigner.App
 			ShowAllProperties = Flag(root, AllProperties, false);
 			ShowNamespaces = Flag(root, Namespaces, true);
 			AgentMaySave = Flag(root, AgentWrites, false);
-			CompareWithCommit = Flag(root, "compareWithCommit", true);
+			CompareWithCommit = Flag(root, "compareWithCommit", false);
 			EditorCommand = root.Element(Editor)?.Value ?? "";
 			ReadPlacement(root.Element(Placement));
 		}

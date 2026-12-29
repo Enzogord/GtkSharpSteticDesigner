@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -500,6 +501,7 @@ namespace GtkSharpSteticDesigner.App
 		{
 			this.renderer = renderer;
 			this.openCatalog = openCatalog;
+			Tabs = new ReadOnlyObservableCollection<ViewTab>(tabs);
 		}
 
 		public event PropertyChangedEventHandler PropertyChanged;
@@ -697,6 +699,12 @@ namespace GtkSharpSteticDesigner.App
 			return group;
 		}
 
+		public void ExpandProjects(bool expanded)
+		{
+			foreach(var opened in projects)
+				opened.Group.IsExpanded = expanded;
+		}
+
 		public void ExpandPalette(bool expanded)
 		{
 			foreach(var group in paletteGroups.Where(g => g.Key.StartsWith(groupByNamespace ? "namespace " : "category ")))
@@ -765,9 +773,11 @@ namespace GtkSharpSteticDesigner.App
 		/// <summary>Accepts everything a project can be found by, also gui.stetic. What the user gives is checked before.</summary>
 		public async Task OpenAsync(string path)
 		{
+			LoadingProgress progress = null;
 			try {
 				var found = Find(path);
 				if(found == null) {
+					progress = BeginLoading("Opening " + Path.GetFileName(path.TrimEnd('\\', '/')), 0, 0, Opened);
 					SteticSolution opened = null;
 					string single = null;
 					var fresh = await Task.Run(() => {
@@ -777,7 +787,12 @@ namespace GtkSharpSteticDesigner.App
 							return new[] { new OpenedProject(file, null, SteticDocument.Load(file)) };
 						}
 						opened = SteticSolution.Load(path);
-						return opened.Projects.AsParallel().AsOrdered().Select(p => new OpenedProject(p.SteticFile, p, SteticDocument.Load(p.SteticFile))).ToArray();
+						progress.Expect(opened.Projects.Count);
+						return opened.Projects.AsParallel().AsOrdered().Select(p => {
+							var read = new OpenedProject(p.SteticFile, p, SteticDocument.Load(p.SteticFile));
+							progress.Step();
+							return read;
+						}).ToArray();
 					});
 					renderer.Restart();
 					version++;
@@ -794,6 +809,7 @@ namespace GtkSharpSteticDesigner.App
 					changedFiles.Clear();
 					seenFiles = pendingFiles = null;
 					solutionChanged = false;
+					tabs.Clear();
 					CloseView();
 					ForgetClosed();
 					ResetLibraries(project);
@@ -806,6 +822,8 @@ namespace GtkSharpSteticDesigner.App
 			} catch(Exception ex) when(IsFileProblem(ex) || ex is AggregateException && IsFileProblem(ex.GetBaseException())) {
 				Fail(ex.GetBaseException().Message);
 				return;
+			} finally {
+				EndLoading(progress);
 			}
 			Changed(nameof(SteticFile));
 			Changed(nameof(Views));
@@ -830,6 +848,9 @@ namespace GtkSharpSteticDesigner.App
 			Picture = null;
 			CodeStatus = "";
 			CodeDifferences = new string[0];
+			// The code that is being generated is not needed any more
+			codeCheck++;
+			SetCodeText(null, "", null);
 		}
 
 		public Task ShowAsync(string view) => ShowAsync(FindProject(view), view);
@@ -841,6 +862,7 @@ namespace GtkSharpSteticDesigner.App
 		private Task ShowAsync(OpenedProject target, string view)
 		{
 			bool switched = target != project;
+			RememberTab();
 			project = target;
 			if(target.Tools == null)
 				ResetLibraries(target);
@@ -848,8 +870,7 @@ namespace GtkSharpSteticDesigner.App
 			CurrentView = view;
 			Root = ElementNode.From(document.FindView(view).Element, showEmpty);
 			ShowIcons();
-			Selected = Root;
-			Picture = null;
+			RestoreTab(OpenTab(target, view));
 			if(switched)
 				Changed(nameof(Palette));
 			Notify();
@@ -1004,10 +1025,12 @@ namespace GtkSharpSteticDesigner.App
 			// The open view may have got a new name
 			if(opened == project && CurrentView != null && document.FindView(CurrentView) == null && renamedViews.FirstOrDefault(r => r.Value == CurrentView && document.FindView(r.Key) != null).Key is string renamed)
 				CurrentView = renamed;
+			RenameTabs();
 			if(opened == project && CurrentView != null && document.FindView(CurrentView) == null) {
-				version++;
-				IsBusy = false;
-				CloseView();
+				int index = tabs.IndexOf(CurrentTab);
+				UpdateTabs();
+				await LeaveViewAsync(index);
+				return;
 			}
 			if(opened == project)
 				RebuildTree(Selected?.Id);
@@ -1069,6 +1092,7 @@ namespace GtkSharpSteticDesigner.App
 				if(current != version)
 					return;
 			}
+			string source = SourceOf(view);
 			var result = await renderer.RenderAsync(new RenderRequest {
 				Libraries = opened.Ready?.Libraries ?? new string[0], ChangedViews = ChangedViews(opened), SteticFile = SteticFile, View = CurrentView, Markup = view.Element.OuterXml, Reveal = Selected?.Id ?? "", ShowHidden = showHidden, ShowEmpty = showEmpty
 			}, () => current != version);
@@ -1076,6 +1100,7 @@ namespace GtkSharpSteticDesigner.App
 				return;
 			IsBusy = false;
 			Picture = result;
+			pictureSource = source;
 			Error = result.Error;
 			Notify();
 		}
@@ -1273,19 +1298,21 @@ namespace GtkSharpSteticDesigner.App
 		public string UpdatedLibraries { get; private set; } = "";
 
 		/// <summary>Remembers the code of all views with the present libraries, to find out later what a new library changes.</summary>
-		public Task RememberCodeAsync()
+		public Task RememberCodeAsync(LoadingProgress progress = null)
 		{
 			var owner = solution;
 			var list = projects;
-			var sources = list.Select(p => new { Project = p, Listed = SteticProject.ListedLibraries(p.SteticFile, p.Document).ToList(), Loading = p == project ? p.Tools : null }).ToList();
+			var sources = list.Select(p => new { Project = p, Listed = SteticProject.ListedLibraries(p.SteticFile, p.Document).ToList(), Loading = p == project ? p.Tools : null, Count = p.Document.Views.Count }).ToList();
 			return background = Task.Run(() => {
 				librariesGate.Wait();
 				try {
 					foreach(var source in sources.OrderBy(s => s.Loading == null)) {
 						if(disposed || list != projects)
 							return;
-						if(source.Project.Accepted != null)
+						if(source.Project.Accepted != null) {
+							progress?.Step(source.Count);
 							continue;
+						}
 						// The open view goes first
 						try {
 							source.Loading?.Wait();
@@ -1296,7 +1323,7 @@ namespace GtkSharpSteticDesigner.App
 							var state = new LibraryState(FindLibraries(owner, source.Project.SteticFile, source.Listed));
 							var types = OpenCatalog(source.Project.SteticFile, owner);
 							try {
-								var entries = Snapshot(SteticDocument.Load(source.Project.SteticFile), types);
+								var entries = Snapshot(SteticDocument.Load(source.Project.SteticFile), types, progress);
 								if(entries == null)
 									return;
 								source.Project.Current = new Dictionary<string, SnapshotEntry>(entries);
@@ -1318,13 +1345,14 @@ namespace GtkSharpSteticDesigner.App
 		private static List<string> FindLibraries(SteticSolution owner, string steticFile, List<string> listed) =>
 			owner?.FindLibraries(steticFile, listed, new List<string>()) ?? SteticProject.FindLibraries(listed, new List<string>());
 
-		private Dictionary<string, SnapshotEntry> Snapshot(SteticDocument source, TypeCatalog types)
+		private Dictionary<string, SnapshotEntry> Snapshot(SteticDocument source, TypeCatalog types, LoadingProgress progress)
 		{
 			var result = new Dictionary<string, SnapshotEntry>();
 			foreach(var view in source.Views) {
 				if(disposed)
 					return null;
 				result[view.Id] = SnapshotEntry.Create(view, types);
+				progress?.Step();
 			}
 			return result;
 		}
@@ -1464,6 +1492,8 @@ namespace GtkSharpSteticDesigner.App
 				project = Biggest;
 				CloseView();
 			}
+			// Tabs of projects that are gone are closed too
+			UpdateTabs();
 			ForgetClosed();
 			var places = history.Where(h => fresh.Contains(h.Item1)).Reverse().ToList();
 			history.Clear();
@@ -1475,6 +1505,8 @@ namespace GtkSharpSteticDesigner.App
 			Changed(nameof(Views));
 			Notify();
 			await UpdateLibrariesAsync(true);
+			if(CurrentView == null && tabs.Count > 0)
+				await ShowAsync(tabs[0]);
 			return true;
 		}
 
@@ -1495,6 +1527,18 @@ namespace GtkSharpSteticDesigner.App
 		/// </summary>
 		private async Task<bool> UpdateLibrariesAsync(bool force)
 		{
+			if(!force)
+				return await UpdateLibrariesAsync(false, null);
+			var progress = BeginLoading("Processing views", projects.Sum(p => p.Document.Views.Count), 0, 1);
+			try {
+				return await UpdateLibrariesAsync(true, progress);
+			} finally {
+				EndLoading(progress);
+			}
+		}
+
+		private async Task<bool> UpdateLibrariesAsync(bool force, LoadingProgress progress)
+		{
 			await librariesGate.WaitAsync();
 			try {
 				var owner = solution;
@@ -1510,7 +1554,7 @@ namespace GtkSharpSteticDesigner.App
 							continue;
 						var types = OpenCatalog(source.Project.SteticFile, owner);
 						var copy = SteticDocument.Parse(source.Bytes);
-						var entries = Snapshot(copy, types);
+						var entries = Snapshot(copy, types, progress);
 						if(entries == null)
 							return null;
 						if(!source.IsUsed)
@@ -1619,6 +1663,7 @@ namespace GtkSharpSteticDesigner.App
 					var sources = list.Select(p => new { Project = p, Folder = Path.GetDirectoryName(p.SteticFile), Ids = p.Items.Select(i => i.Id).ToList(), Current = p.Current == null ? null : new Dictionary<string, SnapshotEntry>(p.Current), Old = p.Compared }).ToList();
 					string oldStamp = gitStamp, stamp = null;
 					var oldStates = gitStates;
+					var progress = comparing;
 					var result = await Task.Run(() => {
 						var folders = sources.Select(s => s.Folder).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 						var files = folders.ToDictionary(f => f, f => new DirectoryInfo(f).GetFiles("*.cs").ToDictionary(i => i.Name, i => i.LastWriteTimeUtc.Ticks + " " + i.Length, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
@@ -1627,8 +1672,10 @@ namespace GtkSharpSteticDesigner.App
 						var compared = sources.Select(s => s.Current == null ? s.Old : s.Ids.Where(s.Current.ContainsKey).AsParallel().Select(id => {
 							files[s.Folder].TryGetValue(id + ".cs", out var file);
 							var entry = s.Current[id];
-							return s.Old.TryGetValue(id, out var old) && old.Item1 == file && old.Item2 == entry ? Tuple.Create(id, old)
-								: Tuple.Create(id, Tuple.Create(file, entry, Describe(Path.Combine(s.Folder, id + ".cs"), entry)));
+							var known = s.Old.TryGetValue(id, out var old) && old.Item1 == file && old.Item2 == entry ? old
+								: Tuple.Create(file, entry, Describe(Path.Combine(s.Folder, id + ".cs"), entry));
+							progress?.Step();
+							return Tuple.Create(id, known);
 						}).ToDictionary(p => p.Item1, p => p.Item2)).ToList();
 						return Tuple.Create(states, compared);
 					});
@@ -2358,6 +2405,7 @@ namespace GtkSharpSteticDesigner.App
 			var shown = filter.HasFlag(ViewMarks.Unsaved) ? ViewItems : null;
 			foreach(var opened in projects)
 				opened.UpdateModified();
+			UpdateTabs();
 			if(shown != null && !shown.SequenceEqual(ViewItems))
 				Changed(nameof(Views));
 			UpdateAgentViews();

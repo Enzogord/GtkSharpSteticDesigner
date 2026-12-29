@@ -57,6 +57,7 @@ namespace GtkSharpSteticDesigner.Tests
 			Assert.That(first.ShowHidden || first.ShowAllProperties, Is.False);
 			Assert.That(first.ShowEmpty);
 			Assert.That(first.ShowNamespaces);
+			Assert.That(first.CompareWithCommit, Is.False, "changes are shown since the last save at first");
 			first.SetShowEmpty(false);
 			first.SetShowNamespaces(false);
 			first.SetShowHidden(true);

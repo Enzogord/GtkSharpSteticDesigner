@@ -7,7 +7,7 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/GtkSharpSteticDesigner;component/Theme.xaml" /></ResourceDictionary.MergedDictionaries>
     <BooleanToVisibilityConverter x:Key="Visible" />
-    <Style TargetType="Button" BasedOn="{StaticResource BaseButton}"><Setter Property="Padding" Value="10,4" /><Setter Property="Margin" Value="0,0,6,0" /></Style>
+    <Style TargetType="Button" BasedOn="{StaticResource ToolTextButton}" />
     <ContextMenu x:Key="ElementMenu" Opened="OnMenuOpened">
       <MenuItem Command="{x:Static local:MainWindow.OpenControlCommand}" Header="Open the view of the control" InputGestureText="F12" />
       <Separator />
@@ -54,6 +54,11 @@
       <MenuItem Header="Column to the right" Tag="column 1" Click="OnTableLine" />
       <MenuItem Header="Delete row" Tag="row delete" Click="OnTableLine" />
       <MenuItem Header="Delete column" Tag="column delete" Click="OnTableLine" />
+    </ContextMenu>
+    <ContextMenu x:Key="TabMenu">
+      <MenuItem Header="Close" InputGestureText="Ctrl+W" Click="OnCloseTab" />
+      <MenuItem Header="Close others" Click="OnCloseOtherTabs" />
+      <MenuItem Header="Close all" Click="OnCloseAllTabs" />
     </ContextMenu>
     <DataTemplate x:Key="ValueEditor">
       <DockPanel>
@@ -182,10 +187,6 @@
     <Style x:Key="DeletedMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M2,2 L10,10 M10,2 L2,10" /><Setter Property="Stroke" Value="#C62828" /></Style>
     <Style x:Key="StagedMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M1.5,6.5 L4.8,9.8 L10.5,2.5" /><Setter Property="Stroke" Value="#1565C0" /></Style>
     <Style x:Key="MismatchMark" TargetType="Path" BasedOn="{StaticResource Mark}"><Setter Property="Data" Value="M1.5,4.2 H10.5 M1.5,7.8 H10.5 M8,1 L4,11" /><Setter Property="Stroke" Value="#8E24AA" /><Setter Property="StrokeThickness" Value="1.5" /></Style>
-    <Style x:Key="ToolIcon" TargetType="Path">
-      <Setter Property="Width" Value="16" /><Setter Property="Height" Value="16" /><Setter Property="Stroke" Value="#1565C0" /><Setter Property="StrokeThickness" Value="1.8" />
-      <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" /><Setter Property="StrokeLineJoin" Value="Round" />
-    </Style>
     <Style TargetType="GridSplitter"><Setter Property="Background" Value="#E3E6EA" /></Style>
     </ResourceDictionary>
   </Window.Resources>
@@ -193,6 +194,8 @@
     <KeyBinding Key="F5" Command="Refresh" />
     <KeyBinding Key="F12" Command="{x:Static local:MainWindow.OpenControlCommand}" />
     <KeyBinding Key="Left" Modifiers="Alt" Command="{x:Static local:MainWindow.BackCommand}" />
+    <KeyBinding Key="W" Modifiers="Control" Command="{x:Static local:MainWindow.CloseTabCommand}" />
+    <KeyBinding Key="F4" Modifiers="Control" Command="{x:Static local:MainWindow.CloseTabCommand}" />
     <KeyBinding Key="O" Modifiers="Control" Command="Open" />
     <KeyBinding Key="N" Modifiers="Control" Command="New" />
     <KeyBinding Key="F" Modifiers="Control" Command="Find" />
@@ -204,6 +207,7 @@
     <CommandBinding Command="{x:Static local:MainWindow.OpenControlCommand}" CanExecute="CanOpenControl" Executed="OnOpenControl" />
     <CommandBinding Command="{x:Static local:MainWindow.BackCommand}" CanExecute="CanGoBack" Executed="OnBack" />
     <CommandBinding Command="{x:Static local:MainWindow.LocateCommand}" CanExecute="CanLocate" Executed="OnLocate" />
+    <CommandBinding Command="{x:Static local:MainWindow.CloseTabCommand}" CanExecute="CanCloseTab" Executed="OnCloseCurrentTab" />
     <CommandBinding Command="Open" Executed="OnOpen" />
     <CommandBinding Command="New" CanExecute="CanRefresh" Executed="OnNewView" />
     <CommandBinding Command="Find" Executed="OnFind" />
@@ -232,7 +236,7 @@
         <MenuItem x:Name="RedoItem" Command="Redo" Header="_Redo" InputGestureText="Ctrl+Y" />
       </MenuItem>
       <MenuItem Header="_Tools">
-        <MenuItem x:Name="PreviewItem" Header="_Preview" InputGestureText="F9" ToolTip="Show the view as a window with made up data" />
+        <MenuItem x:Name="PreviewItem" IsEnabled="False" Header="_Preview" InputGestureText="F9" ToolTip="Show the view as a window with made up data" />
         <MenuItem x:Name="IconsItem" Header="Project _icons..." Click="OnProjectIcons" ToolTip="The icons the project registers under names of its own" />
         <MenuItem Header="Code _editor..." Click="OnChooseEditor" ToolTip="The program that opens the methods of event handlers" />
         <MenuItem x:Name="AgentItem" Header="_Connect agent..." Click="OnConnectAgent" ToolTip="Let Claude Code or another agent see and change the views opened here" />
@@ -254,7 +258,7 @@
       </Button>
       <Border Width="1" Background="#D5D9DE" Margin="4,3,8,3" />
       <Button x:Name="BackButton" Command="{x:Static local:MainWindow.BackCommand}" Content="← Back" Style="{StaticResource ToolButton}" Width="NaN" Padding="8,0" ToolTip="Alt+Left. Return to the view the control was opened from" Visibility="Collapsed" />
-      <Button x:Name="PreviewButton" Content="▶ Preview" Click="OnPreviewMenu" Style="{StaticResource ToolButton}" Width="NaN" Padding="8,0" ToolTip="Show the view as a window with made up data (F9)" />
+      <Button x:Name="PreviewButton" IsEnabled="False" Content="▶ Preview" Click="OnPreviewMenu" Style="{StaticResource ToolButton}" Width="NaN" Padding="8,0" ToolTip="Show the view as a window with made up data (F9)" />
       <Border Width="1" Background="#D5D9DE" Margin="4,3,6,3" />
       <ToggleButton x:Name="HiddenBox" Content="Show hidden elements" Style="{StaticResource ToolToggle}" Click="OnHiddenClick" />
       <ToggleButton x:Name="EmptyBox" Content="Show empty slots" Style="{StaticResource ToolToggle}" Click="OnEmptyClick" ToolTip="Slots of containers that have nothing in them yet. They are not visible in the program" />
@@ -292,23 +296,23 @@
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="AgentQuestionBar" Visibility="Collapsed">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Content="Do not allow" Click="OnRefuseAgent" />
-        <Button x:Name="AgentReviewButton" DockPanel.Dock="Right" Content="Review..." Click="OnReviewAgent" ToolTip="See what will be replaced, and allow the agent to change the view" />
+        <Button Style="{StaticResource BarButton}" DockPanel.Dock="Right" Content="Do not allow" Click="OnRefuseAgent" />
+        <Button Style="{StaticResource BarButton}" x:Name="AgentReviewButton" DockPanel.Dock="Right" Content="Review..." Click="OnReviewAgent" ToolTip="See what will be replaced, and allow the agent to change the view" />
         <TextBlock x:Name="AgentQuestionText" VerticalAlignment="Center" TextWrapping="Wrap" />
       </DockPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ChangedBar" Visibility="Collapsed">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Content="Not now" Click="OnIgnoreChanged" ToolTip="Keep working with the opened version until the next change" />
-        <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="Reload solution" Click="OnReloadChanged" />
+        <Button Style="{StaticResource BarButton}" DockPanel.Dock="Right" Content="Not now" Click="OnIgnoreChanged" ToolTip="Keep working with the opened version until the next change" />
+        <Button Style="{StaticResource BarButton}" x:Name="ReloadButton" DockPanel.Dock="Right" Content="Reload solution" Click="OnReloadChanged" />
         <TextBlock Text="{Binding ChangedOnDisk}" VerticalAlignment="Center" TextWrapping="Wrap" />
       </DockPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ImpactBar" Visibility="Collapsed">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top">
-          <Button DockPanel.Dock="Right" Content="Dismiss" Click="OnDismissImpacts" ToolTip="Leave the code files as they are" />
-          <Button x:Name="UpdateCodeButton" DockPanel.Dock="Right" Click="OnUpdateCode" ToolTip="Write the new code of the listed views. Views with unsaved changes are written when you save them" />
+          <Button Style="{StaticResource BarButton}" DockPanel.Dock="Right" Content="Dismiss" Click="OnDismissImpacts" ToolTip="Leave the code files as they are" />
+          <Button Style="{StaticResource BarButton}" x:Name="UpdateCodeButton" DockPanel.Dock="Right" Click="OnUpdateCode" ToolTip="Write the new code of the listed views. Views with unsaved changes are written when you save them" />
           <TextBlock x:Name="ImpactText" VerticalAlignment="Center" TextWrapping="Wrap" />
         </DockPanel>
         <ListBox x:Name="ImpactList" ItemsSource="{Binding Impacts}" MaxHeight="130" Margin="0,5,0,0" MouseDoubleClick="OnImpactDoubleClick" KeyDown="OnImpactKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ToolTip="A double click opens the view">
@@ -321,14 +325,13 @@
     </Border>
     <Border DockPanel.Dock="Bottom" Background="#FFF4DC" Padding="8,5" x:Name="ConflictBar" Visibility="Collapsed">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Content="Take from disk" Click="OnTakeTheirs" />
-        <Button DockPanel.Dock="Right" Content="Keep my changes" Click="OnKeepMine" />
+        <Button Style="{StaticResource BarButton}" DockPanel.Dock="Right" Content="Take from disk" Click="OnTakeTheirs" />
+        <Button Style="{StaticResource BarButton}" DockPanel.Dock="Right" Content="Keep my changes" Click="OnKeepMine" />
         <TextBlock x:Name="ConflictText" VerticalAlignment="Center" TextWrapping="Wrap" />
       </DockPanel>
     </Border>
     <!-- Until something is opened, this page takes the place of all panels -->
     <Grid x:Name="StartPage" DockPanel.Dock="Top" Margin="60,30,60,20">
-      <TextBlock x:Name="OpeningText" Visibility="Collapsed" FontSize="16" Foreground="#3B444D" TextWrapping="Wrap" />
       <DockPanel x:Name="RecentPanel" MaxWidth="900" HorizontalAlignment="Left">
         <TextBlock DockPanel.Dock="Top" Text="Recent projects" FontSize="22" Margin="8,0,0,4" />
         <TextBlock x:Name="StartHint" DockPanel.Dock="Top" Foreground="#5F6B76" TextWrapping="Wrap" Margin="8,0,0,12" />
@@ -361,6 +364,11 @@
           <Button x:Name="LocateButton" DockPanel.Dock="Right" Command="{x:Static local:MainWindow.LocateCommand}" Style="{StaticResource ToolButton}" Margin="0" VerticalAlignment="Top" ToolTip="Show the open view in the list" AutomationProperties.Name="Show the open view in the list">
             <Path Style="{StaticResource ToolIcon}" Data="M14,5 H2 M5,2 L2,5 L5,8 M2,11 H14 M11,8 L14,11 L11,14" />
           </Button>
+          <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Top">
+            <Button x:Name="ExpandViewsButton" Click="OnExpandViews" Style="{StaticResource ToolButton}" ToolTip="Expand all projects" AutomationProperties.Name="Expand all projects"><Path Style="{StaticResource ToolIcon}" Data="M4,2.5 L8,6.5 L12,2.5 M4,8.5 L8,12.5 L12,8.5" /></Button>
+            <Button x:Name="CollapseViewsButton" Click="OnCollapseViews" Style="{StaticResource ToolButton}" ToolTip="Collapse all projects" AutomationProperties.Name="Collapse all projects"><Path Style="{StaticResource ToolIcon}" Data="M4,6.5 L8,2.5 L12,6.5 M4,12.5 L8,8.5 L12,12.5" /></Button>
+            <Border Width="1" Background="#D5D9DE" Margin="2,3,4,3" />
+          </StackPanel>
           <WrapPanel x:Name="FilterPanel" ToggleButton.Click="OnFilterClick">
             <WrapPanel.Resources><Style TargetType="ToggleButton" BasedOn="{StaticResource ToolToggle}" /></WrapPanel.Resources>
             <ToggleButton x:Name="UnsavedFilter" Tag="{x:Static local:ViewMarks.Unsaved}" ToolTip="Not saved in the designer" AutomationProperties.Name="Not saved in the designer">
@@ -394,6 +402,10 @@
             </TextBlock.Style>
           </TextBlock>
         </Grid>
+        <StackPanel x:Name="LoadingPanel" DockPanel.Dock="Top" Margin="0,0,0,6" Visibility="Collapsed">
+          <ProgressBar x:Name="LoadingBar" Maximum="1" AutomationProperties.Name="Loading" />
+          <TextBlock x:Name="LoadingText" FontSize="11" Foreground="#5F6B76" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
         <CheckBox x:Name="NamespaceBox" DockPanel.Dock="Bottom" Content="Show namespaces" Margin="0,6,0,0" IsChecked="True" Click="OnNamespaceClick" ToolTip="Under the names of views. The full name is always in the tooltip of a view" />
         <!-- CreateRows adds the rows out of sight. The shared column makes each row as wide as the widest one, so the horizontal bar does not depend on the rows in sight -->
         <ListBox x:Name="ViewList" Grid.IsSharedSizeScope="True" VirtualizingPanel.CacheLengthUnit="Pixel" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" PreviewMouseLeftButtonUp="OnViewClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
@@ -449,74 +461,115 @@
         </ListBox>
       </DockPanel>
       <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
-      <TabControl x:Name="CenterTabs" Grid.Column="2" SelectionChanged="OnCenterTab" Padding="0" BorderThickness="0,1,0,0">
-        <TabItem Header="Design">
-          <Grid>
-            <ScrollViewer x:Name="PictureScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#CBD1D8" Focusable="True" IsTabStop="False" FocusVisualStyle="{x:Null}">
-              <Grid x:Name="Sheet" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16">
-                <Grid.Resources>
-                  <Style TargetType="Thumb">
-                    <Setter Property="IsTabStop" Value="False" />
-                    <Setter Property="ToolTip" Value="Drag to resize the view. Esc cancels" />
-                    <Setter Property="Template">
-                      <Setter.Value>
-                        <ControlTemplate TargetType="Thumb">
-                          <Border Background="Transparent">
-                            <Border x:Name="Grip" Width="9" Height="9" HorizontalAlignment="Center" VerticalAlignment="Center" Background="White" BorderBrush="#0A6CFF" BorderThickness="1.5" />
-                          </Border>
-                          <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A6CFF" /></Trigger>
-                            <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A6CFF" /></Trigger>
-                          </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                      </Setter.Value>
-                    </Setter>
-                    <EventSetter Event="DragStarted" Handler="OnResizeStarted" />
-                    <EventSetter Event="DragDelta" Handler="OnResizeDelta" />
-                    <EventSetter Event="DragCompleted" Handler="OnResizeCompleted" />
-                    <EventSetter Event="KeyDown" Handler="OnResizeKey" />
-                  </Style>
-                </Grid.Resources>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="14" /></Grid.RowDefinitions>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="14" /></Grid.ColumnDefinitions>
-                <Grid x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" MouseLeftButtonDown="OnPictureClick" MouseRightButtonDown="OnPictureClick" MouseMove="OnPictureDrag" AllowDrop="True" DragOver="OnPictureDragOver" DragLeave="OnDragLeave" Drop="OnPictureDrop" ContextMenu="{StaticResource ElementMenu}" Background="White">
-                  <Image x:Name="PictureImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
-                  <Border x:Name="Selection" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
-                  <Border x:Name="DropMark" BorderBrush="#1B7F3B" Background="#331B7F3B" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+      <DockPanel Grid.Column="2">
+        <!-- The open views. Tabs that do not fit go to the next line -->
+        <ListBox x:Name="TabStrip" DockPanel.Dock="Top" Visibility="Collapsed" MaxHeight="150" Margin="0,0,0,2" Padding="0" Background="Transparent" BorderThickness="0" SelectionChanged="OnTabSelected" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Open views">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="ToolTip" Value="{Binding Description}" />
+              <Setter Property="AutomationProperties.Name" Value="{Binding Id}" />
+              <EventSetter Event="MouseDown" Handler="OnTabMouseDown" />
+              <Setter Property="ContextMenu" Value="{StaticResource TabMenu}" />
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Frame" Background="Transparent" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="3" Padding="8,1,2,1" Margin="0,0,3,3">
+                      <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{StaticResource HoverBack}" /><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource HoverLine}" /></Trigger>
+                      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Frame" Property="Background" Value="{StaticResource PressedBack}" /><Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource CheckedLine}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="TabName" Text="{Binding Name}" VerticalAlignment="Center" />
+                <TextBlock Text=" ●" Foreground="#8A5200" VerticalAlignment="Center" Visibility="{Binding IsModified, Converter={StaticResource Visible}}" />
+                <Button Click="OnCloseTab" Style="{StaticResource ToolButton}" Width="20" Height="20" Margin="4,0,0,0" ToolTip="Close (Ctrl+W). Unsaved changes stay" AutomationProperties.Name="{Binding Id, StringFormat=Close {0}}">
+                  <Path Width="8" Height="8" Data="M1,1 L7,7 M7,1 L1,7" Stroke="#5F6B76" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                </Button>
+              </StackPanel>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsNew}" Value="True"><Setter TargetName="TabName" Property="Foreground" Value="{StaticResource Accent}" /><Setter TargetName="TabName" Property="FontWeight" Value="SemiBold" /></DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TabControl x:Name="CenterTabs" SelectionChanged="OnCenterTab" Padding="0" BorderThickness="0,1,0,0">
+          <TabItem Header="Design">
+            <Grid>
+              <ScrollViewer x:Name="PictureScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#CBD1D8" Focusable="True" IsTabStop="False" FocusVisualStyle="{x:Null}">
+                <Grid x:Name="Sheet" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16">
+                  <Grid.Resources>
+                    <Style TargetType="Thumb">
+                      <Setter Property="IsTabStop" Value="False" />
+                      <Setter Property="ToolTip" Value="Drag to resize the view. Esc cancels" />
+                      <Setter Property="Template">
+                        <Setter.Value>
+                          <ControlTemplate TargetType="Thumb">
+                            <Border Background="Transparent">
+                              <Border x:Name="Grip" Width="9" Height="9" HorizontalAlignment="Center" VerticalAlignment="Center" Background="White" BorderBrush="#0A6CFF" BorderThickness="1.5" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A6CFF" /></Trigger>
+                              <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A6CFF" /></Trigger>
+                            </ControlTemplate.Triggers>
+                          </ControlTemplate>
+                        </Setter.Value>
+                      </Setter>
+                      <EventSetter Event="DragStarted" Handler="OnResizeStarted" />
+                      <EventSetter Event="DragDelta" Handler="OnResizeDelta" />
+                      <EventSetter Event="DragCompleted" Handler="OnResizeCompleted" />
+                      <EventSetter Event="KeyDown" Handler="OnResizeKey" />
+                    </Style>
+                  </Grid.Resources>
+                  <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="14" /></Grid.RowDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="14" /></Grid.ColumnDefinitions>
+                  <Grid x:Name="Canvas" HorizontalAlignment="Left" VerticalAlignment="Top" MouseLeftButtonDown="OnPictureClick" MouseRightButtonDown="OnPictureClick" MouseMove="OnPictureDrag" AllowDrop="True" DragOver="OnPictureDragOver" DragLeave="OnDragLeave" Drop="OnPictureDrop" ContextMenu="{StaticResource ElementMenu}" Background="White">
+                    <Image x:Name="PictureImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Border x:Name="Selection" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+                    <Border x:Name="DropMark" BorderBrush="#1B7F3B" Background="#331B7F3B" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
+                  </Grid>
+                  <Thumb x:Name="ResizeRight" Grid.Column="1" Cursor="SizeWE" AutomationProperties.Name="Resize width" Visibility="Collapsed" />
+                  <Thumb x:Name="ResizeBottom" Grid.Row="1" Cursor="SizeNS" AutomationProperties.Name="Resize height" Visibility="Collapsed" />
+                  <Thumb x:Name="ResizeCorner" Grid.Row="1" Grid.Column="1" Cursor="SizeNWSE" AutomationProperties.Name="Resize width and height" Visibility="Collapsed" />
+                  <Canvas IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" Width="0" Height="0">
+                    <Border x:Name="ResizeFrame" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" Visibility="Collapsed" />
+                  </Canvas>
                 </Grid>
-                <Thumb x:Name="ResizeRight" Grid.Column="1" Cursor="SizeWE" AutomationProperties.Name="Resize width" Visibility="Collapsed" />
-                <Thumb x:Name="ResizeBottom" Grid.Row="1" Cursor="SizeNS" AutomationProperties.Name="Resize height" Visibility="Collapsed" />
-                <Thumb x:Name="ResizeCorner" Grid.Row="1" Grid.Column="1" Cursor="SizeNWSE" AutomationProperties.Name="Resize width and height" Visibility="Collapsed" />
-                <Canvas IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top" Width="0" Height="0">
-                  <Border x:Name="ResizeFrame" BorderBrush="#0A6CFF" BorderThickness="2" Background="#180A6CFF" Visibility="Collapsed" />
-                </Canvas>
-              </Grid>
-            </ScrollViewer>
-            <Border Visibility="{Binding Visibility, ElementName=ResizeFrame}" IsHitTestVisible="False" Background="#0A4FC0" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="12,5" CornerRadius="4">
-              <TextBlock x:Name="ResizeText" Foreground="White" FontSize="16" />
-            </Border>
-            <TextBlock x:Name="Hint" Text="Select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
-            <Border Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Background="#E6FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Padding="10,5" CornerRadius="4">
-              <TextBlock Text="Drawing..." />
-            </Border>
-          </Grid>
-        </TabItem>
-        <TabItem Header="Stetic" ToolTip="The markup of the view in gui.stetic, with unsaved changes. Read-only">
-          <local:CodeView x:Name="MarkupTab" />
-        </TabItem>
-        <TabItem Header="Code" ToolTip="The code generated from the current markup, written to the code file on saving. Read-only">
-          <DockPanel>
-            <Border x:Name="MismatchStrip" DockPanel.Dock="Top" Background="#F6ECFA" Padding="8,5" Visibility="{Binding CanUpdateCurrent, Converter={StaticResource Visible}}">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Update the code" Click="OnUpdateCurrent" ToolTip="Write the code file again from the markup. The markup does not change" />
-                <Path Style="{StaticResource MismatchMark}" Margin="0,0,6,0" />
-                <TextBlock Text="The code file does not match the markup. The marked changes are not your unsaved edits: this is what an update writes." TextWrapping="Wrap" VerticalAlignment="Center" />
-              </DockPanel>
-            </Border>
-            <local:CodeView x:Name="CodeTab" Syntax="C#" />
-          </DockPanel>
-        </TabItem>
-      </TabControl>
+              </ScrollViewer>
+              <Border Visibility="{Binding Visibility, ElementName=ResizeFrame}" IsHitTestVisible="False" Background="#0A4FC0" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="12,5" CornerRadius="4">
+                <TextBlock x:Name="ResizeText" Foreground="White" FontSize="16" />
+              </Border>
+              <TextBlock x:Name="Hint" Text="Select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
+              <Border Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Background="#E6FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Padding="10,5" CornerRadius="4">
+                <TextBlock Text="Drawing..." />
+              </Border>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Stetic" ToolTip="The markup of the view in gui.stetic, with unsaved changes. Read-only">
+            <local:CodeView x:Name="MarkupTab" />
+          </TabItem>
+          <TabItem Header="Code" ToolTip="The code generated from the current markup, written to the code file on saving. Read-only">
+            <DockPanel>
+              <Border x:Name="MismatchStrip" DockPanel.Dock="Top" Background="#F6ECFA" Padding="8,5" Visibility="{Binding CanUpdateCurrent, Converter={StaticResource Visible}}">
+                <DockPanel>
+                  <Button Style="{StaticResource BarButton}" DockPanel.Dock="Right" Content="Update the code" Click="OnUpdateCurrent" ToolTip="Write the code file again from the markup. The markup does not change" />
+                  <Path Style="{StaticResource MismatchMark}" Margin="0,0,6,0" />
+                  <TextBlock Text="The code file does not match the markup. The marked changes are not your unsaved edits: this is what an update writes." TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+              <local:CodeView x:Name="CodeTab" Syntax="C#" />
+            </DockPanel>
+          </TabItem>
+        </TabControl>
+      </DockPanel>
       <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" />
       <!-- Properties, controls and the structure of the open view -->
       <TabControl x:Name="RightTabs" Grid.Column="4" Margin="4,0,8,8" SelectionChanged="OnRightTab">
@@ -547,18 +600,26 @@
         </TabItem>
         <TabItem x:Name="ControlsPage" Header="Controls">
           <DockPanel Margin="4">
-            <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" Margin="0,0,0,6" ToolTip="Find a control" />
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+              <TextBox x:Name="PaletteBox" Text="{Binding PaletteSearch, UpdateSourceTrigger=PropertyChanged, Delay=120}" Padding="4" ToolTip="Ctrl+F. Find a control" AutomationProperties.Name="Search controls" />
+              <TextBlock Text="Search" Margin="8,0" VerticalAlignment="Center" Foreground="#6B7680" IsHitTestVisible="False">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers><DataTrigger Binding="{Binding Text.Length, ElementName=PaletteBox}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </Grid>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-              <TextBlock Text="Groups" VerticalAlignment="Center" Margin="0,0,6,0" />
+              <Button Click="OnExpandPalette" Style="{StaticResource ToolButton}" ToolTip="Expand all groups" AutomationProperties.Name="Expand all groups"><Path Style="{StaticResource ToolIcon}" Data="M4,2.5 L8,6.5 L12,2.5 M4,8.5 L8,12.5 L12,8.5" /></Button>
+              <Button Click="OnCollapsePalette" Style="{StaticResource ToolButton}" ToolTip="Collapse all groups" AutomationProperties.Name="Collapse all groups"><Path Style="{StaticResource ToolIcon}" Data="M4,6.5 L8,2.5 L12,6.5 M4,12.5 L8,8.5 L12,12.5" /></Button>
+              <TextBlock Text="Groups" VerticalAlignment="Center" Margin="6,0,6,0" />
               <ComboBox x:Name="GroupingBox" SelectedValue="{Binding GroupByNamespace}" SelectedValuePath="Tag" AutomationProperties.Name="Control grouping">
                 <ComboBoxItem Content="By category"><ComboBoxItem.Tag><s:Boolean>False</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="By namespace"><ComboBoxItem.Tag><s:Boolean>True</s:Boolean></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
             </DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-              <Button Content="Expand all" Click="OnExpandPalette" />
-              <Button Content="Collapse all" Click="OnCollapsePalette" />
-            </StackPanel>
             <ListBox x:Name="PaletteList" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" MouseDoubleClick="OnPaletteDoubleClick" PreviewMouseLeftButtonDown="OnDragStart" PreviewMouseMove="OnPaletteDrag" KeyDown="OnPaletteKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.GroupStyle><GroupStyle ContainerStyle="{StaticResource ExpanderGroup}" /></ListBox.GroupStyle>
               <ListBox.ItemTemplate>

@@ -12,7 +12,7 @@ namespace GtkSharpSteticDesigner.App
 	/// <summary>The version of the open view that changes are shown against: the last commit or the last save.</summary>
 	public sealed partial class DesignerModel
 	{
-		private bool compareWithCommit = true;
+		private bool compareWithCommit;
 		private string committedView, committedMarkup, committedCode;
 		/// <summary>Committed files by path with the state of the repository they were read in.</summary>
 		private readonly Dictionary<string, Tuple<string, SteticDocument>> committedDocuments = new Dictionary<string, Tuple<string, SteticDocument>>(StringComparer.OrdinalIgnoreCase);

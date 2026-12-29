@@ -8,7 +8,7 @@
   </UserControl.Resources>
   <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="6">
-      <Button DockPanel.Dock="Right" Content="Copy all" Click="OnCopyAll" ToolTip="Copies the current text without the removed lines" Padding="10,4" Margin="6,0,0,0" />
+      <Button DockPanel.Dock="Right" Click="OnCopyAll" Style="{StaticResource ToolButton}" ToolTip="Copy all: the current text without the removed lines" AutomationProperties.Name="Copy all" Margin="6,0,0,0"><Path Style="{StaticResource ToolIcon}" Data="M5.5,5.5 H13.5 V13.5 H5.5 Z M10.5,2.5 H2.5 V10.5" /></Button>
       <TextBlock x:Name="NotFound" DockPanel.Dock="Right" Text="Not found" Foreground="Firebrick" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Collapsed" />
       <TextBlock Text="Find" VerticalAlignment="Center" Margin="0,0,8,0" />
       <TextBox x:Name="FindBox" Padding="4" TextChanged="OnFindChanged" PreviewKeyDown="OnFindKey" ToolTip="Ctrl+F. Enter finds the next match, Shift+Enter the previous one" AutomationProperties.Name="Find in text" />
@@ -16,12 +16,12 @@
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,6,6">
       <CheckBox x:Name="ChangesBox" Content="Show changes" IsChecked="True" Click="OnChangesClick" VerticalAlignment="Center" ToolTip="Green lines are added, red lines are removed" />
       <StackPanel Orientation="Horizontal" Margin="8,0,0,0" IsEnabled="{Binding IsChecked, ElementName=ChangesBox}">
-        <RadioButton x:Name="CommitButton" Content="Since last commit" Style="{StaticResource ToolToggle}" Click="OnBaselineClick" ToolTip="Compare the current text, with unsaved changes, with the last commit" ToolTipService.ShowOnDisabled="True" />
         <RadioButton x:Name="SaveButton" Content="Since last save" Style="{StaticResource ToolToggle}" Click="OnBaselineClick" ToolTip="What the last save of the view has changed, and the unsaved changes" />
+        <RadioButton x:Name="CommitButton" Content="Since last commit" Style="{StaticResource ToolToggle}" Click="OnBaselineClick" ToolTip="Compare the current text, with unsaved changes, with the last commit" ToolTipService.ShowOnDisabled="True" />
       </StackPanel>
       <TextBlock x:Name="Summary" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="64" />
-      <Button x:Name="PreviousButton" Content="↑" Click="OnPreviousChange" ToolTip="Previous change" AutomationProperties.Name="Previous change" Padding="8,4" Margin="4,0,0,0" />
-      <Button x:Name="NextButton" Content="↓" Click="OnNextChange" ToolTip="Next change" AutomationProperties.Name="Next change" Padding="8,4" Margin="4,0,0,0" />
+      <Button x:Name="PreviousButton" Click="OnPreviousChange" Style="{StaticResource ToolButton}" ToolTip="Previous change" AutomationProperties.Name="Previous change"><Path Style="{StaticResource ToolIcon}" Data="M8,13 V3 M4,7 L8,3 L12,7" /></Button>
+      <Button x:Name="NextButton" Click="OnNextChange" Style="{StaticResource ToolButton}" ToolTip="Next change" AutomationProperties.Name="Next change"><Path Style="{StaticResource ToolIcon}" Data="M8,3 V13 M4,9 L8,13 L12,9" /></Button>
     </StackPanel>
     <avalon:TextEditor x:Name="Box" IsReadOnly="True" Background="White" FontFamily="Consolas" FontSize="13" BorderThickness="0,1,0,0" BorderBrush="#E3E6EA"
                        HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Text" />

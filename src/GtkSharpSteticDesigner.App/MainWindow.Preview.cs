@@ -43,8 +43,8 @@ namespace GtkSharpSteticDesigner.App
 
 			public PreviewCommand(MainWindow window) => this.window = window;
 
-			public event System.EventHandler CanExecuteChanged { add { } remove { } }
-			public bool CanExecute(object parameter) => true;
+			public event System.EventHandler CanExecuteChanged { add => CommandManager.RequerySuggested += value; remove => CommandManager.RequerySuggested -= value; }
+			public bool CanExecute(object parameter) => window.model.CurrentView != null;
 			public async void Execute(object parameter) => await window.model.PreviewAsync(PreviewSets.Usual);
 		}
 	}
