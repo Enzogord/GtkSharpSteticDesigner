@@ -59,7 +59,7 @@ namespace GtkSharpSteticDesigner.App
 			model.SetCompareWithCommit(this.settings.CompareWithCommit);
 			foreach(var tab in new[] { MarkupTab, CodeTab })
 				tab.BaselineChosen += commit => {
-					ChangeSettings(() => settings.SetCompareWithCommit(commit));
+					ChangeSettings(() => this.settings.SetCompareWithCommit(commit));
 					model.SetCompareWithCommit(commit);
 				};
 			// Nothing is open yet, so nothing is drawn here
