@@ -54,6 +54,7 @@ namespace GtkSharpSteticDesigner.Tests
 			Assert.That(At(answer, "result/protocolVersion"), Is.EqualTo("2025-06-18"));
 			Assert.That(At(answer, "result/capabilities/tools"), Is.Not.Null);
 			Assert.That(At(answer, "result/serverInfo/name"), Is.EqualTo("gtksharp-stetic-designer"));
+			Assert.That(At(answer, "result/serverInfo/version"), Is.EqualTo("0.1-beta"));
 			Assert.That(At(Ask("{'jsonrpc':'2.0','id':'x','method':'initialize','params':{'protocolVersion':'1999-01-01'}}"), "result/protocolVersion"), Is.EqualTo("2025-11-25"));
 			Assert.That(Raw("{'jsonrpc':'2.0','method':'notifications/initialized'}"), Is.Null);
 			Assert.That(Raw("{'jsonrpc':'2.0','id':2,'method':'ping'}"), Is.EqualTo("{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{}}"));

@@ -580,7 +580,7 @@ namespace GtkSharpSteticDesigner.Tests
 				Assert.That(Open(nested), Does.StartWith("The project has no Stetic views"));
 				Assert.That(Open(AppProject), Is.EqualTo(AppProject));
 				Assert.That(opened.IsSolution, Is.False);
-				Assert.That(window.Title, Does.Contain("App.csproj"));
+				Assert.That(window.Title, Does.Contain("App.csproj").And.EndsWith("- GtkSharpSteticDesigner Beta"));
 				Assert.That(Open(Solution), Is.EqualTo(Solution));
 				Assert.That(Open(Path.GetDirectoryName(plain)), Does.StartWith("There are no Stetic views"));
 				Assert.That(opened.OpenedFile, Is.EqualTo(Solution), "the solution stays open");

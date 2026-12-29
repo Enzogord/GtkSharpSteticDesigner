@@ -37,6 +37,7 @@ namespace GtkSharpSteticDesigner.App
 		{
 			this.settings = settings ?? new UserSettings();
 			InitializeComponent();
+			Title = ProductVersion.Current.Title;
 			SetUpPreview();
 			// The menu and the toolbar are always about the view, not about the text of the focused field
 			SaveButton.CommandTarget = SaveAllButton.CommandTarget = SaveAllItem.CommandTarget = this;
@@ -220,7 +221,7 @@ namespace GtkSharpSteticDesigner.App
 						UpdateCodeButton.IsEnabled = updates > 0;
 						break;
 					case nameof(DesignerModel.IsModified):
-						Title = (model.IsModified ? "● " : "") + (model.OpenedFile == null ? "" : model.OpenedFile + " - ") + "GtkSharpSteticDesigner";
+						Title = (model.IsModified ? "● " : "") + (model.OpenedFile == null ? "" : model.OpenedFile + " - ") + ProductVersion.Current.Title;
 						CommandManager.InvalidateRequerySuggested();
 						ShowText();
 						break;

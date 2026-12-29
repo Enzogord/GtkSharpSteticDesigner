@@ -4,7 +4,10 @@
     <LangVersion>8.0</LangVersion>
     <Nullable>disable</Nullable>
     <Deterministic>true</Deterministic>
-    <Version>0.1</Version>
+    <!-- Every program and library gets it. Without the suffix the designer stops calling itself Beta -->
+    <VersionPrefix>0.1</VersionPrefix>
+    <VersionSuffix>beta</VersionSuffix>
+    <Product>GtkSharpSteticDesigner</Product>
     <!-- The version is shown to the user without the hash of the commit -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

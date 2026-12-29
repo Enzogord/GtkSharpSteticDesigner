@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -25,6 +26,25 @@ namespace GtkSharpSteticDesigner.Tests
 			Assert.That(packages, Is.SubsetOf(AboutWindow.All.Select(c => c.Name)));
 		}
 
+		/// <summary>Explorer shows it in the properties of the file.</summary>
+		[TestCase("GtkSharpSteticDesigner.exe")]
+		[TestCase("GtkSharpSteticDesigner.Core.dll")]
+		[TestCase("stetic.exe")]
+		[TestCase("stetic-mcp.exe")]
+		public void FilesAreMarkedAsBeta(string file) =>
+			Assert.That(FileVersionInfo.GetVersionInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, file)).ProductVersion, Is.EqualTo("0.1-beta"));
+
+		[TestCase("0.1-beta", "0.1 Beta", true)]
+		[TestCase("0.2-beta.3", "0.2 Beta 3", true)]
+		[TestCase("1.0", "1.0", false)]
+		public void VersionIsWrittenForPeople(string version, string text, bool isBeta)
+		{
+			var shown = new ProductVersion(version);
+			Assert.That(shown.Text, Is.EqualTo(text));
+			Assert.That(shown.IsBeta, Is.EqualTo(isBeta));
+			Assert.That(shown.Title, Is.EqualTo("GtkSharpSteticDesigner" + (isBeta ? " Beta" : "")));
+		}
+
 		[Test, Apartment(ApartmentState.STA)]
 		public void WindowShowsVersionsAndOpensLicenses()
 		{
@@ -33,7 +53,8 @@ namespace GtkSharpSteticDesigner.Tests
 			try {
 				WindowPicture.Wait(Task.Delay(300));
 				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "about.png"));
-				Assert.That(window.VersionText.Text, Is.EqualTo("Version 0.1"));
+				Assert.That(window.VersionText.Text, Is.EqualTo("Version 0.1 Beta"));
+				Assert.That(window.BetaText.IsVisible, Is.True);
 				Assert.That(window.GtkText.Text, Does.Contain("2.12"));
 				string opened = null;
 				window.OpenFolder = f => opened = f;
