@@ -203,9 +203,12 @@ namespace GtkSharpSteticDesigner.Core
 				if(disposed)
 					return "";
 				try {
-					var current = process = Process.Start(new ProcessStartInfo(executable) {
+					var start = new ProcessStartInfo(executable) {
 						UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true
-					});
+					};
+					// This process shows a real window, so it keeps the screen scale of GTK
+					start.EnvironmentVariables["STETIC_PREVIEW_WINDOW"] = "1";
+					var current = process = Process.Start(start);
 					current.ErrorDataReceived += (s, e) => { };
 					current.BeginErrorReadLine();
 					var work = Task.Run(() => {

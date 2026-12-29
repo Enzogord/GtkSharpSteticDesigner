@@ -14,6 +14,12 @@ namespace GtkSharpSteticDesigner.Render
 		[STAThread]
 		public static int Main()
 		{
+			// GTK# scales windows by whole numbers on screens with a scale above 100%. Its offscreen windows are then
+			// painted at the screen scale in a buffer of unscaled size, so pictures come out broken. The designer shows
+			// pictures in their own layout pixels, so scaling is off for the rendering process. The preview window is
+			// painted on the screen, where scaling works, so it keeps it.
+			if(Environment.GetEnvironmentVariable("STETIC_PREVIEW_WINDOW") != "1" && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GDK_SCALE")))
+				Environment.SetEnvironmentVariable("GDK_SCALE", "1");
 			if(!AppDomain.CurrentDomain.IsDefaultAppDomain())
 				return Serve();
 			// Shadow copy: the project libraries are not locked, so the project can be rebuilt while the designer is open
