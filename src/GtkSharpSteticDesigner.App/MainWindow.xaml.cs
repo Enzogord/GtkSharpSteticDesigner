@@ -57,11 +57,13 @@ namespace GtkSharpSteticDesigner.App
 			EmptyBox.IsChecked = this.settings.ShowEmpty;
 			NamespaceBox.IsChecked = this.settings.ShowNamespaces;
 			model.SetCompareWithCommit(this.settings.CompareWithCommit);
-			foreach(var tab in new[] { MarkupTab, CodeTab })
+			foreach(var tab in new[] { MarkupTab, CodeTab }) {
+				tab.ChangesSwitched += ShowText;
 				tab.BaselineChosen += commit => {
 					ChangeSettings(() => this.settings.SetCompareWithCommit(commit));
 					model.SetCompareWithCommit(commit);
 				};
+			}
 			// Nothing is open yet, so nothing is drawn here
 			model.SetShowHiddenAsync(this.settings.ShowHidden);
 			model.SetShowEmptyAsync(this.settings.ShowEmpty);
@@ -364,7 +366,7 @@ namespace GtkSharpSteticDesigner.App
 				return;
 			bool isCode = tab == 2;
 			var view = isCode ? CodeTab : MarkupTab;
-			string text = isCode ? model.CodeText : model.MarkupText;
+			string text = !view.ShowsChanges ? isCode ? model.CodeText : model.MarkupText : isCode ? model.ShownCodeText : model.ShownMarkupText;
 			view.FirstLine = isCode ? 1 : model.MarkupLine;
 			view.ShowBaseline(model.CompareWithCommit, isCode ? model.HasCommittedCode : model.HasCommittedMarkup);
 			bool changed = isCode ? view.Show(text, model.BaselineCodeText, DesignerModel.CodeLineKey) : view.Show(text, model.BaselineMarkupText);

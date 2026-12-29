@@ -11,7 +11,7 @@ namespace GtkSharpSteticDesigner.Tests
 	public partial class SolutionTests
 	{
 		/// <summary>The lines marked on the Stetic and Code tabs.</summary>
-		private string[] MarkedChanges(bool isCode) => LineDiff.Compare(isCode ? model.BaselineCodeText : model.BaselineMarkupText, isCode ? model.CodeText : model.MarkupText, isCode ? DesignerModel.CodeLineKey : (Func<string, string>)null)
+		private string[] MarkedChanges(bool isCode) => LineDiff.Compare(isCode ? model.BaselineCodeText : model.BaselineMarkupText, isCode ? model.ShownCodeText : model.ShownMarkupText, isCode ? DesignerModel.CodeLineKey : (Func<string, string>)null)
 			.Where(l => l.Change != LineChange.Same).Select(l => (l.Change == LineChange.Added ? "+" : "-") + l.Text.Trim()).ToArray();
 
 		private async Task SetCaptionAsync(string text) => Assert.That(await model.EditAsync(e => {
@@ -23,7 +23,7 @@ namespace GtkSharpSteticDesigner.Tests
 		private static string[] CodeOf(string before, string after) => new[] { $"-this.label1.LabelProp = \"{before}\";", $"+this.label1.LabelProp = \"{after}\";" };
 
 		[Test]
-		public async Task ChangesSinceTheLastSaveAreOnlyUnsavedAndSinceTheLastCommitAll()
+		public async Task UnsavedAndSavedChangesAreShownApart()
 		{
 			await CommitGeneratedCodeAsync();
 			await model.OpenAsync(Solution);
@@ -40,7 +40,8 @@ namespace GtkSharpSteticDesigner.Tests
 
 			await SetCaptionAsync("Changed text");
 			Check(false, MarkupOf("Third", "Changed text"), CodeOf("Third", "Changed text"));
-			Check(true, MarkupOf("Third", "Changed text"), CodeOf("Third", "Changed text"));
+			Check(true, nothing, nothing);
+			Assert.That(model.ShownMarkupText + model.ShownCodeText, Does.Not.Contain("Changed text"), "the text is that of the files");
 
 			Assert.That(await model.SaveAsync(), model.Error);
 			Check(false, nothing, nothing);
@@ -48,11 +49,12 @@ namespace GtkSharpSteticDesigner.Tests
 
 			await SetCaptionAsync("Unsaved");
 			Check(false, MarkupOf("Changed text", "Unsaved"), CodeOf("Changed text", "Unsaved"));
-			Check(true, MarkupOf("Third", "Unsaved"), CodeOf("Third", "Unsaved"));
+			Check(true, MarkupOf("Third", "Changed text"), CodeOf("Third", "Changed text"));
 
 			Git(temp.Root, "commit -q -a -m Next");
 			await model.PollAsync();
-			Check(true, MarkupOf("Changed text", "Unsaved"), CodeOf("Changed text", "Unsaved"));
+			Check(true, nothing, nothing);
+			Check(false, MarkupOf("Changed text", "Unsaved"), CodeOf("Changed text", "Unsaved"));
 		}
 
 		[Test]
@@ -72,10 +74,9 @@ namespace GtkSharpSteticDesigner.Tests
 			}
 
 			// Outdated code
-			File.WriteAllText(file, code.Replace("\"Third\"", "\"Old\""));
+			File.WriteAllText(file, File.ReadAllText(file).Replace("\"Third\"", "\"Old\""));
 			await model.PollAsync();
-			await model.ShowAsync("App.Other");
-			await model.ShowAsync("App.Third");
+			Assert.That(MarkedChanges(true), Is.EqualTo(CodeOf("Third", "Old")), "the file on disk has changed");
 			model.SetCompareWithCommit(false);
 			Assert.That(MarkedChanges(true), Is.Empty, "the user has not edited the view");
 			Assert.That(model.CanUpdateCurrent);
@@ -85,7 +86,7 @@ namespace GtkSharpSteticDesigner.Tests
 			Git(temp.Root, "commit -q -a -m Old");
 			await model.PollAsync();
 			model.SetCompareWithCommit(true);
-			Assert.That(MarkedChanges(true), Is.EqualTo(CodeOf("Old", "Unsaved")));
+			Assert.That(MarkedChanges(true), Is.Empty, "the edit is not saved");
 		}
 
 		[Test]

@@ -122,6 +122,23 @@ namespace GtkSharpSteticDesigner.Tests
 				((ISelectionItemProvider)new RadioButtonAutomationPeer(view.CommitButton)).Select();
 				view.CommitButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 				Assert.That(opened.CompareWithCommit);
+				Assert.That(new[] { view.SaveButton.Content, view.CommitButton.Content }, Is.EqualTo(new[] { "Unsaved changes", "Saved changes" }));
+				WindowPicture.Wait(opened.EditAsync(e => {
+					e.SetProperty("label1", "LabelProp", "Edited");
+					return null;
+				}));
+				Pause();
+				Assert.That(view.Text, Does.Not.Contain("Edited"), "saved changes are those of the files");
+				Assert.That(view.Summary.Text, Is.EqualTo("No changes"));
+				void ShowChanges(bool on)
+				{
+					view.ChangesBox.IsChecked = on;
+					view.ChangesBox.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+				}
+				ShowChanges(false);
+				Assert.That(view.Text, Does.Contain("Edited"), "without changes the current text is shown");
+				ShowChanges(true);
+				Assert.That(view.Text, Does.Not.Contain("Edited"));
 			}, new UserSettings(file));
 			Assert.That(new UserSettings(file).CompareWithCommit, "the next window starts with the last choice");
 		}
