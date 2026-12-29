@@ -54,7 +54,7 @@ A solution opens all its projects that have `gui.stetic`:
 - F12, or a double click on a control in the picture or in the tree, opens the view of that control, also from another project. Alt+Left returns
 - Libraries are found through the project references, and the last build of each one is used, so outdated paths in `gui.stetic` do not matter. The file itself is not changed
 - A library view that differs from the built library is drawn from its current markup, so an edit is visible at once wherever the control is used. What the control adds in its own code is not visible until the library is built
-- Ctrl+S saves all changed projects, dependencies first. Nothing is written if one of them has a conflict or an error. Submodules have to be committed separately
+- Ctrl+S saves the open view, and the changes of the others stay unsaved. "Save all" (Ctrl+Shift+S) saves all changed views of all projects, dependencies first. Nothing is written if one of the projects to save has a conflict or an error. Submodules have to be committed separately
 - A new property or a new control class is known only after the library is built
 
 Editing:
@@ -77,7 +77,7 @@ Editing:
 - Empty slots of boxes, tables and other containers are hatched and shown in the tree. Controls can be dropped, pasted or added into them with a double click. A deleted or moved element leaves an empty slot, Del on the slot removes it, and the last slot is removed together with its container, as in MonoDevelop. In a box a slot, and in a notebook a page, is added from the context menu. The running program has no such slots, so clear "Show empty slots" to see the exact layout
 - In a property field Enter applies the value, Shift+Enter inserts a line break, Esc restores the previous value, ✕ returns the value of a new control or removes the property from the markup
 - Ctrl+Z, Ctrl+Y, Ctrl+X, Ctrl+C, Ctrl+V, Del
-- Ctrl+S writes `gui.stetic` and the code of the changed views only
+- Saving writes `gui.stetic` and the code of the saved views only, and `generated.cs` if it has changed
 
 The code is always generated from the markup, and manual edits in it are replaced. If `gui.stetic` has changed on disk, changes of other views are merged with yours, and for the same view you choose which version to keep.
 

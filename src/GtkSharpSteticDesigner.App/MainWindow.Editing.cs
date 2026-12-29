@@ -21,7 +21,10 @@ namespace GtkSharpSteticDesigner.App
 
 		#region Commands
 
-		private void CanSave(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.IsModified == true;
+		public static readonly RoutedUICommand SaveAllCommand = new RoutedUICommand("Save all", "SaveAll", typeof(MainWindow), new InputGestureCollection { new KeyGesture(Key.S, ModifierKeys.Control | ModifierKeys.Shift) });
+
+		private void CanSave(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CurrentItem?.IsModified == true;
+		private void CanSaveAll(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.IsModified == true;
 		private void CanUndo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanUndo == true;
 		private void CanRedo(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanRedo == true;
 		private void CanEdit(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = model?.CanEditSelected == true && !IsReadingText;
@@ -33,19 +36,27 @@ namespace GtkSharpSteticDesigner.App
 		private async void OnSave(object sender, ExecutedRoutedEventArgs e)
 		{
 			CommitInput();
+			if(model.CurrentItem is ViewItem view)
+				await SaveAsync(view);
+		}
+
+		private async void OnSaveAll(object sender, ExecutedRoutedEventArgs e)
+		{
+			CommitInput();
 			await SaveAsync();
 		}
 
-		internal async Task<bool> SaveAsync()
+		/// <summary>Saves one view, or all if none is given.</summary>
+		internal async Task<bool> SaveAsync(ViewItem view = null)
 		{
-			var losses = await model.FindLossesOnSaveAsync();
+			var losses = await model.FindLossesOnSaveAsync(view);
 			if(losses.Count > 0 && new CodeUpdateDialog(losses, CodeQuestion.Save) { Owner = this }.ShowDialog() != true)
 				return false;
-			var renamed = await model.FindRenamedMembersAsync();
+			var renamed = await model.FindRenamedMembersAsync(view);
 			if(renamed.Count == 0)
-				return await model.SaveAsync();
+				return await model.SaveAsync(view: view);
 			var dialog = new RenameDialog(model, renamed) { Owner = this };
-			return ShowRename(dialog) == true && await model.SaveAsync(dialog.Accepted);
+			return ShowRename(dialog) == true && await model.SaveAsync(dialog.Accepted, view);
 		}
 
 		private async void OnUndo(object sender, ExecutedRoutedEventArgs e)

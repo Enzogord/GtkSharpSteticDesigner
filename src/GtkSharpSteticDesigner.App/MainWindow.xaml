@@ -212,6 +212,7 @@
     <CommandBinding Command="New" CanExecute="CanRefresh" Executed="OnNewView" />
     <CommandBinding Command="Find" Executed="OnFind" />
     <CommandBinding Command="Save" CanExecute="CanSave" Executed="OnSave" />
+    <CommandBinding Command="{x:Static local:MainWindow.SaveAllCommand}" CanExecute="CanSaveAll" Executed="OnSaveAll" />
     <CommandBinding Command="Undo" CanExecute="CanUndo" Executed="OnUndo" />
     <CommandBinding Command="Redo" CanExecute="CanRedo" Executed="OnRedo" />
     <CommandBinding Command="Delete" CanExecute="CanDelete" Executed="OnDelete" />
@@ -226,7 +227,8 @@
       <MenuItem Header="_File">
         <MenuItem Command="New" Header="_New view..." InputGestureText="Ctrl+N" ToolTip="Create a widget, a dialog or a window in an opened project" />
         <MenuItem Command="Open" Header="_Open..." InputGestureText="Ctrl+O" ToolTip="A solution or a project. You can also drop it or a project folder on the window" />
-        <MenuItem Command="Save" Header="_Save" InputGestureText="Ctrl+S" ToolTip="Write the markup and the code of the changed views of all projects" />
+        <MenuItem Command="Save" Header="_Save" InputGestureText="Ctrl+S" ToolTip="Write the markup and the code of the open view" />
+        <MenuItem x:Name="SaveAllItem" Command="{x:Static local:MainWindow.SaveAllCommand}" Header="Save _all" InputGestureText="Ctrl+Shift+S" ToolTip="Write the markup and the code of the changed views of all projects" />
         <MenuItem Command="Refresh" Header="_Reload project" InputGestureText="F5" ToolTip="Re-read the markup, and the libraries after building the project" />
         <Separator />
         <MenuItem x:Name="ExitItem" Header="E_xit" InputGestureText="Alt+F4" Click="OnExit" />
@@ -246,8 +248,11 @@
       </MenuItem>
     </Menu>
     <DockPanel x:Name="Toolbar" DockPanel.Dock="Top" Margin="8,2,8,6" LastChildFill="False" Visibility="Collapsed">
-      <Button x:Name="SaveButton" Command="Save" Style="{StaticResource ToolButton}" ToolTip="Save the changed views of all projects (Ctrl+S)" AutomationProperties.Name="Save">
+      <Button x:Name="SaveButton" Command="Save" Style="{StaticResource ToolButton}" ToolTip="Save the open view (Ctrl+S)" AutomationProperties.Name="Save">
         <Path Style="{StaticResource ToolIcon}" Data="M2.5,2.5 H11 L13.5,5 V13.5 H2.5 Z M5,2.5 V6 H10 V2.5 M4.5,13.5 V9 H11.5 V13.5" />
+      </Button>
+      <Button x:Name="SaveAllButton" Command="{x:Static local:MainWindow.SaveAllCommand}" Style="{StaticResource ToolButton}" ToolTip="Save all changed views of all projects (Ctrl+Shift+S)" AutomationProperties.Name="Save all">
+        <Path Style="{StaticResource ToolIcon}" Data="M1.5,4.5 H8.5 L10.5,6.5 V14.5 H1.5 Z M3.5,4.5 V7.5 H7.5 V4.5 M3.5,14.5 V11 H8.5 V14.5 M4.5,2 H11 L13.5,4.5 V12" />
       </Button>
       <Border Width="1" Background="#D5D9DE" Margin="4,3,6,3" />
       <Button x:Name="UndoButton" Command="Undo" Style="{StaticResource ToolButton}" ToolTip="Undo (Ctrl+Z)" AutomationProperties.Name="Undo">

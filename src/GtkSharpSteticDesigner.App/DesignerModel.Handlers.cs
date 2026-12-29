@@ -26,9 +26,9 @@ namespace GtkSharpSteticDesigner.App
 		}
 
 		/// <summary>Adds the methods for the signals connected since the last save and tells about the disconnected ones.</summary>
-		private async Task WriteHandlersAsync(OpenedProject opened, TypeCatalog types, Stack<Action> undo, List<string> notices)
+		private async Task WriteHandlersAsync(OpenedProject opened, IEnumerable<string> views, TypeCatalog types, Stack<Action> undo, List<string> notices)
 		{
-			foreach(var id in opened.Modified.ToList()) {
+			foreach(var id in views) {
 				var view = opened.Document.FindView(id);
 				if(view == null)
 					continue;

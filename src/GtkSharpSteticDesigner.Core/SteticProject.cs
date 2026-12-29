@@ -83,10 +83,10 @@ namespace GtkSharpSteticDesigner.Core
 		}
 
 		/// <summary>Adds the libraries of the controls in the changed views that the file does not list yet.</summary>
-		public static void ListUsedLibraries(string file, SteticDocument document, TypeCatalog catalog)
+		public static void ListUsedLibraries(string file, SteticDocument document, TypeCatalog catalog, string only = null)
 		{
 			var listed = new HashSet<string>(ListedLibraries(file, document).Select(Path.GetFileName), StringComparer.OrdinalIgnoreCase);
-			foreach(var type in document.Views.Where(v => v.IsModified).SelectMany(v => Markup.Widgets(v.Element)).Select(w => w.Class()).Distinct().ToList()) {
+			foreach(var type in document.Views.Where(v => v.IsModified && (only == null || v.Id == only)).SelectMany(v => Markup.Widgets(v.Element)).Select(w => w.Class()).Distinct().ToList()) {
 				string library = catalog.LibraryFile(type);
 				if(library != null && listed.Add(Path.GetFileName(library)))
 					document.AddLibrary(Uri.UnescapeDataString(new Uri(file).MakeRelativeUri(new Uri(library)).ToString()));

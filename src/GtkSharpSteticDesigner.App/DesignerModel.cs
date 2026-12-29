@@ -1791,14 +1791,14 @@ namespace GtkSharpSteticDesigner.App
 		/// Handlers and elements that saving would remove from the code although the edits have nothing to do with them:
 		/// they were missing in the markup before.
 		/// </summary>
-		public async Task<IReadOnlyList<CodeUpdate>> FindLossesOnSaveAsync()
+		public async Task<IReadOnlyList<CodeUpdate>> FindLossesOnSaveAsync(ViewItem view = null)
 		{
 			var result = new List<CodeUpdate>();
-			foreach(var opened in projects.Where(p => p.Modified.Count > 0).ToList()) {
+			foreach(var opened in projects.Where(p => p.Modified.Any(id => IsSaved(p, id, view))).ToList()) {
 				try {
 					var types = (await ToolsAsync(opened)).Catalog;
 					var saved = SteticDocument.Parse(opened.Document.SavedBytes());
-					foreach(var id in opened.Modified) {
+					foreach(var id in opened.Modified.Where(id => IsSaved(opened, id, view))) {
 						SteticView before = saved.FindView(id), now = opened.Document.FindView(id);
 						if(before == null || now == null || !File.Exists(CodeFile(opened, id)))
 							continue;
@@ -2280,15 +2280,15 @@ namespace GtkSharpSteticDesigner.App
 
 		/// <summary>
 		/// Writes the markup and the code of the changed views. The code is always regenerated from the markup. New names of elements are also written
-		/// into the code of the user if the found changes are given.
+		/// into the code of the user if the found changes are given. If a view is given, only this one is written and the others stay unsaved.
 		/// </summary>
-		public async Task<bool> SaveAsync(IReadOnlyList<MemberChanges> renames = null)
+		public async Task<bool> SaveAsync(IReadOnlyList<MemberChanges> renames = null, ViewItem view = null)
 		{
 			saving++;
 			try {
 				await writing.WaitAsync();
 				try {
-					return await SaveAllAsync(renames ?? new MemberChanges[0]);
+					return await WriteAsync(renames ?? new MemberChanges[0], view);
 				} finally {
 					writing.Release();
 				}
@@ -2297,12 +2297,15 @@ namespace GtkSharpSteticDesigner.App
 			}
 		}
 
-		private async Task<bool> SaveAllAsync(IReadOnlyList<MemberChanges> renames)
+		/// <summary>Without a chosen view all are saved.</summary>
+		private static bool IsSaved(OpenedProject opened, string id, ViewItem chosen) => chosen == null || opened == chosen.Project && id == chosen.Id;
+
+		private async Task<bool> WriteAsync(IReadOnlyList<MemberChanges> renames, ViewItem chosen)
 		{
-			if(!IsModified)
-				return true;
 			// The files may have changed before the notification arrives
-			var changed = projects.Where(p => p.Modified.Count > 0).ToList();
+			var changed = projects.Where(p => p.Modified.Any(id => IsSaved(p, id, chosen))).ToList();
+			if(changed.Count == 0)
+				return true;
 			foreach(var opened in changed)
 				if(!await ReloadAsync(opened))
 					return false;
@@ -2313,9 +2316,11 @@ namespace GtkSharpSteticDesigner.App
 				foreach(var opened in changed) {
 					var types = (await ToolsAsync(opened)).Catalog;
 					opened.UpdateModified();
-					var checks = opened.Modified.Where(id => opened.Document.FindView(id) != null)
+					var checks = opened.Modified.Where(id => IsSaved(opened, id, chosen) && opened.Document.FindView(id) != null)
 						.Select(id => SteticProject.Compare(id, CodeFile(opened, id), ViewCodeGenerator.Generate(opened.Document.FindView(id).Element, types).Code)).ToList();
-					string shared = SharedCodeGenerator.Generate(opened.Document, types.Settings);
+					// The shared file depends on all views, and the unsaved ones must not get into it
+					var written = chosen == null ? opened.Document : SteticDocument.Parse(opened.Document.ToBytes(chosen.Id));
+					string shared = SharedCodeGenerator.Generate(written, types.Settings);
 					var sharedCheck = SteticProject.Compare(SteticProject.SharedFile, CodeFile(opened, Path.GetFileNameWithoutExtension(SteticProject.SharedFile)), shared);
 					// The shared file may have differed before, and that has nothing to do with these edits
 					if(sharedCheck.State == CodeState.Missing || opened.PendingCode.Count > 0 || SharedCodeGenerator.Generate(SteticDocument.Parse(opened.Document.SavedBytes()), types.Settings) != shared)
@@ -2334,18 +2339,19 @@ namespace GtkSharpSteticDesigner.App
 					undo.Push(rename.Changes.Write());
 				var notices = new List<string>();
 				foreach(var item in ready)
-					await WriteHandlersAsync(item.Item1, item.Item1.Ready.Catalog, undo, notices);
+					await WriteHandlersAsync(item.Item1, item.Item1.Modified.Where(id => IsSaved(item.Item1, id, chosen)).ToList(), item.Item1.Ready.Catalog, undo, notices);
 				SetNotice(notices);
 				foreach(var item in ready) {
 					var opened = item.Item1;
 					if(opened.Ready != null)
-						SteticProject.ListUsedLibraries(opened.SteticFile, opened.Document, opened.Ready.Catalog);
-					opened.Document.Save(opened.SteticFile);
-					foreach(var id in opened.Modified.Where(opened.Editors.ContainsKey))
+						SteticProject.ListUsedLibraries(opened.SteticFile, opened.Document, opened.Ready.Catalog, chosen?.Id);
+					opened.Document.Save(opened.SteticFile, chosen?.Id);
+					foreach(var id in opened.Modified.Where(id => IsSaved(opened, id, chosen) && opened.Editors.ContainsKey(id)))
 						opened.Editors[id].MarkSaved();
 					// From now on the new names are in the markup
 					undo.Clear();
-					opened.PendingCode.Clear();
+					if(chosen == null)
+						opened.PendingCode.Clear();
 					opened.PendingCode.UnionWith(item.Item2.Select(c => c.Id));
 					foreach(var check in item.Item2) {
 						if(opened.Accepted != null && opened.Document.FindView(check.Id) != null)

@@ -1056,7 +1056,7 @@ namespace GtkSharpSteticDesigner.Tests
 					WindowPicture.Wait(Task.Delay(700));
 				}
 				// The items of a closed menu are not updated, so their commands are asked
-				string Enabled() => string.Join(" ", new[] { "_New view...", "_Open...", "_Save", "_Reload project", "E_xit", "_Undo", "_Redo" }.Where(h =>
+				string Enabled() => string.Join(" ", new[] { "_New view...", "_Open...", "_Save", "Save _all", "_Reload project", "E_xit", "_Undo", "_Redo" }.Where(h =>
 					!(Item(h).Command is System.Windows.Input.RoutedCommand command) || command.CanExecute(null, Item(h).CommandTarget ?? window)));
 				string Text() => opened.Details.Single(r => r.Name == "LabelProp").Value;
 
@@ -1068,10 +1068,10 @@ namespace GtkSharpSteticDesigner.Tests
 				WindowPicture.Wait(Task.Delay(300));
 				Assert.That(Enabled(), Is.EqualTo("_New view... _Open... _Reload project E_xit"));
 				Assert.That(window.SaveButton.IsEnabled, Is.False, "nothing to save");
-				Assert.That(window.Toolbar.Children.OfType<System.Windows.Controls.Button>().Take(3), Is.EqualTo(new[] { window.SaveButton, window.UndoButton, window.RedoButton }));
+				Assert.That(window.Toolbar.Children.OfType<System.Windows.Controls.Button>().Take(4), Is.EqualTo(new[] { window.SaveButton, window.SaveAllButton, window.UndoButton, window.RedoButton }));
 				WindowPicture.Wait(opened.CommitAsync(opened.Details.Single(r => r.Name == "LabelProp"), "First"));
 				WindowPicture.Wait(Task.Delay(300));
-				Assert.That(Enabled(), Is.EqualTo("_New view... _Open... _Save _Reload project E_xit _Undo"));
+				Assert.That(Enabled(), Is.EqualTo("_New view... _Open... _Save Save _all _Reload project E_xit _Undo"));
 
 				// The text that is still being typed is applied first, and undo takes back exactly it
 				var field = AllVisuals(window.DetailGrid).OfType<System.Windows.Controls.TextBox>().Single(b => b.DataContext is DetailRow row && row.Name == "LabelProp");

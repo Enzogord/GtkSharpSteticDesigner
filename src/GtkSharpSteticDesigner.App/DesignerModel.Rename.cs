@@ -144,10 +144,10 @@ namespace GtkSharpSteticDesigner.App
 		private IEnumerable<MemberChanges> RenamedMembers => projects.SelectMany(p => p.Modified.Where(id => p.Editors.ContainsKey(id) && p.Document.FindView(id) != null)
 			.Select(id => new MemberChanges { Project = p, Id = id, Members = p.Editors[id].RenamedMembers })).Where(m => m.Members.Count > 0);
 
-		/// <summary>Views with new names of elements that the code written by hand uses.</summary>
-		public async Task<IReadOnlyList<MemberChanges>> FindRenamedMembersAsync()
+		/// <summary>Views with new names of elements that the code written by hand uses: among all of them, or only the given one.</summary>
+		public async Task<IReadOnlyList<MemberChanges>> FindRenamedMembersAsync(ViewItem view = null)
 		{
-			var all = RenamedMembers.ToList();
+			var all = RenamedMembers.Where(m => IsSaved(m.Project, m.Id, view)).ToList();
 			var used = await Task.Run(() => all.AsParallel().AsOrdered().Where(m => {
 				try {
 					return MemberRename.IsUsed(m.Project.SteticFile, m.Id, m.Members.Select(n => n.Key));

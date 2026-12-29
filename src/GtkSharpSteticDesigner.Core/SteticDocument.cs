@@ -154,9 +154,10 @@ namespace GtkSharpSteticDesigner.Core
 			return hasBom ? new byte[] { 0xEF, 0xBB, 0xBF }.Concat(body).ToArray() : body;
 		}
 
-		public byte[] ToBytes()
+		/// <summary>The contents of the file with the unsaved edits of all views, or of one of them.</summary>
+		public byte[] ToBytes(string only = null)
 		{
-			var body = new UTF8Encoding(false).GetBytes(BuildText(false));
+			var body = new UTF8Encoding(false).GetBytes(BuildText(false, only));
 			return hasBom ? new byte[] { 0xEF, 0xBB, 0xBF }.Concat(body).ToArray() : body;
 		}
 
@@ -176,20 +177,22 @@ namespace GtkSharpSteticDesigner.Core
 			Markup.Insert(import, library, null);
 		}
 
-		public void Save(string path)
+		/// <summary>Writes the edits of all views, or of one of them. Then the edits of the others stay unsaved.</summary>
+		public void Save(string path, string only = null)
 		{
-			SafeFile.Write(path, ToBytes());
-			text = BuildText(true);
+			SafeFile.Write(path, ToBytes(only));
+			text = BuildText(true, only);
 		}
 
-		private string BuildText(bool commit)
+		private string BuildText(bool commit, string only)
 		{
 			var result = new StringBuilder(text.Length);
 			int position = 0;
 			foreach(var view in views) {
 				result.Append(text, position, view.Start - position);
 				int start = result.Length;
-				if(view.IsModified)
+				bool isWritten = only == null || view.Id == only;
+				if(isWritten && view.IsModified)
 					result.Append(view.Element.OuterXml.Replace("\r\n", "\n").Replace("\n", newLine));
 				else
 					result.Append(text, view.Start, view.Length);
@@ -198,7 +201,8 @@ namespace GtkSharpSteticDesigner.Core
 					view.Start = start;
 					view.FirstLine = 0;
 					view.Length = result.Length - start;
-					view.MarkSaved();
+					if(isWritten)
+						view.MarkSaved();
 				}
 			}
 			result.Append(text, position, text.Length - position);
