@@ -19,6 +19,8 @@ namespace GtkSharpSteticDesigner.App
 			foreach(var file in committedDocuments.Keys.Where(f => !open.Contains(f)).ToList())
 				committedDocuments.Remove(file);
 			committedView = committedMarkup = committedCode = null;
+			foreach(var key in beforeSave.Keys.Where(k => !open.Contains(k.Item1)).ToList())
+				beforeSave.Remove(key);
 			pendingLibraries = pendingLibraries.Where(p => projects.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value);
 			changedFiles.RemoveAll(c => !projects.Contains(c.Item1));
 			ReleaseMemory();

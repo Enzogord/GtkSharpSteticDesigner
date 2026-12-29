@@ -1710,7 +1710,9 @@ namespace GtkSharpSteticDesigner.App
 					// The view may have been edited or reloaded while the question was open
 					if(!projects.Contains(opened) || opened.Modified.Contains(update.Id) || !opened.Current.TryGetValue(update.Id, out var entry) || entry != update.Entry)
 						continue;
+					var stored = Stored(opened, update.Id);
 					SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), SteticProject.Compare(update.Id, CodeFile(opened, update.Id), entry.Code));
+					beforeSave[Tuple.Create(opened.SteticFile, update.Id)] = stored;
 					opened.Accepted[update.Id] = entry;
 				}
 				Fail("");
@@ -1805,7 +1807,9 @@ namespace GtkSharpSteticDesigner.App
 						entry = opened.Current[item.Id] = SnapshotEntry.Create(view, (await ToolsAsync(opened)).Catalog);
 					if(entry.Problem.Length > 0)
 						continue;
+					var stored = Stored(opened, item.Id);
 					SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), SteticProject.Compare(item.Id, CodeFile(opened, item.Id), entry.Code));
+					beforeSave[Tuple.Create(opened.SteticFile, item.Id)] = stored;
 					opened.Accepted[item.Id] = entry;
 				}
 				Fail("");
@@ -2248,7 +2252,11 @@ namespace GtkSharpSteticDesigner.App
 				if(!await ReloadAsync(opened))
 					return false;
 			var undo = new Stack<Action>();
+			var earlier = new Dictionary<Tuple<string, string>, Tuple<string, string>>();
 			try {
+				foreach(var opened in changed)
+					foreach(var id in opened.Modified.Where(id => opened.Document.FindView(id) != null))
+						earlier[Tuple.Create(opened.SteticFile, id)] = Stored(opened, id);
 				// All code is generated before the first write: an error in one view will not leave the projects half saved
 				var ready = new List<Tuple<OpenedProject, List<ViewCheck>>>();
 				foreach(var opened in changed) {
@@ -2297,6 +2305,9 @@ namespace GtkSharpSteticDesigner.App
 					}
 				}
 				Error = "";
+				foreach(var pair in earlier)
+					beforeSave[pair.Key] = pair.Value;
+				Changed(nameof(BaselineMarkupText));
 			} catch(Exception ex) when(ex is GenerationException || ex is EditException || IsFileProblem(ex)) {
 				while(undo.Count > 0)
 					undo.Pop()();

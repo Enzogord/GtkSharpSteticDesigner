@@ -17,7 +17,7 @@
       <CheckBox x:Name="ChangesBox" Content="Show changes" IsChecked="True" Click="OnChangesClick" VerticalAlignment="Center" ToolTip="Green lines are added, red lines are removed" />
       <StackPanel Orientation="Horizontal" Margin="8,0,0,0" IsEnabled="{Binding IsChecked, ElementName=ChangesBox}">
         <RadioButton x:Name="CommitButton" Content="Since last commit" Style="{StaticResource ToolToggle}" Click="OnBaselineClick" ToolTip="Compare the current text, with unsaved changes, with the last commit" ToolTipService.ShowOnDisabled="True" />
-        <RadioButton x:Name="SaveButton" Content="Since last save" Style="{StaticResource ToolToggle}" Click="OnBaselineClick" ToolTip="Compare the current text, with unsaved changes, with the file on disk" />
+        <RadioButton x:Name="SaveButton" Content="Since last save" Style="{StaticResource ToolToggle}" Click="OnBaselineClick" ToolTip="What the last save of the view has changed, and the unsaved changes" />
       </StackPanel>
       <TextBlock x:Name="Summary" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="64" />
       <Button x:Name="PreviousButton" Content="↑" Click="OnPreviousChange" ToolTip="Previous change" AutomationProperties.Name="Previous change" Padding="8,4" Margin="4,0,0,0" />
