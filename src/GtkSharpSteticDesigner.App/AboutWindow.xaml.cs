@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using Microsoft.Win32;
 
@@ -35,7 +36,7 @@ namespace GtkSharpSteticDesigner.App
 		public AboutWindow()
 		{
 			InitializeComponent();
-			VersionText.Text = "Version " + GetType().Assembly.GetName().Version.ToString(3);
+			VersionText.Text = "Version " + GetType().Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
 			Components.ItemsSource = All;
 			string installed = InstalledGtk();
 			GtkText.Text = installed == null ? "GTK# is not found on this computer." : "Installed on this computer: " + installed + ".";

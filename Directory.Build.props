@@ -4,5 +4,8 @@
     <LangVersion>8.0</LangVersion>
     <Nullable>disable</Nullable>
     <Deterministic>true</Deterministic>
+    <Version>0.1</Version>
+    <!-- The version is shown to the user without the hash of the commit -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

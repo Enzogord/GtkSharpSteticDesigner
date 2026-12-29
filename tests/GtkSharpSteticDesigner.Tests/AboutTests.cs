@@ -33,6 +33,7 @@ namespace GtkSharpSteticDesigner.Tests
 			try {
 				WindowPicture.Wait(Task.Delay(300));
 				WindowPicture.Save(window, Path.Combine(TestContext.CurrentContext.WorkDirectory, "about.png"));
+				Assert.That(window.VersionText.Text, Is.EqualTo("Version 0.1"));
 				Assert.That(window.GtkText.Text, Does.Contain("2.12"));
 				string opened = null;
 				window.OpenFolder = f => opened = f;
