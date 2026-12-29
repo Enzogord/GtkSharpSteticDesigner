@@ -14,6 +14,7 @@
     <Reference Include="System.Web.Extensions" />
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <InternalsVisibleTo Include="GtkSharpSteticDesigner.Tests" />
+    <InternalsVisibleTo Include="GtkSharpSteticDesigner.MemoryTests" />
     <ProjectReference Include="..\GtkSharpSteticDesigner.Core\GtkSharpSteticDesigner.Core.csproj" />
     <ProjectReference Include="..\GtkSharpSteticDesigner.Render\GtkSharpSteticDesigner.Render.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\GtkSharpSteticDesigner.Rename\GtkSharpSteticDesigner.Rename.csproj" ReferenceOutputAssembly="false" />

@@ -125,6 +125,11 @@ How it works:
 
 `tests/GtkSharpSteticDesigner.Tests/Fixtures/Sample` is an invented project with six views and their code. Its library of controls is `Sample.Widgets.cs` with the description `Sample.objects.xml`. The generator must give exactly this code. After an intended change of the generator, write it again with `stetic generate` and look at the difference.
 
+`tests/GtkSharpSteticDesigner.MemoryTests` repeats drawing, editing and opening many times and measures memory, handles, windows and threads. The usual run is short and notices only big losses. The rest:
+
+- `STETIC_MEMORY=full dotnet test tests/GtkSharpSteticDesigner.MemoryTests -c Release` makes the long runs, about half an hour. With `STETIC_MEMORY_RESULTS=<folder>` all samples are saved there
+- `tests/GtkSharpSteticDesigner.MemoryTests/idle.ps1 -Minutes 480` leaves an open window alone for a night, without the argument for 30 minutes
+
 `src/GtkSharpSteticDesigner.Core/Templates/Controls.xml` tells the editor what the original Stetic knows about controls: the order of properties, values that are not written, stretching and new controls.
 
 ## License
