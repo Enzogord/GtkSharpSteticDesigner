@@ -42,11 +42,10 @@ namespace GtkSharpSteticDesigner.Render
 			Pump();
 			result = new RenderResult { Problems = problems.Distinct().ToList() };
 			if(offscreen) {
-				var handle = gtk_offscreen_window_get_pixbuf(window.Handle);
-				if(handle == IntPtr.Zero)
-					result.Error = "GTK did not return a picture";
-				else
-					using(var picture = new Gdk.Pixbuf(handle)) {
+				using(var picture = TakePicture(window))
+					if(picture == null)
+						result.Error = "GTK did not return a picture";
+					else {
 						result.Png = picture.SaveToBuffer("png");
 						result.Width = result.ImageWidth = picture.Width;
 						result.Height = result.ImageHeight = picture.Height;

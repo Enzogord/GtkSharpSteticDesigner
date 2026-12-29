@@ -81,6 +81,35 @@ namespace GtkSharpSteticDesigner.Tests
 			}
 		}
 
+		/// <summary>A picture of this size takes 2 MB, and every one used to stay in the 32-bit rendering process.</summary>
+		[Test]
+		public void PicturesDoNotStayInTheRenderingProcess()
+		{
+			long Memory()
+			{
+				var process = (System.Diagnostics.Process)typeof(RenderClient).GetField("process", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(client);
+				process.Refresh();
+				return process.PrivateMemorySize64 / 1024 / 1024;
+			}
+			void Draw(int times)
+			{
+				File.WriteAllText(project.File("gui.stetic"), "<stetic-interface><widget class=\"Gtk.Bin\" id=\"V\" design-size=\"1000 700\">" + C(W("Gtk.Label", "l", P("LabelProp", "Text"))) + "</widget></stetic-interface>");
+				for(int i = 0; i < times; i++) {
+					var request = new RenderRequest { SteticFile = project.File("gui.stetic"), View = "V" };
+					if(i % 2 == 1) {
+						request.Preview = PreviewSets.Usual;
+						request.PreviewPicture = true;
+					}
+					Assert.That(client.Render(request).Error, Is.Empty);
+				}
+			}
+
+			Draw(40);
+			long before = Memory();
+			Draw(100);
+			Assert.That(Memory() - before, Is.LessThan(60), "MB, a hundred kept pictures take about 200");
+		}
+
 		[Test]
 		public void PictureIsNotSmallerThanItsContents()
 		{

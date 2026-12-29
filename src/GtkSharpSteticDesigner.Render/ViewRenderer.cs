@@ -27,6 +27,16 @@ namespace GtkSharpSteticDesigner.Render
 		[DllImport("libgtk-win32-2.0-0.dll", CallingConvention = CallingConvention.Cdecl)]
 		private static extern IntPtr gtk_offscreen_window_get_pixbuf(IntPtr window);
 
+		/// <summary>
+		/// The picture of an offscreen window, null if there is none. GTK gives it with a reference that has to be released:
+		/// new Gdk.Pixbuf(handle) would take one more and the pixels would never be freed.
+		/// </summary>
+		private static Gdk.Pixbuf TakePicture(Gtk.Window window)
+		{
+			var handle = gtk_offscreen_window_get_pixbuf(window.Handle);
+			return handle == IntPtr.Zero ? null : (Gdk.Pixbuf)GLib.Object.GetObject(handle, true);
+		}
+
 		private readonly ControlLibrary library;
 		private List<string> problems;
 		private List<KeyValuePair<string, Gtk.Widget>> elements;
@@ -72,10 +82,9 @@ namespace GtkSharpSteticDesigner.Render
 				Pump();
 				if(ScrollTo(request.Reveal))
 					Pump();
-				var handle = gtk_offscreen_window_get_pixbuf(window.Handle);
-				if(handle == IntPtr.Zero)
-					return new RenderResult { Error = "GTK did not return a picture", Problems = problems };
-				using(var picture = new Gdk.Pixbuf(handle)) {
+				using(var picture = TakePicture(window)) {
+					if(picture == null)
+						return new RenderResult { Error = "GTK did not return a picture", Problems = problems };
 					var bounds = elements.Select(e => Bounds(e.Key, e.Value, window)).Where(b => b.Width > 0).ToList();
 					using(var shown = OpenMenus(view, request.Reveal, picture, bounds)) {
 						var image = shown ?? picture;
@@ -267,10 +276,9 @@ namespace GtkSharpSteticDesigner.Render
 				window.Add(frame);
 				window.ShowAll();
 				Pump();
-				var handle = gtk_offscreen_window_get_pixbuf(window.Handle);
-				if(handle == IntPtr.Zero)
-					return previous;
-				using(var popup = new Gdk.Pixbuf(handle)) {
+				using(var popup = TakePicture(window)) {
+					if(popup == null)
+						return previous;
 					var canvas = new Gdk.Pixbuf(Gdk.Colorspace.Rgb, true, 8, Math.Max(picture.Width, x + popup.Width), Math.Max(picture.Height, y + popup.Height));
 					canvas.Fill(0);
 					picture.CopyArea(0, 0, picture.Width, picture.Height, canvas, 0, 0);
