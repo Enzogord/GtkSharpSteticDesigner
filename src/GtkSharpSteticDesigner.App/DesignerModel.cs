@@ -1071,8 +1071,8 @@ namespace GtkSharpSteticDesigner.App
 			}
 			var result = await renderer.RenderAsync(new RenderRequest {
 				Libraries = opened.Ready?.Libraries ?? new string[0], ChangedViews = ChangedViews(opened), SteticFile = SteticFile, View = CurrentView, Markup = view.Element.OuterXml, Reveal = Selected?.Id ?? "", ShowHidden = showHidden, ShowEmpty = showEmpty
-			});
-			if(current != version)
+			}, () => current != version);
+			if(result == null || current != version)
 				return;
 			IsBusy = false;
 			Picture = result;

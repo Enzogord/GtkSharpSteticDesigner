@@ -77,6 +77,25 @@ namespace GtkSharpSteticDesigner.Tests
 				Assert.That(Draw(), Is.Not.EqualTo(first));
 			}
 		}
+
+		[Test]
+		public async Task ObsoleteRequestsAreNotDrawn()
+		{
+			using(var project = new TempProject())
+			using(var client = new RenderClient(Paths.Renderer)) {
+				File.WriteAllText(project.File("gui.stetic"), "<stetic-interface />");
+				var request = new RenderRequest { SteticFile = project.File("gui.stetic"), View = "", IconSize = "Menu" };
+				int last = 0;
+				var requests = Enumerable.Range(1, 200).Select(i => {
+					last = i;
+					return client.RenderAsync(request, () => i != last);
+				}).ToList();
+				var results = await Task.WhenAll(requests);
+				Assert.That(results.Last().Icons, Is.Not.Empty);
+				// Only the first one could begin before the others were made
+				Assert.That(results.Count(r => r != null), Is.LessThanOrEqualTo(2));
+			}
+		}
 	}
 
 	public partial class SolutionTests

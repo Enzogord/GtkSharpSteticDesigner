@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace GtkSharpSteticDesigner.Core
@@ -250,6 +251,7 @@ namespace GtkSharpSteticDesigner.Core
 	{
 		private readonly string executable;
 		private readonly int timeout;
+		private readonly SemaphoreSlim turn = new SemaphoreSlim(1);
 		private readonly object gate = new object();
 		private Process process;
 		private bool disposed;
@@ -264,7 +266,18 @@ namespace GtkSharpSteticDesigner.Core
 			timeout = timeoutMilliseconds;
 		}
 
-		public Task<RenderResult> RenderAsync(RenderRequest request) => Task.Run(() => Render(request));
+		/// <summary>
+		/// Requests wait for their turn without holding a thread. One that has become obsolete by then is not drawn, and its result is null.
+		/// </summary>
+		public async Task<RenderResult> RenderAsync(RenderRequest request, Func<bool> isObsolete = null)
+		{
+			await turn.WaitAsync().ConfigureAwait(false);
+			try {
+				return isObsolete?.Invoke() == true ? null : await Task.Run(() => Render(request)).ConfigureAwait(false);
+			} finally {
+				turn.Release();
+			}
+		}
 
 		public RenderResult Render(RenderRequest request)
 		{

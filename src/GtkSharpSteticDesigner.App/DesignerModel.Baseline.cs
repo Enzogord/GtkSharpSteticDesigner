@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using GtkSharpSteticDesigner.Core;
 
@@ -34,7 +35,23 @@ namespace GtkSharpSteticDesigner.App
 			ShowBaseline();
 		}
 
+		private readonly SemaphoreSlim baselineTurn = new SemaphoreSlim(1);
+		private int baselineCheck;
+
+		/// <summary>Git is asked once at a time: many quick edits need only the answer to the last one.</summary>
 		internal async Task LoadBaselineAsync()
+		{
+			int check = ++baselineCheck;
+			await baselineTurn.WaitAsync();
+			try {
+				if(check == baselineCheck)
+					await ReadBaselineAsync();
+			} finally {
+				baselineTurn.Release();
+			}
+		}
+
+		private async Task ReadBaselineAsync()
 		{
 			if(CurrentView == null || project == null)
 				return;
