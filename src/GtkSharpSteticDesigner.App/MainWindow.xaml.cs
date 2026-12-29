@@ -763,7 +763,7 @@ namespace GtkSharpSteticDesigner.App
 				await AskAndUpdateAsync(updates);
 		}
 
-		/// <summary>The tab itself shows the differences, so a question is asked only if something is lost.</summary>
+		/// <summary>A question is asked only if something is lost.</summary>
 		private async void OnUpdateCurrent(object sender, RoutedEventArgs e)
 		{
 			if(!model.CanUpdateCurrent)

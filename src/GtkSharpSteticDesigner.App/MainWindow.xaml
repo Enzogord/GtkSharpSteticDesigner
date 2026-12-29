@@ -566,7 +566,7 @@
                 <DockPanel>
                   <Button Style="{StaticResource BarButton}" DockPanel.Dock="Right" Content="Update the code" Click="OnUpdateCurrent" ToolTip="Write the code file again from the markup. The markup does not change" />
                   <Path Style="{StaticResource MismatchMark}" Margin="0,0,6,0" />
-                  <TextBlock Text="The code file does not match the markup. The marked changes are not your unsaved edits: this is what an update writes." TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <TextBlock Text="The code file does not match the markup. These are not your unsaved edits. An update writes the file again from the markup." TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>
               </Border>
               <local:CodeView x:Name="CodeTab" Syntax="C#" />

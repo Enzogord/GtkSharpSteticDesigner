@@ -17,21 +17,6 @@ namespace GtkSharpSteticDesigner.App
 		/// <summary>Committed files by path with the state of the repository they were read in.</summary>
 		private readonly Dictionary<string, Tuple<string, SteticDocument>> committedDocuments = new Dictionary<string, Tuple<string, SteticDocument>>(StringComparer.OrdinalIgnoreCase);
 
-		/// <summary>
-		/// The markup and the code of a view as they were before it was written the last time, by path of gui.stetic and view.
-		/// They are known until the window is closed.
-		/// </summary>
-		private readonly Dictionary<Tuple<string, string>, Tuple<string, string>> beforeSave = new Dictionary<Tuple<string, string>, Tuple<string, string>>();
-
-		private Tuple<string, string> BeforeLastSave => CurrentView != null && project != null && beforeSave.TryGetValue(Tuple.Create(SteticFile, CurrentView), out var earlier) ? earlier : null;
-
-		/// <summary>Taken before the files are written.</summary>
-		private Tuple<string, string> Stored(OpenedProject opened, string view)
-		{
-			string file = CodeFile(opened, view);
-			return Tuple.Create("  " + opened.Document.FindView(view).SavedMarkup, File.Exists(file) ? File.ReadAllText(file) : "");
-		}
-
 		private bool IsCommittedRead => CurrentView != null && committedView == CurrentView;
 
 		/// <summary>False for files outside of git.</summary>
@@ -41,8 +26,26 @@ namespace GtkSharpSteticDesigner.App
 		public bool CompareWithCommit => compareWithCommit;
 
 		/// <summary>Files outside of git are compared with the last save.</summary>
-		public string BaselineMarkupText => compareWithCommit && HasCommittedMarkup ? committedMarkup : BeforeLastSave?.Item1 ?? SavedMarkupText;
-		public string BaselineCodeText => compareWithCommit && HasCommittedCode ? committedCode : BeforeLastSave?.Item2 ?? SavedCodeText;
+		public string BaselineMarkupText => compareWithCommit && HasCommittedMarkup ? committedMarkup : SavedMarkupText;
+		/// <summary>
+		/// The last save is the code of the saved markup and not the file: a file written by another tool differs without any edits of the user.
+		/// A committed file that differs only in comments and formatting has no changes either.
+		/// </summary>
+		public string BaselineCodeText => !(compareWithCommit && HasCommittedCode) ? savedDesignCode : IsCommittedCodeSame ? CodeText : committedCode;
+
+		/// <summary>The code of the open view generated from its markup on disk.</summary>
+		private string savedDesignCode;
+
+		private Tuple<string, string, bool> comparedCommitted;
+
+		private bool IsCommittedCodeSame
+		{
+			get {
+				if(comparedCommitted == null || comparedCommitted.Item1 != committedCode || comparedCommitted.Item2 != CodeText)
+					comparedCommitted = Tuple.Create(committedCode, CodeText, committedCode.Length > 0 && CodeComparer.Differences(committedCode, CodeText).Count == 0);
+				return comparedCommitted.Item3;
+			}
+		}
 
 		public void SetCompareWithCommit(bool value)
 		{

@@ -39,6 +39,18 @@ namespace GtkSharpSteticDesigner.Core
 			Element = element;
 		}
 
+		/// <summary>The saved markup in a document of its own, with everything of gui.stetic that the code of a view depends on.</summary>
+		public XmlElement SavedElement()
+		{
+			var document = new XmlDocument { PreserveWhitespace = true };
+			var root = document.AppendChild(document.CreateElement(Element.OwnerDocument.DocumentElement.Name));
+			foreach(var part in Element.OwnerDocument.DocumentElement.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == "configuration" || e.LocalName == "action-group"))
+				root.AppendChild(document.ImportNode(part, true));
+			var source = new XmlDocument { PreserveWhitespace = true };
+			source.LoadXml(saved);
+			return (XmlElement)root.AppendChild(document.ImportNode(source.DocumentElement, true));
+		}
+
 		internal void MarkSaved() => saved = Element.OuterXml;
 	}
 

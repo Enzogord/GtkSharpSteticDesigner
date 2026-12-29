@@ -850,7 +850,7 @@ namespace GtkSharpSteticDesigner.App
 			CodeDifferences = new string[0];
 			// The code that is being generated is not needed any more
 			codeCheck++;
-			SetCodeText(null, "", null);
+			SetCodeText(null, "", null, null);
 		}
 
 		public Task ShowAsync(string view) => ShowAsync(FindProject(view), view);
@@ -1115,7 +1115,7 @@ namespace GtkSharpSteticDesigner.App
 			CodeDifferences = new string[0];
 			// The code of another view must not be shown while the new one is being generated
 			if(codeView != CurrentView)
-				SetCodeText(CurrentView, "", null);
+				SetCodeText(CurrentView, "", null, "");
 			Changed(nameof(CodeStatus));
 			var view = document.FindView(CurrentView);
 			var opened = project;
@@ -1128,13 +1128,14 @@ namespace GtkSharpSteticDesigner.App
 				// The markup is read right here and not in the background, because it may be edited
 				string code = ViewCodeGenerator.Generate(view.Element, types.Catalog).Code;
 				bool modified = view.IsModified;
+				string design = modified ? GenerateSaved(view, types.Catalog) : code;
 				string file = CodeFile(opened, view.Id), saved = null;
 				var compared = await Task.Run(() => {
 					saved = File.Exists(file) ? File.ReadAllText(file) : null;
 					return SteticProject.Compare(view.Id, file, code);
 				});
 				if(check == codeCheck && project == opened && CurrentView == view.Id)
-					SetCodeText(view.Id, code, saved);
+					SetCodeText(view.Id, code, saved, design);
 				differences = compared.Differences;
 				status = compared.State == CodeState.Missing ? "There is no code file"
 					: modified ? "Unsaved changes"
@@ -1142,7 +1143,7 @@ namespace GtkSharpSteticDesigner.App
 			} catch(Exception ex) when(ex is GenerationException || IsFileProblem(ex)) {
 				status = "The code cannot be checked: " + ex.Message;
 				if(ex is GenerationException && check == codeCheck && project == opened && CurrentView == view.Id)
-					SetCodeText(view.Id, "// The code cannot be generated: " + ex.Message, null);
+					SetCodeText(view.Id, "// The code cannot be generated: " + ex.Message, null, null);
 			}
 			if(check != codeCheck || project != opened || CurrentView != view.Id)
 				return;
@@ -1150,6 +1151,16 @@ namespace GtkSharpSteticDesigner.App
 			CodeDifferences = differences;
 			Changed(nameof(CodeStatus));
 			Changed(nameof(CodeDifferences));
+		}
+
+		/// <summary>Null if the saved markup has an error that the edits have already corrected.</summary>
+		private static string GenerateSaved(SteticView view, TypeCatalog catalog)
+		{
+			try {
+				return ViewCodeGenerator.Generate(view.SavedElement(), catalog).Code;
+			} catch(GenerationException) {
+				return null;
+			}
 		}
 
 		/// <summary>The markup of the open view with unsaved edits, as it will be written to gui.stetic.</summary>
@@ -1170,13 +1181,14 @@ namespace GtkSharpSteticDesigner.App
 		/// <summary>Lines of code that differ only in indentation or in the numbers of the wN variables are the same: one new control renumbers all the following ones.</summary>
 		public static string CodeLineKey(string line) => Regex.Replace(line.Trim(), @"\bw\d+\b", "w#");
 
-		private void SetCodeText(string view, string text, string saved)
+		private void SetCodeText(string view, string text, string saved, string design)
 		{
 			codeView = view;
-			if(CodeText == text && SavedCodeText == saved)
+			if(CodeText == text && SavedCodeText == saved && savedDesignCode == design)
 				return;
 			CodeText = text;
 			SavedCodeText = saved;
+			savedDesignCode = design;
 			Changed(nameof(CodeText));
 		}
 
@@ -1757,9 +1769,7 @@ namespace GtkSharpSteticDesigner.App
 					// The view may have been edited or reloaded while the question was open
 					if(!projects.Contains(opened) || opened.Modified.Contains(update.Id) || !opened.Current.TryGetValue(update.Id, out var entry) || entry != update.Entry)
 						continue;
-					var stored = Stored(opened, update.Id);
 					SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), SteticProject.Compare(update.Id, CodeFile(opened, update.Id), entry.Code));
-					beforeSave[Tuple.Create(opened.SteticFile, update.Id)] = stored;
 					opened.Accepted[update.Id] = entry;
 				}
 				Fail("");
@@ -1854,9 +1864,7 @@ namespace GtkSharpSteticDesigner.App
 						entry = opened.Current[item.Id] = SnapshotEntry.Create(view, (await ToolsAsync(opened)).Catalog);
 					if(entry.Problem.Length > 0)
 						continue;
-					var stored = Stored(opened, item.Id);
 					SteticProject.Write(Path.GetDirectoryName(opened.SteticFile), SteticProject.Compare(item.Id, CodeFile(opened, item.Id), entry.Code));
-					beforeSave[Tuple.Create(opened.SteticFile, item.Id)] = stored;
 					opened.Accepted[item.Id] = entry;
 				}
 				Fail("");
@@ -2299,11 +2307,7 @@ namespace GtkSharpSteticDesigner.App
 				if(!await ReloadAsync(opened))
 					return false;
 			var undo = new Stack<Action>();
-			var earlier = new Dictionary<Tuple<string, string>, Tuple<string, string>>();
 			try {
-				foreach(var opened in changed)
-					foreach(var id in opened.Modified.Where(id => opened.Document.FindView(id) != null))
-						earlier[Tuple.Create(opened.SteticFile, id)] = Stored(opened, id);
 				// All code is generated before the first write: an error in one view will not leave the projects half saved
 				var ready = new List<Tuple<OpenedProject, List<ViewCheck>>>();
 				foreach(var opened in changed) {
@@ -2352,9 +2356,6 @@ namespace GtkSharpSteticDesigner.App
 					}
 				}
 				Error = "";
-				foreach(var pair in earlier)
-					beforeSave[pair.Key] = pair.Value;
-				Changed(nameof(BaselineMarkupText));
 			} catch(Exception ex) when(ex is GenerationException || ex is EditException || IsFileProblem(ex)) {
 				while(undo.Count > 0)
 					undo.Pop()();
