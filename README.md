@@ -21,6 +21,8 @@ GTK# 2 applications made in MonoDevelop keep their windows, dialogs and widgets 
 - **Command line** to check that the code matches the markup and to generate it
 - **AI agents** can work with the open window through the Model Context Protocol
 
+All features are described in the [guide](docs/guide.md).
+
 ## Requirements
 
 - Windows
@@ -60,10 +62,6 @@ To start the designer from Visual Studio or Rider and to connect an agent, see t
 - Action groups shared by the whole project are shown but cannot be edited
 - A new property or a new control class appears after the library with it is built
 - Creating, renaming and deleting views is written to disk at once and cannot be undone in the designer
-
-## Documentation
-
-- [Guide](docs/guide.md): all features of the window, the command line, agents and tests
 
 ## Development
 
