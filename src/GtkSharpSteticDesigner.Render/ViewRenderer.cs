@@ -44,6 +44,7 @@ namespace GtkSharpSteticDesigner.Render
 		private Dictionary<string, Gtk.RadioButton> radioGroups;
 		private Dictionary<Gtk.Widget, Gtk.Widget> tabPages;
 		private Gtk.UIManager uiManager;
+		private readonly Dictionary<KeyValuePair<string, Gtk.IconSize>, Gdk.Pixbuf> stockIcons = new Dictionary<KeyValuePair<string, Gtk.IconSize>, Gdk.Pixbuf>();
 		private bool iconsAdded, showEmpty;
 		private IReadOnlyDictionary<string, string> changedViews;
 
@@ -134,15 +135,27 @@ namespace GtkSharpSteticDesigner.Render
 			problems = result.Problems;
 			AddProjectIcons();
 			var pixels = (Gtk.IconSize)Enum.Parse(typeof(Gtk.IconSize), size);
-			using(var widget = new Gtk.Invisible()) {
-				foreach(var id in Gtk.Stock.ListIds().Distinct()) {
-					var icon = Gtk.IconFactory.LookupDefault(id) == null ? null : widget.RenderIcon(id, pixels, null);
-					if(icon != null)
-						result.Icons[id] = icon.SaveToBuffer("png");
-				}
-				widget.Destroy();
+			foreach(var id in Gtk.Stock.ListIds().Distinct()) {
+				var icon = Gtk.IconFactory.LookupDefault(id) == null ? null : StockIcon(id, pixels);
+				if(icon != null)
+					result.Icons[id] = icon.SaveToBuffer("png");
 			}
 			return result;
+		}
+
+		/// <summary>GTK never frees the pixels of an icon it has rendered, so every icon is rendered once. Null if there is no such icon.</summary>
+		private Gdk.Pixbuf StockIcon(string id, Gtk.IconSize size)
+		{
+			var key = new KeyValuePair<string, Gtk.IconSize>(id, size);
+			if(stockIcons.TryGetValue(key, out var icon))
+				return icon;
+			using(var holder = new Gtk.Invisible()) {
+				icon = holder.RenderIcon(id, size, null);
+				holder.Destroy();
+			}
+			if(icon != null)
+				stockIcons.Add(key, icon);
+			return icon;
 		}
 
 		private void Reset(RenderRequest request)
@@ -670,10 +683,7 @@ namespace GtkSharpSteticDesigner.Render
 				} else if(name.LastIndexOf(' ') is int space && space > 0) {
 					var size = (Gtk.IconSize)Enum.Parse(typeof(Gtk.IconSize), name.Substring(space + 1));
 					string id = name.Substring(0, space);
-					var holder = new Gtk.Invisible();
-					var icon = holder.RenderIcon(id, size, null);
-					holder.Destroy();
-					if(icon != null)
+					if(StockIcon(id, size) is Gdk.Pixbuf icon)
 						return icon;
 					Gtk.Icon.SizeLookup(size, out int width, out int _);
 					return Gtk.IconTheme.Default.LoadIcon(id, width, 0);
@@ -696,6 +706,8 @@ namespace GtkSharpSteticDesigner.Render
 					factory.Add(icon.GetAttribute("id"), new Gtk.IconSet(image));
 			}
 			factory.AddDefault();
+			// The project may have its own pictures for the icons used above
+			stockIcons.Clear();
 		}
 
 		private void CreateActions(XmlElement view)
