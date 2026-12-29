@@ -100,7 +100,9 @@ Starting from an IDE:
 - Visual Studio: Tools, External Tools, arguments `"$(SolutionDir)$(SolutionFileName)" "$(ItemPath)"`
 - Rider: Settings, Tools, External Tools, arguments `"$SolutionPath$" "$FilePath$"`
 
-The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, with the installed GTK# 2.12.45. It does not create classes of the project itself; nested views are drawn from their markup.
+The picture is drawn by a separate 32-bit process, `render/stetic-render.exe`, with the installed GTK# 2.12.45. It does not create classes of the project itself; nested views are drawn from their markup. The picture does not depend on the scale of the screen or on the variable `GDK_SCALE`, only the window of "Preview" follows them.
+
+Code of the control libraries runs in that process. Libraries that Windows has marked as downloaded from the internet are loaded too, without a warning, so open only projects you trust.
 
 The icon of the program is `src/GtkSharpSteticDesigner.App/Icon/app.ico`. It does not use the GTK logo, which is a trademark of the GNOME Foundation.
 

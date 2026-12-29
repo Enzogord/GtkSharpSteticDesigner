@@ -236,6 +236,82 @@ namespace GtkSharpSteticDesigner.Tests
 			}
 		}
 
+		/// <summary>GTK takes the scale from this variable before the scale of the screen, so the tests do not depend on the screen.</summary>
+		private static T WithScale<T>(string scale, Func<T> action)
+		{
+			string previous = Environment.GetEnvironmentVariable("GDK_SCALE");
+			Environment.SetEnvironmentVariable("GDK_SCALE", scale);
+			try {
+				return action();
+			} finally {
+				Environment.SetEnvironmentVariable("GDK_SCALE", previous);
+			}
+		}
+
+		[TestCase("view")]
+		[TestCase("preview")]
+		[TestCase("icon")]
+		public void PictureDoesNotDependOnTheScreenScale(string kind)
+		{
+			File.WriteAllText(project.File("gui.stetic"), "<stetic-interface><widget class=\"Gtk.Bin\" id=\"V\" design-size=\"300 200\">" + C(W("Gtk.Button", "x", P("Label", "Text"))) + "</widget></stetic-interface>");
+			byte[] Picture(string scale) => WithScale(scale, () => {
+				using(var renderer = new RenderClient(Paths.Renderer)) {
+					var request = new RenderRequest { SteticFile = project.File("gui.stetic"), View = "V" };
+					if(kind == "preview") {
+						request.Preview = PreviewSets.Usual;
+						request.PreviewPicture = true;
+					} else if(kind == "icon")
+						request.IconSize = "Dialog";
+					var result = renderer.Render(request);
+					Assert.That(result.Error, Is.Empty);
+					return kind == "icon" ? result.Icons["gtk-add"] : result.Png;
+				}
+			});
+
+			var usual = Picture("1");
+			Assert.That(usual, Is.Not.Empty);
+			Assert.That(Picture("2"), Is.EqualTo(usual), "scale 2");
+			Assert.That(Picture(null), Is.EqualTo(usual), "the scale of the screen");
+		}
+
+		[System.Runtime.InteropServices.DllImport("user32.dll")]
+		private static extern bool GetWindowRect(IntPtr window, int[] edges);
+
+		[Test]
+		public void PreviewWindowKeepsTheScreenScale()
+		{
+			File.WriteAllText(project.File("gui.stetic"), "<stetic-interface><widget class=\"Gtk.Bin\" id=\"V\" design-size=\"300 200\">" + C(W("Gtk.Button", "x")) + "</widget></stetic-interface>");
+			int Width(string scale) => WithScale(scale, () => {
+				using(var preview = new PreviewProcess()) {
+					// Far to the left of the screen, so that nothing appears while the tests run
+					Assert.That(preview.Show(Paths.Renderer, new RenderRequest { SteticFile = project.File("gui.stetic"), View = "V", Preview = PreviewSets.Usual, PreviewLeft = -20000 }), Is.Empty);
+					var process = (System.Diagnostics.Process)typeof(PreviewProcess).GetField("process", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(preview);
+					Assert.That(() => { process.Refresh(); return process.MainWindowHandle; }, Is.Not.EqualTo(IntPtr.Zero).After(10000, 50));
+					var edges = new int[4];
+					Assert.That(GetWindowRect(process.MainWindowHandle, edges), Is.True);
+					return edges[2] - edges[0];
+				}
+			});
+
+			Assert.That(Width("2"), Is.GreaterThan(Width("1") * 1.5));
+		}
+
+		/// <summary>Windows marks files from an unpacked download, and .NET refuses to load such libraries by default.</summary>
+		[Test]
+		public void DownloadedLibraryIsLoaded()
+		{
+			using(var other = new TempProject())
+			using(var renderer = new RenderClient(Paths.Renderer)) {
+				string library = other.File("Controls.dll");
+				File.Copy(typeof(TestAttribute).Assembly.Location, library);
+				File.WriteAllText(@"\\?\" + library + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+				File.WriteAllText(other.File("gui.stetic"), "<stetic-interface><import><widget-library name=\"Controls.dll\" /></import><widget class=\"Gtk.Bin\" id=\"V\" /></stetic-interface>");
+				var result = renderer.Render(new RenderRequest { SteticFile = other.File("gui.stetic"), View = "V" });
+				Assert.That(result.Error, Is.Empty);
+				Assert.That(result.Problems, Is.Empty);
+			}
+		}
+
 		[Test]
 		public void BrokenProcessIsReported()
 		{
