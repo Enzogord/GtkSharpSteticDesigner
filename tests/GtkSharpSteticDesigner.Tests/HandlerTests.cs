@@ -23,7 +23,7 @@ namespace GtkSharpSteticDesigner.Tests
 		private TempProject temp;
 		private DesignerModel model;
 
-		private static string Renamer => Path.Combine(Paths.Repository, @"src\GtkSharpSteticDesigner.Rename\bin\Debug\net48\stetic-rename.exe");
+		private static string Renamer => Paths.Renamer;
 		private string InRoot(string file) => Path.Combine(temp.Root, file);
 		private string UserCode => File.ReadAllText(InRoot("View.cs"));
 

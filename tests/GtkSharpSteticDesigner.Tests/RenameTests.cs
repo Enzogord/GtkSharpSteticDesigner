@@ -15,7 +15,7 @@ namespace GtkSharpSteticDesigner.Tests
 	/// <summary>New names of views, elements and event handlers in the small solution with code written by hand.</summary>
 	public partial class SolutionTests
 	{
-		private static string Renamer => Path.Combine(Paths.Repository, @"src\GtkSharpSteticDesigner.Rename\bin\Debug\net48\stetic-rename.exe");
+		private static string Renamer => Paths.Renamer;
 		private string InLib(string file) => Path.Combine(temp.Root, @"Sub\Lib", file);
 		private string InApp(string file) => Path.Combine(temp.Root, "App", file);
 
