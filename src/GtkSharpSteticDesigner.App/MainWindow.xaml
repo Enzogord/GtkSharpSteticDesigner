@@ -418,6 +418,10 @@
               <MenuItem x:Name="OpenCodeItem" Header="Open the code in the editor" Click="OnOpenCode" ToolTip="The class of the view in the editor chosen in Tools" />
               <MenuItem x:Name="OpenLocationItem" Header="Open the code file location" Click="OnOpenLocation" />
               <Separator />
+              <MenuItem x:Name="CopyNameItem" Header="Copy name" Click="OnCopyName" ToolTip="The name of the class without its namespace" />
+              <MenuItem x:Name="CopyFullNameItem" Header="Copy full name" Click="OnCopyFullName" ToolTip="The name of the class with its namespace" />
+              <MenuItem x:Name="CopyPathItem" Header="Copy path" Click="OnCopyPath" ToolTip="The full path of the file with the class of the view" />
+              <Separator />
               <MenuItem x:Name="UpdateSelectedItem" Header="Update the code" Click="OnUpdateSelected" ToolTip="Write the code files of the selected views again from the markup" />
               <MenuItem x:Name="SelectMismatchedItem" Header="Select all views with outdated code" Click="OnSelectMismatched" />
             </ContextMenu>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -197,6 +198,38 @@ namespace GtkSharpSteticDesigner.Tests
 		});
 
 		#endregion
+
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void NamesAndThePathOfAViewAreCopiedFromTheMenu()
+		{
+			string app = Path.Combine(temp.Root, @"App\App.csproj"), file = Path.Combine(temp.Root, @"App\First.cs");
+			File.WriteAllText(app, File.ReadAllText(app).Replace("</ItemGroup>", "<Compile Include=\"First.cs\" /></ItemGroup>"));
+			File.WriteAllText(file, "namespace App\r\n{\r\n\tpublic partial class First : Gtk.Bin\r\n\t{\r\n\t}\r\n}\r\n");
+			InWindow((window, opened) => {
+				var copied = new List<string>();
+				window.CopyText = copied.Add;
+				WindowPicture.Wait(window.OpenAsync(Solution));
+				WindowPicture.Wait(opened.ShowAsync("App.Other"));
+				Pause(800);
+				void OpenMenu(UIElement on) => on.RaiseEvent((ContextMenuEventArgs)Activator.CreateInstance(typeof(ContextMenuEventArgs), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null, new object[] { on, true }, null));
+				var items = new[] { window.CopyNameItem, window.CopyFullNameItem, window.CopyPathItem };
+
+				// The view under the mouse, not the open one
+				OpenMenu((UIElement)window.ViewList.ItemContainerGenerator.ContainerFromItem(opened.ViewItems.Single(i => i.Id == "App.First")));
+				Assert.That(items.Select(i => i.IsEnabled), Is.All.True);
+				foreach(var item in items) {
+					int before = copied.Count;
+					item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+					for(int wait = 0; copied.Count == before && wait < 100; wait++)
+						Pause(100);
+				}
+				Assert.That(copied, Is.EqualTo(new[] { "First", "App.First", file }), "the path is that of the class, not of the generated file");
+				Assert.That(opened.CurrentView, Is.EqualTo("App.Other"));
+
+				OpenMenu(AllVisuals(window.ViewList).OfType<TextBlock>().First(t => t.IsVisible && (t.DataContext as System.Windows.Data.CollectionViewGroup)?.Name is PaletteGroup));
+				Assert.That(items.Select(i => i.IsEnabled), Is.All.False, "a project is not a view");
+			});
+		}
 	}
 
 	internal static class ButtonState

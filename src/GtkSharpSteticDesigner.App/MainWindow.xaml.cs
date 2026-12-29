@@ -823,6 +823,7 @@ namespace GtkSharpSteticDesigner.App
 			OpenCodeItem.IsEnabled = menuView != null;
 			RenameViewItem.IsEnabled = menuView != null;
 			DeleteViewItem.IsEnabled = menuView != null;
+			CopyNameItem.IsEnabled = CopyFullNameItem.IsEnabled = CopyPathItem.IsEnabled = menuView != null;
 			SelectMismatchedItem.IsEnabled = ViewList.Items.OfType<ViewItem>().Any(DesignerModel.CanUpdateCode);
 		}
 
@@ -838,6 +839,36 @@ namespace GtkSharpSteticDesigner.App
 		{
 			if(menuView != null)
 				StartExplorer(LocationArguments(menuView.CodeFile));
+		}
+
+		/// <summary>Replaced in tests.</summary>
+		internal Action<string> CopyText = Clipboard.SetText;
+
+		private void Copy(string text)
+		{
+			try {
+				CopyText(text);
+			} catch(System.Runtime.InteropServices.ExternalException) {
+				MessageBox.Show(this, "The clipboard is in use by another program, try again.", Title);
+			}
+		}
+
+		private void OnCopyName(object sender, RoutedEventArgs e)
+		{
+			if(menuView != null)
+				Copy(menuView.Name);
+		}
+
+		private void OnCopyFullName(object sender, RoutedEventArgs e)
+		{
+			if(menuView != null)
+				Copy(menuView.Id);
+		}
+
+		private async void OnCopyPath(object sender, RoutedEventArgs e)
+		{
+			if(menuView != null && await model.FindClassAsync(menuView) is GtkSharpSteticDesigner.Core.HandlerPlace place)
+				Copy(Path.GetFullPath(place.Path));
 		}
 
 		/// <summary>Explorer selects the file. If there is no code yet, it shows the folder where the code will be.</summary>
