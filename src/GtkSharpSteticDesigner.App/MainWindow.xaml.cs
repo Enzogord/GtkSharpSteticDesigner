@@ -131,7 +131,7 @@ namespace GtkSharpSteticDesigner.App
 			return true;
 		}
 
-		private const string NoViewText = "Select a view on the left";
+		private const string NoViewText = "Double-click a view on the left";
 
 		public async Task OpenAsync(string path)
 		{
@@ -240,11 +240,17 @@ namespace GtkSharpSteticDesigner.App
 						var views = new ListCollectionView(model.ViewItems.ToList());
 						if(model.IsSolution)
 							views.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ViewItem.Group)));
+						object chosen = ViewList.SelectedItem;
 						ViewList.ItemsSource = views;
+						if(chosen != null && views.Contains(chosen))
+							ViewList.SelectedItem = chosen;
 						CreateRowsLater();
 						goto case nameof(DesignerModel.CurrentView);
 					case nameof(DesignerModel.CurrentView):
-						if(ViewList.SelectedItem != model.CurrentItem || model.CurrentItem == null) {
+						// A view may be selected without being open. The list follows the open view only when another one is opened
+						bool isSame = model.CurrentItem == followedView && ViewList.SelectedItem != null;
+						followedView = model.CurrentItem;
+						if(!isSame && (ViewList.SelectedItem != model.CurrentItem || model.CurrentItem == null)) {
 							ViewList.SelectedItem = model.CurrentItem;
 							// A group that has just been expanded has no rows yet
 							Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => {
@@ -431,12 +437,13 @@ namespace GtkSharpSteticDesigner.App
 			return rest == null ? new ElementNode[0] : new[] { from }.Concat(rest).ToArray();
 		}
 
-		private async void OnViewSelected(object sender, SelectionChangedEventArgs e)
+		/// <summary>The open view that the list has already shown.</summary>
+		private ViewItem followedView;
+
+		private void OnViewSelected(object sender, SelectionChangedEventArgs e)
 		{
 			if(ViewList.SelectedItem != null)
 				SelectProject(null);
-			if(!updating && ViewList.SelectedItem is ViewItem view && view != model.CurrentItem)
-				await model.ShowAsync(view);
 		}
 
 		/// <summary>The project whose header is selected in the list. Rows are not selected at the same time.</summary>
@@ -485,10 +492,10 @@ namespace GtkSharpSteticDesigner.App
 			}
 		}
 
-		/// <summary>A view selected with the right button is not open yet, and a click does not change the selection.</summary>
-		private async void OnViewClick(object sender, MouseButtonEventArgs e)
+		/// <summary>Selecting does not open a view, only a double click and Enter do.</summary>
+		private async void OnViewDoubleClick(object sender, MouseButtonEventArgs e)
 		{
-			if(Keyboard.Modifiers == ModifierKeys.None && DataUnder<ViewItem>(e.OriginalSource) is ViewItem item)
+			if(e.ChangedButton == MouseButton.Left && Keyboard.Modifiers == ModifierKeys.None && DataUnder<ViewItem>(e.OriginalSource) is ViewItem item)
 				await OpenSelectedAsync(item);
 		}
 

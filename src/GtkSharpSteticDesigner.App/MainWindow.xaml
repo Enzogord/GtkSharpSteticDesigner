@@ -408,7 +408,7 @@
         </StackPanel>
         <CheckBox x:Name="NamespaceBox" DockPanel.Dock="Bottom" Content="Show namespaces" Margin="0,6,0,0" IsChecked="True" Click="OnNamespaceClick" ToolTip="Under the names of views. The full name is always in the tooltip of a view" />
         <!-- CreateRows adds the rows out of sight. The shared column makes each row as wide as the widest one, so the horizontal bar does not depend on the rows in sight -->
-        <ListBox x:Name="ViewList" Grid.IsSharedSizeScope="True" VirtualizingPanel.CacheLengthUnit="Pixel" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" PreviewMouseLeftButtonUp="OnViewClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <ListBox x:Name="ViewList" Grid.IsSharedSizeScope="True" VirtualizingPanel.CacheLengthUnit="Pixel" SelectionMode="Extended" ContextMenuOpening="OnViewMenu" SelectionChanged="OnViewSelected" PreviewMouseRightButtonDown="OnViewRightClick" PreviewMouseLeftButtonDown="OnProjectClick" MouseDoubleClick="OnViewDoubleClick" KeyDown="OnViewKey" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ListBox.ContextMenu>
             <ContextMenu>
               <MenuItem x:Name="NewViewItem" Header="New view..." Click="OnNewViewNear" ToolTip="Create a view in this project, and next to a view in its folder" />
@@ -551,7 +551,7 @@
               <Border Visibility="{Binding Visibility, ElementName=ResizeFrame}" IsHitTestVisible="False" Background="#0A4FC0" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" Padding="12,5" CornerRadius="4">
                 <TextBlock x:Name="ResizeText" Foreground="White" FontSize="16" />
               </Border>
-              <TextBlock x:Name="Hint" Text="Select a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
+              <TextBlock x:Name="Hint" Text="Double-click a view on the left" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" Foreground="#3B444D" />
               <Border Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Background="#E6FFFFFF" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,24,0" Padding="10,5" CornerRadius="4">
                 <TextBlock Text="Drawing..." />
               </Border>

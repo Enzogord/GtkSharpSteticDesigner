@@ -230,6 +230,57 @@ namespace GtkSharpSteticDesigner.Tests
 				Assert.That(items.Select(i => i.IsEnabled), Is.All.False, "a project is not a view");
 			});
 		}
+
+		/// <summary>The way of the real mouse: the second press has a count of two.</summary>
+		private static void DoubleClick(UIElement on)
+		{
+			foreach(int count in new[] { 1, 2 }) {
+				var press = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseDownEvent };
+				typeof(MouseButtonEventArgs).GetField("_count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(press, count);
+				on.RaiseEvent(press);
+				on.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseUpEvent });
+			}
+		}
+
+		[Test, RequiresThread(ApartmentState.STA)]
+		public void SelectedViewIsOpenedOnlyWithADoubleClick() => InWindow((window, opened) => {
+			WindowPicture.Wait(window.OpenAsync(Solution));
+			Pause(800);
+			Assert.That(window.Hint.Text, Is.EqualTo("Double-click a view on the left"));
+			ViewItem Item(string id) => opened.ViewItems.Single(i => i.Id == id);
+			UIElement Row(string id) => (UIElement)window.ViewList.ItemContainerGenerator.ContainerFromItem(Item(id));
+			string Selected() => ((ViewItem)window.ViewList.SelectedItem)?.Id;
+
+			window.ViewList.SelectedItem = Item("App.Other");
+			Pause(700);
+			Assert.That(opened.CurrentView, Is.Null, "selecting opens nothing");
+			Assert.That(opened.Tabs, Is.Empty);
+			opened.Search = "r";
+			Pause();
+			Assert.That(Selected(), Is.EqualTo("App.Other"), "the search keeps the selection while nothing is open");
+			opened.Search = "";
+			Pause();
+
+			DoubleClick(Row("App.Other"));
+			Pause(700);
+			Assert.That(opened.CurrentView, Is.EqualTo("App.Other"));
+
+			window.ViewList.SelectedItem = Item("App.Third");
+			opened.Search = "r";
+			Pause(700);
+			Assert.That(Selected(), Is.EqualTo("App.Third"), "the search keeps the selection");
+			Assert.That(opened.CurrentView, Is.EqualTo("App.Other"));
+			opened.Search = "";
+			Pause();
+
+			Row("App.Third").RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+			Pause(700);
+			Assert.That(opened.CurrentView, Is.EqualTo("App.Third"), "Enter is the double click of the keyboard");
+			Assert.That(opened.Tabs.Count, Is.EqualTo(2));
+			window.TabStrip.SelectedIndex = 0;
+			Pause(700);
+			Assert.That(Selected(), Is.EqualTo("App.Other"), "the list follows the tab");
+		});
 	}
 
 	internal static class ButtonState

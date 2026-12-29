@@ -895,9 +895,11 @@ namespace GtkSharpSteticDesigner.Tests
 				NewView();
 				Assert.That(asked, Does.StartWith("Lib:"));
 
-				// The next click opens the row that is already selected
 				Mouse(Under(Item("Lib.Second")), System.Windows.Input.MouseButton.Left, true);
 				Mouse(Under(Item("Lib.Second")), System.Windows.Input.MouseButton.Left, false);
+				WindowPicture.Wait(Task.Delay(700));
+				Assert.That(opened.CurrentView, Is.EqualTo("App.First"), "a click only selects");
+				DoubleClick(Under(Item("Lib.Second")));
 				WindowPicture.Wait(Task.Delay(700));
 				Assert.That(opened.CurrentView, Is.EqualTo("Lib.Second"));
 

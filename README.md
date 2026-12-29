@@ -32,6 +32,7 @@ Every two seconds the designer checks the opened files on disk:
 
 A solution opens all its projects that have `gui.stetic`:
 - While a solution is loaded and its views are compared with git and with their code, a progress bar between the search box and the list shows how far it is. The views can be opened at once
+- A click in the list only selects a view, a double click or Enter opens it
 - Each view opens in its own tab above the picture, and several can be open. Tabs that do not fit go to the next line, "●" marks unsaved changes. A tab is closed with "✕", the middle mouse button, Ctrl+W or Ctrl+F4, and its context menu closes the others or all. Closing a tab keeps the unsaved changes of the view
 - Views are listed by project, and the search covers all of them. The header of a project shows its unsaved views and the git submodule it is in
 - Icons before a view show the state of its code file in git: modified, added (also untracked), deleted, staged. "≠" marks a view whose code file does not match the saved markup, and the number of such views in all projects is on its filter button. Marked views are bold, and the tooltip gives the details. Git is only read, and submodules are included
