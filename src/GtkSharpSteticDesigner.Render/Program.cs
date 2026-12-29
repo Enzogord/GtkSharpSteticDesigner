@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using GtkSharpSteticDesigner.Core;
 
 namespace GtkSharpSteticDesigner.Render
@@ -57,7 +58,7 @@ namespace GtkSharpSteticDesigner.Render
 						if(!request.PreviewPicture && preview != null) {
 							result.Write(output);
 							// This process is the window: it ends when the window is closed
-							Show(preview, request.PreviewLeft);
+							Show(preview, request.PreviewLeft, input.BaseStream);
 							return 0;
 						}
 						preview?.Destroy();
@@ -70,8 +71,16 @@ namespace GtkSharpSteticDesigner.Render
 			}
 		}
 
-		private static void Show(Gtk.Window window, int left)
+		private static void Show(Gtk.Window window, int left, Stream input)
 		{
+			// The designer keeps the input open. It ends together with the designer, even if that one has crashed
+			new Thread(() => {
+				try {
+					while(input.ReadByte() >= 0) { }
+				} catch(IOException) {
+				}
+				Gtk.Application.Invoke((s, e) => Gtk.Application.Quit());
+			}) { IsBackground = true }.Start();
 			window.DeleteEvent += (s, e) => Gtk.Application.Quit();
 			window.KeyPressEvent += (s, e) => {
 				if(e.Event.Key == Gdk.Key.Escape)
