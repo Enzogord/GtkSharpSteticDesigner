@@ -28,17 +28,12 @@ All features are described in the [guide](docs/guide.md).
 - Windows
 - .NET Framework 4.8
 - [GTK# for .NET](https://www.mono-project.com/download/stable/) 2.12.45. Other versions have not been checked
-- .NET SDK to build the designer
 
 ## Getting started
 
-There are no ready builds yet. Build the designer in the folder of the repository:
+Download the archive from [Releases](https://github.com/Enzogord/GtkSharpSteticDesigner/releases), unpack it to any folder and start `GtkSharpSteticDesigner.exe`. The programs are not signed, so Windows may warn about an unknown publisher.
 
-```
-dotnet build -c Release
-```
-
-Start `src/GtkSharpSteticDesigner.App/bin/Release/net48/GtkSharpSteticDesigner.exe` and open a solution (`.sln`) or a project (`.csproj`). Build your own project first: the controls are read from its libraries.
+Open a solution (`.sln`) or a project (`.csproj`). Build your own project first: the controls are read from its libraries.
 
 1. Double-click a view in the list on the left
 2. Change it on the picture or in the panels on the right
@@ -46,13 +41,15 @@ Start `src/GtkSharpSteticDesigner.App/bin/Release/net48/GtkSharpSteticDesigner.e
 
 `gui.stetic` is the only source of truth: manual edits in the generated files are replaced.
 
-The command line tool is `src/GtkSharpSteticDesigner.Cli/bin/Release/net48/stetic.exe`:
+The command line tool is `cli/stetic.exe`:
 
 ```
 stetic check <solution.sln>
 stetic check <project> [view]
 stetic generate <project> <view>
 ```
+
+Errors and suggestions are welcome in [Issues](https://github.com/Enzogord/GtkSharpSteticDesigner/issues).
 
 To start the designer from Visual Studio or Rider and to connect an agent, see the [guide](docs/guide.md).
 
@@ -65,6 +62,16 @@ To start the designer from Visual Studio or Rider and to connect an agent, see t
 
 ## Development
 
+The .NET SDK and GTK# have to be installed:
+
+```
+git clone https://github.com/Enzogord/GtkSharpSteticDesigner.git
+cd GtkSharpSteticDesigner
+dotnet build -c Release
+```
+
+The designer is built into `src/GtkSharpSteticDesigner.App/bin/Release/net48`, the command line tool into `src/GtkSharpSteticDesigner.Cli/bin/Release/net48`. `make-release.ps1` makes the archive of a release from the last commit.
+
 | Project | What it does |
 |---|---|
 | `GtkSharpSteticDesigner.Core` | Reads and edits the markup, generates the code |
@@ -74,7 +81,7 @@ To start the designer from Visual Studio or Rider and to connect an agent, see t
 | `GtkSharpSteticDesigner.Mcp` | The server for agents |
 | `GtkSharpSteticDesigner.Cli` | The command line tool |
 
-Run the tests with `dotnet test`, GTK# has to be installed. Everything in the repository is written in English: interface, messages, comments, tests, documentation and commit messages.
+Run the tests with `dotnet test`. Everything in the repository is written in English: interface, messages, comments, tests, documentation and commit messages.
 
 ## License
 

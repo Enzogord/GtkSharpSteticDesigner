@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,6 +34,22 @@ namespace GtkSharpSteticDesigner.Tests
 		[TestCase("stetic-mcp.exe")]
 		public void FilesAreMarkedAsBeta(string file) =>
 			Assert.That(FileVersionInfo.GetVersionInfo(Path.Combine(TestContext.CurrentContext.TestDirectory, file)).ProductVersion, Is.EqualTo("0.1-beta"));
+
+#if !DEBUG
+		/// <summary>What is published must not tell where it was built.</summary>
+		[TestCase("App", "GtkSharpSteticDesigner.exe")]
+		[TestCase("Core", "GtkSharpSteticDesigner.Core.dll")]
+		[TestCase("Cli", "stetic.exe")]
+		[TestCase("Mcp", "stetic-mcp.exe")]
+		[TestCase("Render", "stetic-render.exe")]
+		[TestCase("Rename", "stetic-rename.exe")]
+		public void PublishedFilesHaveNoLocalPaths(string project, string file)
+		{
+			var bytes = File.ReadAllBytes(Paths.Program(project, file));
+			foreach(var encoding in new[] { Encoding.UTF8, Encoding.Unicode })
+				Assert.That(Encoding.GetEncoding(28591).GetString(bytes).IndexOf(Encoding.GetEncoding(28591).GetString(encoding.GetBytes(Paths.Repository)), StringComparison.OrdinalIgnoreCase), Is.EqualTo(-1));
+		}
+#endif
 
 		[TestCase("0.1-beta", "0.1 Beta", true)]
 		[TestCase("0.2-beta.3", "0.2 Beta 3", true)]

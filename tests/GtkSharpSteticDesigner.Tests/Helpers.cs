@@ -26,7 +26,7 @@ namespace GtkSharpSteticDesigner.Tests
 
 		/// <summary>Debug or Release, the same as that of the tests.</summary>
 		private static string Configuration => Path.GetFileName(Path.GetDirectoryName(TestContext.CurrentContext.TestDirectory));
-		private static string Program(string project, string file) => Path.Combine(Repository, "src", "GtkSharpSteticDesigner." + project, "bin", Configuration, "net48", file);
+		public static string Program(string project, string file) => Path.Combine(Repository, "src", "GtkSharpSteticDesigner." + project, "bin", Configuration, "net48", file);
 
 		public static string Renderer => Program("Render", "stetic-render.exe");
 		public static string Renamer => Program("Rename", "stetic-rename.exe");
