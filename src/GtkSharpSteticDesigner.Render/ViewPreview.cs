@@ -25,6 +25,17 @@ namespace GtkSharpSteticDesigner.Render
 				return null;
 			}
 			var window = offscreen ? new Gtk.Window(gtk_offscreen_window_new()) : new Gtk.Window(Gtk.WindowType.Toplevel);
+			try {
+				result = Fill(window, view, request, offscreen);
+			} catch {
+				window.Destroy();
+				throw;
+			}
+			return window;
+		}
+
+		private RenderResult Fill(Gtk.Window window, XmlElement view, RenderRequest request, bool offscreen)
+		{
 			var root = CreateRoot(view, 0);
 			window.Add(root);
 			window.Title = (Value(view, "Title") ?? view.GetAttribute("id")) + " (preview: " + request.Preview + ")";
@@ -40,7 +51,7 @@ namespace GtkSharpSteticDesigner.Render
 			// The data must not change the layout, so it is put in after the sizes are known
 			new PreviewData(request.Preview).Fill(root);
 			Pump();
-			result = new RenderResult { Problems = problems.Distinct().ToList() };
+			var result = new RenderResult { Problems = problems.Distinct().ToList() };
 			if(offscreen) {
 				using(var picture = TakePicture(window))
 					if(picture == null)
@@ -52,7 +63,7 @@ namespace GtkSharpSteticDesigner.Render
 						result.Elements = elements.Select(e => Bounds(e.Key, e.Value, window)).Where(b => b.Width > 0).ToList();
 					}
 			}
-			return window;
+			return result;
 		}
 	}
 

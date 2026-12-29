@@ -22,7 +22,7 @@ namespace GtkSharpSteticDesigner.Core
 		private Dictionary<Trace, string> current = new Dictionary<Trace, string>();
 		private Dictionary<Trace, string> saved = new Dictionary<Trace, string>();
 
-		public NameHistory(string markup) => states[markup] = current;
+		public NameHistory(string markup) => Remember(markup);
 
 		public void Rename(string old, string name, bool isHandler)
 		{
@@ -30,7 +30,22 @@ namespace GtkSharpSteticDesigner.Core
 			current = new Dictionary<Trace, string>(current) { [trace] = name };
 		}
 
-		public void Remember(string markup) => states[markup] = current;
+		public void Remember(string markup)
+		{
+			// Without new names there is nothing to keep, a state that is not known has none
+			if(current.Count == 0)
+				states.Remove(markup);
+			else
+				states[markup] = current;
+		}
+
+		/// <summary>Forgets the states that the history of edits cannot return to any more.</summary>
+		public void Keep(IEnumerable<string> markups)
+		{
+			var kept = new HashSet<string>(markups);
+			foreach(var markup in states.Keys.Where(m => !kept.Contains(m)).ToList())
+				states.Remove(markup);
+		}
 
 		/// <summary>The markup is again what it was in one of the previous states.</summary>
 		public void Return(string markup) => current = states.TryGetValue(markup, out var names) ? names : new Dictionary<Trace, string>();
@@ -38,7 +53,7 @@ namespace GtkSharpSteticDesigner.Core
 		public void MarkSaved(string markup)
 		{
 			saved = current;
-			states[markup] = current;
+			Remember(markup);
 		}
 
 		/// <summary>The names in the saved markup and the present names of the same elements.</summary>

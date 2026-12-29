@@ -191,6 +191,12 @@ namespace GtkSharpSteticDesigner.App
 			try {
 				switch(e.PropertyName) {
 					case nameof(DesignerModel.SteticFile):
+						// The last context menu would keep the views of a closed solution
+						if(menuView != null && menuFile != model.OpenedFile) {
+							menuView = null;
+							menuProject = null;
+							menuUpdates = new List<ViewItem>();
+						}
 						StartPage.Visibility = model.OpenedFile == null ? Visibility.Visible : Visibility.Collapsed;
 						Workspace.Visibility = Toolbar.Visibility = model.OpenedFile == null ? Visibility.Collapsed : Visibility.Visible;
 						break;
@@ -788,6 +794,7 @@ namespace GtkSharpSteticDesigner.App
 
 		// What the menu was opened for. The selection may change while it is open
 		private ViewItem menuView;
+		private string menuFile;
 		private PaletteGroup menuProject;
 		private List<ViewItem> menuUpdates = new List<ViewItem>();
 
@@ -795,6 +802,7 @@ namespace GtkSharpSteticDesigner.App
 		{
 			// Several views may be selected: the file is that of the view under the mouse, or of the selected one if the menu is opened with a key
 			SelectForMenu(e.OriginalSource);
+			menuFile = model.OpenedFile;
 			menuProject = selectedProject;
 			menuView = menuProject != null ? null : DataUnder<ViewItem>(e.OriginalSource) ?? ViewList.SelectedItem as ViewItem;
 			// For a project these are its views in the list

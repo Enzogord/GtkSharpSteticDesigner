@@ -670,7 +670,9 @@ namespace GtkSharpSteticDesigner.Render
 				} else if(name.LastIndexOf(' ') is int space && space > 0) {
 					var size = (Gtk.IconSize)Enum.Parse(typeof(Gtk.IconSize), name.Substring(space + 1));
 					string id = name.Substring(0, space);
-					var icon = new Gtk.Invisible().RenderIcon(id, size, null);
+					var holder = new Gtk.Invisible();
+					var icon = holder.RenderIcon(id, size, null);
+					holder.Destroy();
 					if(icon != null)
 						return icon;
 					Gtk.Icon.SizeLookup(size, out int width, out int _);

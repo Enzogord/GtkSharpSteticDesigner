@@ -60,6 +60,29 @@ namespace GtkSharpSteticDesigner.Core
 			lastCount = previous.lastCount;
 		}
 
+		/// <summary>
+		/// How many characters of markup the steps of undo may take, the oldest steps are forgotten beyond it. Each step keeps
+		/// the whole view, a large one takes hundreds of thousands of characters.
+		/// </summary>
+		public int HistoryLimit { get; set; } = 16 * 1024 * 1024;
+		/// <summary>These many steps are kept whatever their size.</summary>
+		private const int KeptSteps = 20;
+
+		private void Trim()
+		{
+			var steps = undo.ToArray();
+			long size = 0;
+			int kept = 0;
+			// The newest step goes first
+			while(kept < steps.Length && ((size += steps[kept].Length) <= HistoryLimit || kept < KeptSteps))
+				kept++;
+			if(kept == steps.Length)
+				return;
+			Restore(undo, steps.Take(kept).ToArray());
+			lastCount -= steps.Length - kept;
+			names.Keep(undo.Concat(redo).Concat(new[] { Root.OuterXml, view.SavedMarkup }));
+		}
+
 		/// <summary>Edits that would change the view throw EditHeldException instead.</summary>
 		public bool IsHeld { get; set; }
 		public bool CanUndo => undo.Count > 0;
@@ -98,6 +121,9 @@ namespace GtkSharpSteticDesigner.Core
 				undo.Push(before);
 				redo.Clear();
 				names.Remember(Root.OuterXml);
+				// Several edits made together are one step, it is counted when all of them are made
+				if(!grouping)
+					Trim();
 				return result;
 			} catch {
 				if(Root.OuterXml != before)

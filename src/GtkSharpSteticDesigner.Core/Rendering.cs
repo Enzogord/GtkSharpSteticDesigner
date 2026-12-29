@@ -255,6 +255,8 @@ namespace GtkSharpSteticDesigner.Core
 		private bool disposed;
 
 		public string Executable => executable;
+		/// <summary>The process is started anew when it takes more: libraries of controls may lose memory, and it is a 32-bit one.</summary>
+		public long MemoryLimit { get; set; } = 1L << 30;
 
 		public RenderClient(string executable, int timeoutMilliseconds = 60000)
 		{
@@ -270,7 +272,8 @@ namespace GtkSharpSteticDesigner.Core
 				if(disposed)
 					return new RenderResult { Error = "Rendering has been stopped" };
 				try {
-					if(process == null || process.HasExited)
+					process?.Refresh();
+					if(process == null || process.HasExited || process.PrivateMemorySize64 > MemoryLimit)
 						Start();
 					var current = process;
 					var work = Task.Run(() => {

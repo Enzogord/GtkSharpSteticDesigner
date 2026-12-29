@@ -795,6 +795,7 @@ namespace GtkSharpSteticDesigner.App
 					seenFiles = pendingFiles = null;
 					solutionChanged = false;
 					CloseView();
+					ForgetClosed();
 					ResetLibraries(project);
 					Changed(nameof(Search));
 				} else if(!SteticSolution.IsSolution(path) && found != project && SteticProject.FindViewForFile(found.Document, path) == null) {
@@ -1463,6 +1464,7 @@ namespace GtkSharpSteticDesigner.App
 				project = Biggest;
 				CloseView();
 			}
+			ForgetClosed();
 			var places = history.Where(h => fresh.Contains(h.Item1)).Reverse().ToList();
 			history.Clear();
 			foreach(var place in places)
@@ -1563,6 +1565,8 @@ namespace GtkSharpSteticDesigner.App
 			Notify();
 			if(CurrentView != null)
 				await RefreshAsync();
+			// The libraries of the previous build are not needed any more
+			ReleaseMemory();
 			return true;
 		}
 
